@@ -58,6 +58,18 @@ That's it. DevWorkflow initializes in `LOCAL_FIRST_STANDALONE` mode with zero ne
 
 For non-interactive / CI setups or contributing from source, see [docs/getting-started/installation.md](docs/getting-started/installation.md).
 
+### Legacy npm package
+
+`@programinglive/dev-workflow-mcp-server` is the former npm name of this package.
+It remains published only as a deprecated compatibility alias. All new users
+must install `@programinglive/dev-workflow` as shown above. Historical release
+notes may still mention the old name; they are an archive, not an install
+instruction.
+
+Removal of the deprecated alias from the npm registry is gated on the support
+ticket decision and explicit owner approval. See
+[docs/superpowers/specs/2026-11-29-legacy-npm-package-removal-design.md](docs/superpowers/specs/2026-11-29-legacy-npm-package-removal-design.md).
+
 ---
 
 ## Connect an AI Coding Client
@@ -120,7 +132,7 @@ devwf zettly disconnect --confirm
 ## Privacy & Security
 
 - `DEV_WORKFLOW_SECURITY_MODE=strict` is always enforced: raw credentials are rejected on write and redacted on output.
-- Describe credential locations using `SecretReference` metadata (`env://VAR`, `op://...`, `vault://...`, `gcp-secret://...`) — DevWorkflow never reads or resolves your secrets.
+- Describe credential locations by name with `SecretReference` metadata (`env`, `keyring`, `vault`) — DevWorkflow never reads or resolves your secrets.
 - Audit your workspace anytime with `npm run security:audit` or MCP `security_audit`.
 - See [docs/security-audit.md](docs/security-audit.md) and [docs/security-verification.md](docs/security-verification.md).
 
