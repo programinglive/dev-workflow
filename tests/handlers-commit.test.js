@@ -458,6 +458,13 @@ test("commit_and_push tidak berubah bila baseline kosong", async () => {
       utils: testUtils,
     });
 
-    assert.ok(calls.some((call) => call.command === "git add ."));
+    const addCall = calls.find((call) => call.options?.arguments?.[0] === "add");
+    assert.ok(addCall, "an explicit git add must be executed");
+    assert.equal(addCall.command, "git add");
+    assert.equal(addCall.options.arguments[1], "--");
+    assert.ok(addCall.options.arguments.includes("src/index.js"));
+    // Without a baseline nothing can be attributed as foreign, so every changed
+    // path is staged: the pre-existing behaviour for legacy tasks is preserved.
+    assert.ok(addCall.options.arguments.includes("knowledge/billing.yaml"));
   });
 });

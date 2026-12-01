@@ -10,11 +10,12 @@
 import { textResponse, isReleaseSatisfied, formatChecklist } from "./shared.js";
 import { handleReadyCheck } from "./status-handlers.js";
 import { openItems, renderChecklist, renderOutstanding, summarize } from "./dod.js";
-import { containsTestFilesInStatus } from "../../git-helpers.js";
+import { containsTestFilesInStatus, parseStatusEntries } from "../../git-helpers.js";
 import { reportEventSafe } from "../../monitor.js";
 import { validateAiSuggestions, collectSignals, buildRecommendations, renderRecommendations } from "./next-steps.js";
 import { resolveProjectDir, setActiveProjectDir, getActiveProjectDir } from "../../exec.js";
 import { isToolAllowedInProfile } from "../../src/tool-profiles.js";
+import { normalizeCommitPaths } from "./commit-paths.js";
 import { captureRepositoryIdentity, assertTaskRepository } from "../../repository-identity.js";
 import path from "path";
 import fs from "fs";
@@ -536,6 +537,29 @@ export async function handleCommitAndPush(args, context) {
     ? args.paths.map((entry) => String(entry).trim()).filter(Boolean)
     : [];
 
+  /*
+   * A non-empty `paths` array is not the same as a SAFE `paths` array.
+   * `paths: ["."]`, `paths: [":/"]` and a wide glob all stage the whole tree,
+   * which is exactly the leak this guard exists to prevent. Normalise and
+   * refuse anything that escapes the repository unless the caller explicitly
+   * accepts foreign work.
+   */
+  let stagePaths = explicitPaths;
+  if (explicitPaths.length > 0 && args.includeForeign !== true) {
+    const requested = normalizeCommitPaths(explicitPaths, {
+      repoRoot: workflowState.state.projectDir || getActiveProjectDir() || process.cwd(),
+    });
+    if (!requested.ok) {
+      return textResponse(
+        `❌ Refusing to stage the requested paths: ${requested.error}.\n\n` +
+          `Pass explicit file paths relative to the repository root, or ` +
+          `'includeForeign: true' if you have verified the work belongs in this commit.\n\n` +
+          `Nothing was staged and nothing was committed.`
+      );
+    }
+    stagePaths = requested.paths;
+  }
+
   if (foreignDirty.length > 0 && explicitPaths.length === 0 && args.includeForeign !== true) {
     const list = foreignDirty.map((entry) => `   ${entry.code.padEnd(3)} ${entry.path}`).join("\n");
     return textResponse(
@@ -551,10 +575,25 @@ export async function handleCommitAndPush(args, context) {
 
   return await runFenced("commit_and_push", async () => {
   try {
-    if (explicitPaths.length > 0) {
-      await exec("git add", { executable: "git", arguments: ["add", "--", ...explicitPaths] });
-    } else {
+    if (stagePaths.length > 0) {
+      await exec("git add", { executable: "git", arguments: ["add", "--", ...stagePaths] });
+    } else if (args.includeForeign === true) {
       await exec("git add .");
+    } else {
+      /*
+       * Never `git add .` by default: stage only the files that are not
+       * already-dirty foreign work. A file another session touched during this
+       * task is still at risk, but the baseline attribution is the only
+       * evidence available and staging a known foreign file would be worse.
+       */
+      const foreignPaths = new Set(foreignDirty.map((entry) => entry.path));
+      const targets = parseStatusEntries(statusOutput)
+        .map((entry) => entry.path)
+        .filter((entryPath) => !foreignPaths.has(entryPath));
+      if (targets.length === 0) {
+        return textResponse("⚠️ Nothing to stage: every changed file belongs to another session. Pass 'paths' with the files this task changed.");
+      }
+      await exec("git add", { executable: "git", arguments: ["add", "--", ...targets] });
     }
   } catch (error) {
     return textResponse(
