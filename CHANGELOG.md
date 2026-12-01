@@ -2,6 +2,47 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## Unreleased — monitor authentication hardening
+
+**BREAKING BEHAVIOR:** the mobile companion routes now require a device token, the
+legacy close/share headers no longer authorize anything, CORS is an allowlist and
+the monitor binds to loopback by default. Read the migration block before
+upgrading.
+
+### Breaking Behavior
+* **monitor/mobile:** `/api/v1/mobile/events`, `/snapshot`, `/evidence`, `/audit`
+  and `/governance/action` now require `Authorization: Bearer <deviceToken>` from
+  a device paired through `devwf pair`. Requests without a valid, non-revoked
+  token are rejected with 401; `governance/action` also requires the
+  `governance:approve` scope and answers 403 without it.
+* **monitor/mobile:** `/api/v1/mobile/governance/action` no longer reads `actor`
+  or `device` from the request body. The human actor is derived from the paired
+  device owner and the device identity from the token.
+* **monitor/session:** `POST /api/session/close` no longer accepts the
+  `x-devwf-close` or `x-devwf-share` headers. It accepts the write token, or a
+  browser request whose `Origin` is in `DEVWF_SHARE_ORIGINS`.
+* **monitor/cors:** mobile routes and the SSE stream no longer answer with
+  `Access-Control-Allow-Origin: *`. Only origins listed in
+  `DEVWF_MOBILE_ORIGINS` receive CORS headers.
+* **monitor/bind:** the monitor binds `127.0.0.1` by default. Set `HOST=0.0.0.0`
+  (or a specific address) to make it reachable from a tablet or another machine.
+* **pairing:** device tokens are stored as SHA-256 digests and compared in
+  constant time; verification codes use `crypto.randomInt` and a challenge locks
+  after five failed attempts. `devwf pair` now asks the monitor to create the
+  challenge (`POST /api/v1/mobile/pair/challenge`), because the challenge store
+  is process-local and a CLI-created challenge could never be verified.
+
+### Migration
+1. Re-pair every mobile companion (`devwf pair`, then scan the QR) so it holds a
+   device token. Old clients that only knew the challenge nonce stop working.
+2. Set `HOST=0.0.0.0` on installations where the dashboard is opened over
+   Tailscale, and add that origin to `DEVWF_MOBILE_ORIGINS` if a browser page on
+   another device must call the mobile routes.
+3. Update any script that called `/api/session/close` with `x-devwf-close: 1` to
+   send `Authorization: Bearer $DEVWF_MONITOR_TOKEN` instead.
+4. `docker compose` now publishes Postgres on `127.0.0.1:5432` only. Publish it
+   deliberately if a host tool needs the port.
+
 ## [3.3.0](https://github.com/programinglive/dev-workflow/compare/v3.2.0...v3.3.0) (2026-11-26)
 
 ### Migration
