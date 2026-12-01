@@ -53,7 +53,7 @@ test("sesi pertama memegang lock, sesi kedua ditolak", async () => {
 
     const second = acquireReleaseLock({ projectDir: dir, tag: "v5.1.3", sessionId: "ses_B" });
     assert.equal(second.ok, false);
-    assert.match(second.error, /sesi lain/i);
+    assert.match(second.error, /held by session/i);
     assert.equal(second.holder.sessionId, "ses_A");
   } finally {
     await rm(dir, { recursive: true, force: true });
