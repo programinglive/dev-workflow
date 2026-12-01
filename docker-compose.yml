@@ -10,7 +10,10 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Provision POSTGRES_PASSWORD privately}
       POSTGRES_DB: ${POSTGRES_DB:-devworkflow}
     ports:
-      - "5432:5432"
+      # Loopback only: the application containers reach Postgres over the
+      # compose network, so the database must not be published on every
+      # interface. Publish it deliberately if a host tool needs it.
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
