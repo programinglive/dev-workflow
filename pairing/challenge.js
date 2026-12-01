@@ -7,6 +7,40 @@ let challenges = new Map();
 let pairedDevices = new Map();
 
 /**
+ * Maximum failed verification attempts per challenge before it locks.
+ * A 6-digit code is guessable at network speed without a limit.
+ */
+const MAX_VERIFICATION_ATTEMPTS = 5;
+
+/**
+ * Hashes a device token for storage.
+ *
+ * The raw token is returned to the paired client once and never kept: a
+ * readable token in process memory is a stolen token in a core dump.
+ *
+ * @param {string} token
+ * @returns {string}
+ */
+function hashDeviceToken(token) {
+  return crypto.createHash("sha256").update(String(token)).digest("hex");
+}
+
+/**
+ * Compares two hex digests in constant time.
+ *
+ * @param {string} left
+ * @param {string} right
+ * @returns {boolean}
+ */
+function timingSafeEqualHex(left, right) {
+  if (typeof left !== "string" || typeof right !== "string") return false;
+  const a = Buffer.from(left, "hex");
+  const b = Buffer.from(right, "hex");
+  if (a.length === 0 || a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+/**
  * Gets the current status of a pairing challenge.
  *
  * @param {string} challengeId
@@ -58,9 +92,10 @@ export function createPairingChallenge({ serverUrl, ttlSeconds = 180 } = {}) {
   const challengeId = `ch_${crypto.randomBytes(8).toString("hex")}`;
   const nonce = crypto.randomBytes(16).toString("hex");
 
-  // 6-digit human-readable verification code formatted as "XXX-XXX"
-  const p1 = Math.floor(100 + Math.random() * 900);
-  const p2 = Math.floor(100 + Math.random() * 900);
+  // 6-digit human-readable verification code formatted as "XXX-XXX".
+  // crypto.randomInt, not Math.random: a predictable code defeats the nonce.
+  const p1 = crypto.randomInt(100, 1000);
+  const p2 = crypto.randomInt(100, 1000);
   const verificationCode = `${p1}-${p2}`;
 
   // Server fingerprint
@@ -128,6 +163,12 @@ export function verifyPairingChallenge({
 
   const ch = challenges.get(challengeId);
 
+  // A locked challenge stays locked until it expires: otherwise the attempt
+  // limit is only a speed bump.
+  if (ch.status === "locked") {
+    return { ok: false, error: "Pairing challenge locked after too many failed attempts." };
+  }
+
   // Check TTL expiration
   if (Date.now() >= ch.expiresAt) {
     ch.status = "expired";
@@ -139,14 +180,29 @@ export function verifyPairingChallenge({
     return { ok: false, error: "Pairing challenge already consumed." };
   }
 
+  /**
+   * Counts a failed attempt and locks the challenge at the limit.
+   *
+   * @param {string} error
+   * @returns {{ ok: boolean, error: string }}
+   */
+  const failAttempt = (error) => {
+    ch.attempts = (ch.attempts || 0) + 1;
+    if (ch.attempts >= MAX_VERIFICATION_ATTEMPTS) {
+      ch.status = "locked";
+      return { ok: false, error: "Pairing challenge locked after too many failed attempts." };
+    }
+    return { ok: false, error };
+  };
+
   // Verify nonce match
   if (ch.nonce !== nonce) {
-    return { ok: false, error: "Cryptographic nonce mismatch." };
+    return failAttempt("Cryptographic nonce mismatch.");
   }
 
   // If code is provided, verify match
   if (providedCode && providedCode.trim() !== ch.verificationCode) {
-    return { ok: false, error: "Verification code mismatch." };
+    return failAttempt("Verification code mismatch.");
   }
 
   // If identityClaims were supplied by an IdentityProvider, verify them before consuming challenge
@@ -185,7 +241,7 @@ export function verifyPairingChallenge({
   const device = {
     deviceId,
     deviceName: cleanDeviceName,
-    deviceToken,
+    deviceTokenHash: hashDeviceToken(deviceToken),
     clientPublicKey: String(clientPublicKey || ""),
     ownerId,
     scopes: safeScopes,
@@ -243,14 +299,21 @@ export function validateDeviceToken(token) {
     return { ok: false, error: "Missing token" };
   }
 
+  const candidate = hashDeviceToken(token);
   for (const device of pairedDevices.values()) {
-    if (device.deviceToken === token) {
-      if (device.revoked) {
-        return { ok: false, error: "Device authorization has been revoked." };
-      }
-      device.lastSeenAt = Date.now();
-      return { ok: true, deviceId: device.deviceId, deviceName: device.deviceName };
+    // Constant-time comparison: a byte-by-byte early exit leaks the prefix.
+    if (!timingSafeEqualHex(candidate, device.deviceTokenHash)) continue;
+    if (device.revoked) {
+      return { ok: false, error: "Device authorization has been revoked." };
     }
+    device.lastSeenAt = Date.now();
+    return {
+      ok: true,
+      deviceId: device.deviceId,
+      deviceName: device.deviceName,
+      ownerId: device.ownerId,
+      scopes: Array.isArray(device.scopes) ? device.scopes.slice() : [],
+    };
   }
 
   return { ok: false, error: "Unknown or invalid device token." };
