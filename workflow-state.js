@@ -2460,7 +2460,11 @@ export async function restoreFocusBindingSnapshot(snapshot, journal = null) {
       if (existsSync(snapshot.file)) unlinkSync(snapshot.file);
     } else {
       mkdirSync(path.dirname(snapshot.file), { recursive: true });
-      writeFileSync(snapshot.file, snapshot.raw, "utf8");
+      // Atomic restore: a crash mid-write must never leave a truncated state
+      // file, so write a sibling temporary file and rename it into place.
+      const tmpRestore = `${snapshot.file}.tmp.${process.pid}.${Date.now()}`;
+      writeFileSync(tmpRestore, snapshot.raw, "utf8");
+      renameSync(tmpRestore, snapshot.file);
     }
     return { ok: true, skippedNewerOwner: false };
   } catch (error) {
@@ -2616,7 +2620,11 @@ function restoreFocusBindingSnapshotSync(snapshot, journal = null) {
       if (existsSync(snapshot.file)) unlinkSync(snapshot.file);
     } else {
       mkdirSync(path.dirname(snapshot.file), { recursive: true });
-      writeFileSync(snapshot.file, snapshot.raw, "utf8");
+      // Atomic restore: a crash mid-write must never leave a truncated state
+      // file, so write a sibling temporary file and rename it into place.
+      const tmpRestore = `${snapshot.file}.tmp.${process.pid}.${Date.now()}`;
+      writeFileSync(tmpRestore, snapshot.raw, "utf8");
+      renameSync(tmpRestore, snapshot.file);
     }
     return { ok: true, skippedNewerOwner: false };
   } catch (error) {
