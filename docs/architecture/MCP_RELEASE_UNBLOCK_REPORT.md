@@ -37,8 +37,8 @@ flowchart TD
 
 | Pull Request | Repository | Head SHA | Base Branch & SHA | Mergeability Status | CI / Status Checks | Changes Summary | Scope Compliance |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[PR #11](https://github.com/programinglive/infra-knowledge-mcp-server/pull/11)** | `programinglive/infra-knowledge-mcp-server` | `29dc97b8e1bced0df0686c3f248fe4275f98d156` | `main`<br/>`48e381b327256edcd6d6fbf0bc7a5f0b8a59ab8b` | **`MERGEABLE`**<br/>(Status: `CLEAN`) | 0 checks (36/36 passed locally) | Unregisters `ssh_vm` from `tools/definitions.js` and `tools/handlers.js`; adds 2 negative tests. | **100% Compliant:** Eliminates ambient root shell execution; preserves internal probes. |
-| **[PR #2](https://github.com/programinglive/central-mcp-gateway/pull/2)** | `programinglive/central-mcp-gateway` | `d606a4da5a4495d8fa61dd1961f618381b544cd3` | `main`<br/>`8ab4cb7590692173b3792081a31615801830cb9d` | **`MERGEABLE`**<br/>(Status: `CLEAN`) | 0 checks (14/14 passed locally) | Rebased onto `8ab4cb7`: migrates 9 YAML infra knowledge tools, adds read-only `pb_get_collection`, blocks `pb_create_collection`. | **100% Compliant:** Reconciled conflict; zero Factory code; zero `ssh_vm`. |
+| **[PR #11](https://github.com/programinglive/legacy-internal-repository/pull/11)** | `programinglive/legacy-internal-repository` | `29dc97b8e1bced0df0686c3f248fe4275f98d156` | `main`<br/>`48e381b327256edcd6d6fbf0bc7a5f0b8a59ab8b` | **`MERGEABLE`**<br/>(Status: `CLEAN`) | 0 checks (36/36 passed locally) | Unregisters `ssh_vm` from `tools/definitions.js` and `tools/handlers.js`; adds 2 negative tests. | **100% Compliant:** Eliminates ambient root shell execution; preserves internal probes. |
+| **[PR #2](https://github.com/programinglive/central-gateway-repository/pull/2)** | `programinglive/central-gateway-repository` | `d606a4da5a4495d8fa61dd1961f618381b544cd3` | `main`<br/>`8ab4cb7590692173b3792081a31615801830cb9d` | **`MERGEABLE`**<br/>(Status: `CLEAN`) | 0 checks (14/14 passed locally) | Rebased onto `8ab4cb7`: migrates 9 YAML infra knowledge tools, adds read-only `pb_get_collection`, blocks `pb_create_collection`. | **100% Compliant:** Reconciled conflict; zero Factory code; zero `ssh_vm`. |
 | **[PR #98](https://github.com/programinglive/dev-workflow-mcp-server/pull/98)** | `programinglive/dev-workflow-mcp-server` | `eb8841662a762e64a9fd9f08fa4de7ce20e08a41` | `main`<br/>`a85fe4b67a2f4944393bc34817197a69d6f106e9` | **`MERGEABLE`**<br/>(Status: `CLEAN`) | **2 SUCCESS / 1 SKIPPED:**<br/>- `ci / Test, lint and build` (SUCCESS)<br/>- `ci / Web build and audit` (SUCCESS)<br/>- `deploy-monitor` (SKIPPED) | Adds all 14 architecture, audit, and release gate documents (+1,902 / -0 lines). | **100% Compliant:** Tailscale IPs sanitized to pass OSS public surface tests. Zero runtime code touched. |
 
 ---
@@ -47,12 +47,12 @@ flowchart TD
 
 ### Root Cause Analysis
 - On Nov 11, upstream commit `191d4d2` removed `factory.js`.
-- On Nov 12, upstream PR #1 (`8ab4cb7`) was merged to `programinglive/central-mcp-gateway:main`, which dropped the legacy hardcoded `src/modules/infra.js` and `tests/infra.test.js`.
+- On Nov 12, upstream PR #1 (`8ab4cb7`) was merged to `programinglive/central-gateway-repository:main`, which dropped the legacy hardcoded `src/modules/infra.js` and `tests/infra.test.js`.
 - In our consolidation branch `refactor/purge-legacy-factory` (branched off older `e2bbde1`), we independently deleted `factory.js` and modified `src/modules/infra.js` and `tests/gateway.test.js`.
 - Because Git encountered conflicting file deletions and overlapping edits in `src/gateway.js` and `tests/gateway.test.js`, GitHub reported PR #2 as `CONFLICTING (DIRTY)`.
 
 ### Resolution Strategy (Dedicated Isolated Worktree)
-1. Created an isolated Git worktree at `D:\code\central-mcp-gateway-reconcile-worktree` tracking `upstream/main` (`8ab4cb7`).
+1. Created an isolated Git worktree at `D:\code\central-gateway-repository-reconcile-worktree` tracking `upstream/main` (`8ab4cb7`).
 2. Cherry-picked consolidation commit `d1a79ae` on top of `8ab4cb7`.
 3. Resolved the 3 conflicting files:
    - `src/modules/infra.js`: Kept the new consolidated YAML knowledge module version from `d1a79ae`.
@@ -70,9 +70,9 @@ flowchart TD
 
 All test suites were executed locally with 100% pass rates:
 
-### Central Gateway Test Suite (`central-mcp-gateway` @ `d606a4d`)
+### Central Gateway Test Suite (`central-gateway-repository` @ `d606a4d`)
 ```
-> @programinglive/central-mcp-gateway@1.0.0 test
+> @programinglive/central-gateway-repository@1.0.0 test
 > node --test tests/**/*.test.js
 
 ✔ Gateway: aggregates tools across PocketBase, Infra, and Notify (Factory purged) (5.8619ms)
@@ -93,8 +93,8 @@ All test suites were executed locally with 100% pass rates:
 ```
 
 ### Full Ecosystem Test Suite Summary
-- **`central-mcp-gateway`:** 14/14 tests pass (100%)
-- **`infra-knowledge-mcp-server`:** 36/36 tests pass (100%)
+- **`central-gateway-repository`:** 14/14 tests pass (100%)
+- **`legacy-internal-repository`:** 36/36 tests pass (100%)
 - **`clinic-helper-mcp-server`:** 109/109 tests pass (17 skipped smoke tests)
 - **`zettly-mcp-server`:** 15/15 tests pass (100%)
 - **`dev-workflow-mcp-server`:** 1,900/1,900 tests pass (27 skipped)
@@ -104,10 +104,10 @@ All test suites were executed locally with 100% pass rates:
 ## 4. Security Negative Test Evidence & Invocations Audit
 
 1. **`ssh_vm` Rejection Proof:**
-   - `tests/handlers.test.js` in `infra-knowledge-mcp-server`:
+   - `tests/handlers.test.js` in `legacy-internal-repository`:
      - `assert.equal(getToolList().some(t => t.name === 'ssh_vm'), false)` -> **PASS**
      - Calling `handleToolCall('ssh_vm', { command: 'id' })` throws `Tool tidak dikenal: ssh_vm` -> **PASS**
-   - `tests/gateway.test.js` in `central-mcp-gateway`:
+   - `tests/gateway.test.js` in `central-gateway-repository`:
      - Calling `ssh_vm` on Central Gateway returns `isError: true` with message `Tool "ssh_vm" is not registered on Central MCP Gateway` -> **PASS**
 2. **Factory Purge Proof:**
    - Calling `factory_list_tasks` returns `isError: true` with message `Tool "factory_list_tasks" is not registered on Central MCP Gateway` -> **PASS**
@@ -115,8 +115,8 @@ All test suites were executed locally with 100% pass rates:
    - `pb_create_collection` is absent from `allTools` and rejected on call -> **PASS**
    - Read-only `pb_get_collection` is present and functional -> **PASS**
 4. **SSH Invocation & Host Validation Audit:**
-   - Codebase scan of `central-mcp-gateway/src`: **ZERO** `child_process`, `exec`, `spawn`, or `ssh` calls exist. Central Gateway is 100% read-only data & HTTP API queries.
-   - Internal probes in `infra-knowledge-mcp-server`:
+   - Codebase scan of `central-gateway-repository/src`: **ZERO** `child_process`, `exec`, `spawn`, or `ssh` calls exist. Central Gateway is 100% read-only data & HTTP API queries.
+   - Internal probes in `legacy-internal-repository`:
      - `fleet_health`: Input schema is `NO_ARGS`. Commands are static constants (`GENERIC_PROBE` and static JSON health check). No user input is passed to SSH.
      - `release_drift`: Target host is hardcoded to `bw-app`. `domain` argument is strictly sanitized with regex `replace(/[^a-zA-Z0-9._-]/g, '')`, stripping all shell metacharacters (`;`, `&`, `|`, `` ` ``, `$`, `(`, `)`, `<`, `>`, `\n`). `tag` argument is evaluated purely in Node.js client logic without passing to SSH.
      - `sshVm`: Uses structured array arguments (`spawnSync('ssh', sshArgs, ...)`), avoiding local shell execution. Target host is validated against an explicit allowlist in `instances.yaml`.
@@ -150,7 +150,7 @@ To ensure documentation accurately reflects reality without labeling pending sta
 1. **Gate A: Central Gateway Deployment on `bw-tools` (Isolated):**
    - Central Gateway runs as a standalone Node.js service on `bw-tools` (`100.x.x.14:3200`).
    - The new revision `d606a4d` is strictly additive (retains all 7 PocketBase CRUD tools and 4 Notify tools; adds `pb_get_collection` and 9 Infra tools).
-   - Live restart of `central-mcp-gateway.service` takes ~500ms and does NOT restart AI client daemons. Existing SSE connections reconnect automatically.
+   - Live restart of `central-gateway-repository.service` takes ~500ms and does NOT restart AI client daemons. Existing SSE connections reconnect automatically.
    - **Verdict on Gate A:** Safe to deploy once PR #2 is merged, without waiting for HELLOWORLD sessions.
 2. **Gate B: Fleet Client Configuration Migration (Device-by-Device):**
    - Updating client configuration files (`opencode.json`, `config.toml`, `mcp_config.json`) and reloading ManagedMCP (`node managed/restart-devices.cjs`) bounces OpenCode daemons.
@@ -164,7 +164,7 @@ To ensure documentation accurately reflects reality without labeling pending sta
 
 ## 7. Corrected Rollback Baselines & Credential Remediation
 
-All previous references to `git checkout main` are revoked. Rolling back to `main` on `infra-knowledge-mcp-server` would re-expose `ssh_vm`.
+All previous references to `git checkout main` are revoked. Rolling back to `main` on `legacy-internal-repository` would re-expose `ssh_vm`.
 
 ### Immutable Recovery Baselines
 
@@ -172,10 +172,10 @@ All previous references to `git checkout main` are revoked. Rolling back to `mai
    - Current active safe production revision: **`8ab4cb7590692173b3792081a31615801830cb9d`** (toolsCount: 11, Factory already purged).
    - Rollback command:
      ```bash
-     cd /opt/central-mcp-gateway
+     cd /opt/central-gateway-repository
      git checkout 8ab4cb7590692173b3792081a31615801830cb9d
      npm install --production
-     sudo systemctl restart central-mcp-gateway
+     sudo systemctl restart central-gateway-repository
      curl -s http://127.0.0.1:3200/health
      ```
 2. **Infra Knowledge:**
@@ -204,8 +204,8 @@ All previous references to `git checkout main` are revoked. Rolling back to `mai
 **Owner Decisions Required to Proceed:**
 
 1. **Approve and Merge Pull Requests:**
-   - [Merge PR #11 on infra-knowledge-mcp-server](https://github.com/programinglive/infra-knowledge-mcp-server/pull/11) (`security/contain-ssh-vm` @ `29dc97b`).
-   - [Merge PR #2 on central-mcp-gateway](https://github.com/programinglive/central-mcp-gateway/pull/2) (`refactor/purge-legacy-factory` @ `d606a4d`).
+   - [Merge PR #11 on legacy-internal-repository](https://github.com/programinglive/legacy-internal-repository/pull/11) (`security/contain-ssh-vm` @ `29dc97b`).
+   - [Merge PR #2 on central-gateway-repository](https://github.com/programinglive/central-gateway-repository/pull/2) (`refactor/purge-legacy-factory` @ `d606a4d`).
    - [Merge PR #98 on dev-workflow-mcp-server](https://github.com/programinglive/dev-workflow-mcp-server/pull/98) (`docs/mcp-ecosystem-audit-consolidation` @ `eb88416`).
 2. **Authorize Gate A Production Deployment:**
    - Authorize deployment of merged PR #2 to `bw-tools` (`100.x.x.14:3200`) and service restart.

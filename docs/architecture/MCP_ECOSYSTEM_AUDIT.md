@@ -17,7 +17,7 @@ The objective is to establish an evidence-based consolidation plan to reduce red
 - **Total Connected Servers Audited:** 9
 - **Target Retained Servers:** 6
 - **Server Reductions:** 3 (-33% server footprint, eliminating 25+ duplicate or unneeded tool exposures)
-- **High-Risk Vulnerabilities Flagged:** 2 (Unrestricted root SSH command execution in `infra-knowledge`; Hardcoded fallback API token & retired Factory modules in `central-mcp-gateway`).
+- **High-Risk Vulnerabilities Flagged:** 2 (Unrestricted root SSH command execution in `infra-knowledge`; Hardcoded fallback API token & retired Factory modules in `central-gateway-repository`).
 
 ---
 
@@ -31,14 +31,14 @@ Audited across configuration stores:
 
 | Server Name | Transport | Launch Command / Endpoint | Environment Variables (Names Only) | Source Location |
 |---|---|---|---|---|
-| `central-gateway` | Streamable HTTP / SSE | `http://100.78.134.44:3200/mcp` | None configured on client (server-side configured) | `D:\code\central-mcp-gateway` (deployed on `bw-tools`) |
+| `central-gateway` | Streamable HTTP / SSE | `http://100.78.134.44:3200/mcp` | None configured on client (server-side configured) | `D:\code\central-gateway-repository` (deployed on `bw-tools`) |
 | `clinic-helper` | stdio | `node D:\code\clinic-helper-mcp-server\index.js` | `CLINIC_CLI_PATH`, `CLINIC_PHP` | `D:\code\clinic-helper-mcp-server` |
 | `cloudflare` | Remote HTTP | `https://mcp.cloudflare.com/mcp` | None | Remote Cloudflare endpoint |
 | `dev-workflow` | stdio | `node C:\Users\mahardhika\AppData\Local\ProgramingLive\ManagedMCP\bootstrap\device-entry.cjs antigravity` | `DEV_WORKFLOW_STATE_FILE`, `DEVWF_MONITOR_URL`, `DEVWF_MACHINE`, `DEVWF_MONITOR_TOKEN`, `DEVWF_AGENT`, `DEVWF_SENTRY_CONFIG`, `DEVWF_RELEASE_URL` | `D:\code\dev-workflow-mcp-server` (deployed via ManagedMCP releases) |
-| `infra-knowledge` | stdio | `node D:\code\infra-knowledge-mcp-server\index.js` | None | `D:\code\infra-knowledge-mcp-server` |
+| `infra-knowledge` | stdio | `node D:\code\legacy-internal-repository\index.js` | None | `D:\code\legacy-internal-repository` |
 | `mermaid` | stdio | `node C:\Users\mahardhika\AppData\Roaming\npm\node_modules\mcp-mermaid\build\index.js` | None | Global npm package `mcp-mermaid` |
 | `playwright` | stdio | `cmd /c npx -y @playwright/mcp@latest --isolated` | `PLAYWRIGHT_BROWSERS_PATH` | Managed npm bundle `@playwright/mcp` |
-| `pocketbase` | stdio | `node D:/code/pocketbase-mcp-server/src/index.js` | `POCKETBASE_URL`, `POCKETBASE_TOKEN_FILE`, `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET`, `CF_ACCESS_AUDIENCE` | `D:\code\pocketbase-mcp-server` |
+| `pocketbase` | stdio | `node D:/code/pocketbase-repository/src/index.js` | `POCKETBASE_URL`, `POCKETBASE_TOKEN_FILE`, `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET`, `CF_ACCESS_AUDIENCE` | `D:\code\pocketbase-repository` |
 | `zettly` | stdio | `node D:/code/zettly-mcp-server/src/index.js` | None (reads local DPAPI token / config) | `D:\code\zettly-mcp-server` |
 
 ---
@@ -147,7 +147,7 @@ graph TD
         G1[PocketBase Record Access]
         G2[Notification Hub]
         G3[Infra Catalog & Health]
-        G4[central-mcp-gateway]
+        G4[central-gateway-repository]
     end
 
     subgraph Specialized Plane [Specialized Domain & Testing MCPs]

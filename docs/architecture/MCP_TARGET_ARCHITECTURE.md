@@ -28,7 +28,7 @@ graph TD
     end
 
     subgraph Integration Plane [Plane C: Central Gateway — Controlled Integration Plane]
-        GW[central-mcp-gateway on bw-tools:3200]
+        GW[central-gateway-repository on bw-tools:3200]
         PB_MOD[modules/pocketbase.js]
         INFRA_MOD[modules/infra.js - Unified Catalog]
         NOTIFY_MOD[modules/notify.js]

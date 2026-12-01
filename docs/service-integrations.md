@@ -12,7 +12,7 @@ The same Dev Workflow MCP instance connects to three existing services:
 
 ## Configuration
 
-Keep existing [Zettly owner credentials](zettly-workflow.md) and [Factory authentication](factory-integration.md). Set Sentry credentials in a private launcher environment, or point `DEVWF_SENTRY_CONFIG` at a machine-local file outside the repository and MCP client JSON:
+Keep existing [Zettly owner credentials](zettly-workflow.md) and Factory authentication. Set Sentry credentials in a private launcher environment, or point `DEVWF_SENTRY_CONFIG` at a machine-local file outside the repository and MCP client JSON:
 
 ```dotenv
 SENTRY_ORG=your-organization

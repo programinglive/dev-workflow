@@ -1,7 +1,7 @@
 # MCP Complete Source Code & Implementation Verification
 
 > **Scope:** In-depth verification of MCP tool implementation code, internal dependencies, operational behavior, and downstream consumers.  
-> **Source Repositories Inspected:** `central-mcp-gateway`, `clinic-helper-mcp-server`, `dev-workflow-mcp-server`, `infra-knowledge-mcp-server`, `pocketbase-mcp-server`, `zettly-mcp-server`.
+> **Source Repositories Inspected:** `central-gateway-repository`, `clinic-helper-mcp-server`, `dev-workflow-mcp-server`, `legacy-internal-repository`, `pocketbase-repository`, `zettly-mcp-server`.
 
 ---
 
@@ -9,7 +9,7 @@
 
 ### [SOURCE-CODE EVIDENCE] Implementation Code Analysis
 
-#### Standalone `pocketbase-mcp-server` (`src/client.js` & `src/tools.js`):
+#### Standalone `pocketbase-repository` (`src/client.js` & `src/tools.js`):
 - Connects using `fetch()` with credentials resolved from `auth.js` (`POCKETBASE_ADMIN_TOKEN` or local `.env`).
 - Incorporates `cfaccess.js` to attach static request headers:
   ```javascript
@@ -27,7 +27,7 @@
   - `pb_update_record`: PATCH `/api/collections/:collection/records/:id`.
   - `pb_delete_record`: DELETE `/api/collections/:collection/records/:id`.
 
-#### Central Gateway `central-mcp-gateway` (`src/modules/pocketbase.js`):
+#### Central Gateway `central-gateway-repository` (`src/modules/pocketbase.js`):
 - Connects using internal Tailscale endpoint (`http://100.103.72.86:8090` on `bw-app`) or `POCKETBASE_URL`.
 - Uses server-side `POCKETBASE_ADMIN_TOKEN`.
 - Exposes 7 tools:
@@ -38,7 +38,7 @@
   - Central Gateway currently lacks `pb_get_collection` and `pb_create_collection`.
 - **Downstream Consumer Trace:**
   - A comprehensive scan of all projects across `D:\code` revealed **zero** active features, test suites, or production scripts calling `pb_create_collection` or `pb_get_collection`. They exist solely for ad-hoc administrative inspection.
-  - Adding `pb_get_collection` and `pb_create_collection` to `central-mcp-gateway/src/modules/pocketbase.js` achieves 100% functional parity.
+  - Adding `pb_get_collection` and `pb_create_collection` to `central-gateway-repository/src/modules/pocketbase.js` achieves 100% functional parity.
 
 ---
 
@@ -46,7 +46,7 @@
 
 ### [SOURCE-CODE EVIDENCE] Implementation Code Analysis
 
-#### Standalone `infra-knowledge-mcp-server`:
+#### Standalone `legacy-internal-repository`:
 - Reads authoritative YAML files in `knowledge/`:
   - `instances.yaml` (GCP VMs, internal/external IPs, roles, Tailscale addresses).
   - `domains.yaml` (Production & staging domains, upstream targets, Cloudflare proxy status).
@@ -60,7 +60,7 @@
   - 1 Version Drift Tool: `release_drift`.
   - 1 Shell Tool: `ssh_vm` (Unrestricted remote root bash execution).
 
-#### Central Gateway `central-mcp-gateway` (`src/modules/infra.js`):
+#### Central Gateway `central-gateway-repository` (`src/modules/infra.js`):
 - Currently hardcodes a static constant array `FLEET` (bw-server-clean, bw-app, bw-tools).
 - Exposes 4 tools: `infra_overview`, `list_instances`, `find_instance`, `fleet_health`.
 - **Behavioral Comparison:**

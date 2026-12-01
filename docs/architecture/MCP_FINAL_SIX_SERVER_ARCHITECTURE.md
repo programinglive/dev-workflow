@@ -31,7 +31,7 @@ graph TD
     end
 
     subgraph IntegrationPlane [3. Controlled Integration Plane — Central Gateway]
-        GW_MCP[central-mcp-gateway on bw-tools:3200]
+        GW_MCP[central-gateway-repository on bw-tools:3200]
         PB_MOD[modules/pocketbase.js - Unified DB Access]
         INFRA_MOD[modules/infra.js - Authoritative Knowledge]
         NOTIFY_MOD[modules/notify.js - Central Dispatch]

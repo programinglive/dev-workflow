@@ -13,8 +13,8 @@ The MCP Ecosystem consolidation has transitioned from architectural audit to ful
 ```mermaid
 flowchart TD
     subgraph Staged Implementation [Staged Implementation & Verification]
-        IK[infra-knowledge-mcp-server<br/>Branch: security/contain-ssh-vm<br/>PR #11]
-        CG[central-mcp-gateway<br/>Branch: refactor/purge-legacy-factory<br/>PR #2]
+        IK[legacy-internal-repository<br/>Branch: security/contain-ssh-vm<br/>PR #11]
+        CG[central-gateway-repository<br/>Branch: refactor/purge-legacy-factory<br/>PR #2]
         DOCS[dev-workflow-mcp-server<br/>12 Architecture Docs + OSS Sanitization]
     end
 
@@ -43,8 +43,8 @@ flowchart TD
 
 | Repository / Component | Scoped Branch | Commit SHA | Tests Passing | Security Hardening Achieved |
 | :--- | :--- | :--- | :--- | :--- |
-| **`infra-knowledge-mcp-server`** | `security/contain-ssh-vm` | `29dc97b` | **36/36 pass** | Unregistered `ssh_vm` from MCP catalog; arbitrary root command execution blocked; internal probes preserved. |
-| **`central-mcp-gateway`** | `refactor/purge-legacy-factory` | `1463c97`<br/>`d1a79ae` | **14/14 pass** | Permanently purged retired `factory.js` and hardcoded fallback token; consolidated `pb_get_collection` (read-only); migrated 9 infra knowledge tools; blocked `ssh_vm`. |
+| **`legacy-internal-repository`** | `security/contain-ssh-vm` | `29dc97b` | **36/36 pass** | Unregistered `ssh_vm` from MCP catalog; arbitrary root command execution blocked; internal probes preserved. |
+| **`central-gateway-repository`** | `refactor/purge-legacy-factory` | `1463c97`<br/>`d1a79ae` | **14/14 pass** | Permanently purged retired `factory.js` and hardcoded fallback token; consolidated `pb_get_collection` (read-only); migrated 9 infra knowledge tools; blocked `ssh_vm`. |
 | **`clinic-helper-mcp-server`** | `main` (unmodified) | `0f2d9bc` | **109/109 pass** (17 skipped) | Zero regression; clinic domain tools fully operational. |
 | **`zettly-mcp-server`** | `main` (unmodified) | `1eb91cb` | **15/15 pass** | Zero regression; planning and todo integrations fully operational. |
 | **`dev-workflow-mcp-server`** | `main` | `a3900be` | **1,900/1,900 pass** (27 skipped) | All 12 architecture docs verified; private Tailscale IPs sanitized to satisfy OSS public surface security test. |
@@ -55,9 +55,9 @@ flowchart TD
 ## 2. Step-by-Step Implementation Details
 
 ### Step 1: Security Containment of `ssh_vm`
-- **Target Repository:** [D:/code/infra-knowledge-mcp-server](file:///D:/code/infra-knowledge-mcp-server)
+- **Target Repository:** D:/code/legacy-internal-repository
 - **Branch:** `security/contain-ssh-vm` (pushed to origin)
-- **Pull Request:** [PR #11 on GitHub](https://github.com/programinglive/infra-knowledge-mcp-server/pull/11)
+- **Pull Request:** [PR #11 on GitHub](https://github.com/programinglive/legacy-internal-repository/pull/11)
 - **Files Modified:**
   - `tools/definitions.js`: Removed `ssh_vm` tool definition from `getToolList()`.
   - `tools/handlers.js`: Removed `ssh_vm` handler case from `handleToolCall()`.
@@ -71,20 +71,20 @@ flowchart TD
 ---
 
 ### Step 2: Legacy Factory Remediation
-- **Target Repository:** [D:/code/central-mcp-gateway](file:///D:/code/central-mcp-gateway)
+- **Target Repository:** D:/code/central-gateway-repository
 - **Branch:** `refactor/purge-legacy-factory` (Commit `1463c97`)
 - **Files Modified:**
   - `src/modules/factory.js`: **DELETED** (permanently removed fallback token `fwt_...` and dead tools `factory_create_task`, `factory_list_tasks`, `factory_list_projects`).
   - `src/gateway.js`: Removed `import { getFactoryTools, handleFactoryCall }`, removed from `allTools`, removed from tool router.
   - `tests/gateway.test.js`: Added negative assertions verifying `factory_*` tools are absent from `tools/list` and return `isError: true` with message `Tool "factory_list_tasks" is not registered on Central MCP Gateway`.
-- **Test Evidence:** 13/13 tests passed in `central-mcp-gateway`.
+- **Test Evidence:** 13/13 tests passed in `central-gateway-repository`.
 
 ---
 
 ### Step 3: Central Gateway Consolidation
-- **Target Repository:** [D:/code/central-mcp-gateway](file:///D:/code/central-mcp-gateway)
+- **Target Repository:** D:/code/central-gateway-repository
 - **Branch:** `refactor/purge-legacy-factory` (Commit `d1a79ae`)
-- **Pull Request:** [PR #2 on GitHub](https://github.com/programinglive/central-mcp-gateway/pull/2)
+- **Pull Request:** [PR #2 on GitHub](https://github.com/programinglive/central-gateway-repository/pull/2)
 - **PocketBase Schema Parity:**
   - Added read-only `pb_get_collection` to `src/modules/pocketbase.js` (`getPocketBaseTools()`, `handlePocketBaseCall()`, and client method `getCollection(nameOrId)`).
   - Strictly excluded `pb_create_collection` to prevent unauthorized schema mutation by AI agents.
@@ -97,7 +97,7 @@ flowchart TD
     - Retains existing fleet catalog and lightweight `fleet_health` check.
     - Strictly excludes `ssh_vm` or any shell execution mechanism.
   - Updated `src/gateway.js`: Dynamically routes all infra tools using `infraToolNames.has(name)`.
-- **Test Evidence:** `npm test` in `central-mcp-gateway` -> 14/14 tests passed in 619ms.
+- **Test Evidence:** `npm test` in `central-gateway-repository` -> 14/14 tests passed in 619ms.
 
 ---
 
@@ -117,7 +117,7 @@ The target architecture consolidates the client-facing registry from 9 servers d
 -    "infra-knowledge": {
 -      "command": "C:\\Program Files\\nodejs\\node.exe",
 -      "args": [
--        "D:\\code\\infra-knowledge-mcp-server\\index.js"
+-        "D:\\code\\legacy-internal-repository\\index.js"
 -      ],
 -      "timeoutSeconds": 30,
 -      "disabled": false
@@ -140,7 +140,7 @@ The target architecture consolidates the client-facing registry from 9 servers d
 -    "pocketbase": {
 -      "command": "C:\\Program Files\\nodejs\\node.exe",
 -      "args": [
--        "D:\\code\\pocketbase-mcp-server\\src\\index.js"
+-        "D:\\code\\pocketbase-repository\\src\\index.js"
 -      ],
 -      "env": {
 -        "POCKETBASE_URL": "https://pocketbase.programinglive.com",
@@ -168,7 +168,7 @@ The target architecture consolidates the client-facing registry from 9 servers d
  
 -[mcp_servers.infra-knowledge]
 -command = 'node'
--args = ['D:\code\infra-knowledge-mcp-server\index.js']
+-args = ['D:\code\legacy-internal-repository\index.js']
 -startup_timeout_sec = 30
 -
  [mcp_servers.cloudflare]
@@ -186,7 +186,7 @@ The target architecture consolidates the client-facing registry from 9 servers d
  
 -[mcp_servers.pocketbase]
 -command = 'node'
--args = ['D:/code/pocketbase-mcp-server/src/index.js']
+-args = ['D:/code/pocketbase-repository/src/index.js']
 -startup_timeout_sec = 30
 -
 -[mcp_servers.pocketbase.env]
@@ -238,7 +238,7 @@ The target architecture consolidates the client-facing registry from 9 servers d
 -    "type": "local",
 -    "command": [
 -      "node",
--      "D:/code/pocketbase-mcp-server/src/index.js"
+-      "D:/code/pocketbase-repository/src/index.js"
 -    ],
 -    "enabled": true,
 -    "environment": {
@@ -276,13 +276,13 @@ A live query to DevWorkflow Monitor (`list_active_sessions`) confirms **6 active
 If any unexpected regression occurs after deployment, rollback is instantaneous and fully non-destructive:
 
 1. **Central Gateway Rollback:**
-   - In `D:\code\central-mcp-gateway` (or on `bw-tools`):
+   - In `D:\code\central-gateway-repository` (or on `bw-tools`):
      ```bash
      git checkout main
-     systemctl restart central-mcp-gateway
+     systemctl restart central-gateway-repository
      ```
 2. **Infra Knowledge Rollback:**
-   - In `D:\code\infra-knowledge-mcp-server`:
+   - In `D:\code\legacy-internal-repository`:
      ```bash
      git checkout main
      ```
@@ -292,7 +292,7 @@ If any unexpected regression occurs after deployment, rollback is instantaneous 
      - `config.toml.bak`
      - `opencode.json.bak`
 4. **Standalone PocketBase Recovery:**
-   - The repository [D:/code/pocketbase-mcp-server](file:///D:/code/pocketbase-mcp-server) and underlying PocketBase database remain completely untouched. Re-enabling requires only uncommenting the client configuration block.
+   - The repository D:/code/pocketbase-repository and underlying PocketBase database remain completely untouched. Re-enabling requires only uncommenting the client configuration block.
 
 ---
 
@@ -301,15 +301,15 @@ If any unexpected regression occurs after deployment, rollback is instantaneous 
 To complete production rollout, the following owner actions are recommended:
 
 1. **Review and Merge GitHub PRs:**
-   - [Pull Request #11 on infra-knowledge-mcp-server](https://github.com/programinglive/infra-knowledge-mcp-server/pull/11) (Security containment of `ssh_vm`).
-   - [Pull Request #2 on central-mcp-gateway](https://github.com/programinglive/central-mcp-gateway/pull/2) (Purge Factory & consolidate read-only PB + knowledge).
+   - [Pull Request #11 on legacy-internal-repository](https://github.com/programinglive/legacy-internal-repository/pull/11) (Security containment of `ssh_vm`).
+   - [Pull Request #2 on central-gateway-repository](https://github.com/programinglive/central-gateway-repository/pull/2) (Purge Factory & consolidate read-only PB + knowledge).
 2. **Deploy Central Gateway to `bw-tools`:**
    - SSH to `bw-tools` (`100.x.x.14`):
      ```bash
-     cd /opt/central-mcp-gateway  # or deployment directory
+     cd /opt/central-gateway-repository  # or deployment directory
      git pull origin main
      npm install --production
-     sudo systemctl restart central-mcp-gateway
+     sudo systemctl restart central-gateway-repository
      curl -s http://127.0.0.1:3200/health
      ```
 3. **Invalidate Retired Factory Token on `bw-app`:**

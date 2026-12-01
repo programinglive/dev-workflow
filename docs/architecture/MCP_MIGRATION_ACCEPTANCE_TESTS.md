@@ -11,10 +11,10 @@ Run these test suites in their respective local checkouts:
 
 | Test Suite | Repository / Command | Expected Result | Gate Condition |
 |---|---|---|---|
-| Central Gateway Suite | `npm test` in `D:\code\central-mcp-gateway` | All tests pass; `factory_*` assert rejected; `pb_*` pass | Required before deployment to `bw-tools` |
+| Central Gateway Suite | `npm test` in `D:\code\central-gateway-repository` | All tests pass; `factory_*` assert rejected; `pb_*` pass | Required before deployment to `bw-tools` |
 | Clinic Helper Doctor | `node index.js doctor` in `D:\code\clinic-helper-mcp-server` | All manifest, PHP, and environment checks pass | Required before client reload |
 | DevWorkflow Integrity | `npm test` in `D:\code\dev-workflow-mcp-server` | Workflow state, process locks, and tool handlers pass | Required before fleet rollout |
-| Infra Knowledge Probes | `npm test` in `D:\code\infra-knowledge-mcp-server` | `fleet_health` and `release_drift` pass without `ssh_vm` tool | Required before client reload |
+| Infra Knowledge Probes | `npm test` in `D:\code\legacy-internal-repository` | `fleet_health` and `release_drift` pass without `ssh_vm` tool | Required before client reload |
 | Zettly Read-Only Check | `npm run smoke:readonly` in `D:\code\zettly-mcp-server` | Connects, reads user profile and active focus without error | Required before client reload |
 
 ---

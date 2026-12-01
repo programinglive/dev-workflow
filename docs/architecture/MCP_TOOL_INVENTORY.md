@@ -26,7 +26,7 @@
 
 ### 2.1 Central Gateway (`central-gateway`)
 - **Transport:** HTTP / SSE (`http://100.78.134.44:3200/mcp`)
-- **Source:** `D:\code\central-mcp-gateway\src\modules\`
+- **Source:** `D:\code\central-gateway-repository\src\modules\`
 
 | Tool Name | Class | Purpose | Underlying Service | Required Permissions | Destructive Potential | Equivalent Tools |
 |---|---|---|---|---|---|---|
@@ -84,8 +84,8 @@
 ---
 
 ### 2.4 Infra Knowledge (`infra-knowledge`)
-- **Transport:** stdio (`node D:\code\infra-knowledge-mcp-server\index.js`)
-- **Source:** `D:\code\infra-knowledge-mcp-server\tools\`
+- **Transport:** stdio (`node D:\code\legacy-internal-repository\index.js`)
+- **Source:** `D:\code\legacy-internal-repository\tools\`
 
 | Tool Name | Class | Purpose | Underlying Service | Required Permissions | Destructive Potential | Equivalent Tools |
 |---|---|---|---|---|---|---|
@@ -108,8 +108,8 @@
 ---
 
 ### 2.5 PocketBase Standalone (`pocketbase`)
-- **Transport:** stdio (`node D:/code/pocketbase-mcp-server/src/index.js`)
-- **Source:** `D:\code\pocketbase-mcp-server\src\tools.js`
+- **Transport:** stdio (`node D:/code/pocketbase-repository/src/index.js`)
+- **Source:** `D:\code\pocketbase-repository\src\tools.js`
 
 | Tool Name | Class | Purpose | Underlying Service | Required Permissions | Destructive Potential | Equivalent Tools |
 |---|---|---|---|---|---|---|

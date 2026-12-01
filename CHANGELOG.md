@@ -2,12 +2,10 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
-## Unreleased — monitor authentication hardening
+## [3.3.1](https://github.com/programinglive/dev-workflow/compare/v3.3.0...v3.3.1) (2026-12-01)
 
-**BREAKING BEHAVIOR:** the mobile companion routes now require a device token, the
-legacy close/share headers no longer authorize anything, CORS is an allowlist and
-the monitor binds to loopback by default. Read the migration block before
-upgrading.
+Security and consistency fixes from the static audit. Read the migration block
+before upgrading.
 
 ### Breaking Behavior
 * **monitor/mobile:** `/api/v1/mobile/events`, `/snapshot`, `/evidence`, `/audit`
@@ -31,6 +29,25 @@ upgrading.
   after five failed attempts. `devwf pair` now asks the monitor to create the
   challenge (`POST /api/v1/mobile/pair/challenge`), because the challenge store
   is process-local and a CLI-created challenge could never be verified.
+* **commit:** `commit_and_push` refuses `.`, `:/`, magic pathspecs, wide globs,
+  `..` and absolute paths outside the repository, and no longer runs `git add .`.
+  Without explicit `paths` it stages only files that were not already foreign-dirty
+  at `start_task`. Use `includeForeign: true` to opt out deliberately.
+* **release-lock:** `acquire_release_lock` requires a non-empty `sessionId`; the
+  previous `"unknown"` fallback let two sessions both believe they held the lock.
+  The lock is now created atomically and unlink failures are reported instead of
+  swallowed.
+* **reaper:** the session reaper refuses owner PIDs that are not integers greater
+  than 1, so PID 0, negative PIDs and PID 1 never reach `process.kill`.
+
+### Other Changes
+* **takeover:** the cooperative heartbeat takeover now runs inside the request
+  lock with the task's own project directory, so it can no longer drop a task in
+  the repository a concurrent request last pointed at.
+* **state:** session pointer and focus binding restores write to a temporary file
+  and rename it into place, so a crash cannot leave a truncated state file.
+* **exec:** the base-commit lookup uses `execFile` with an argv array instead of
+  interpolating the project directory into a shell command.
 
 ### Migration
 1. Re-pair every mobile companion (`devwf pair`, then scan the QR) so it holds a
@@ -52,11 +69,6 @@ upgrading.
 * **refine:** `refine_with_ai` now accepts either the canonical `workflowTaskId` or the Zettly Todo number shown by `get_workflow_status`.
 * **privacy:** product code no longer contains the organisation strings or the monitor IP that were previously hardcoded in `mcp-index.js`, `src/zettly-code-adapter.js`, and `scripts/session-reaper.cjs`.
 * **tokens:** `devwf tools --tokens`, `devwf doctor` and `get_workflow_status` now show measured catalog and response cost as labelled estimate ranges. The server measures only its own contribution; total session context and model output remain client-side only.
-
-## [3.1.5](https://github.com/programinglive/dev-workflow/compare/v3.1.4...v3.1.5) (2026-11-25)
-
-### Bug Fixes
-* **packaging:** exclude runtime `state/` and generated `user-id` files from the published npm tarball; `.npmignore` previously ignored only `.state/`, so a state root pointed at `<repo>/state` could leak a per-machine identifier into a release. Version metadata synchronized to 3.1.5 across package, server and website.
 
 ## [3.2.0](https://github.com/programinglive/dev-workflow/compare/v3.1.5...v3.2.0) (2026-11-26)
 
@@ -83,6 +95,11 @@ DEVWF_PREEMPTION_PROJECT_DIR_MARKERS=/path/to/the-priority-project
 ```
 
 To restore automatic Sentry resolution on `complete_task`, set `DEVWF_SENTRY_AUTORESOLVE=1` or pass `resolveSentry: true` on that call. Sentry status changes now also have a dedicated tool: `set_sentry_issue_status { issue, status, reason, confirm: true }`. The former mutation actions on `link_sentry_issue` still work as deprecated aliases and print a warning. The `full` profile exposes 66 tools instead of 65; `core` (18) and `standard` (30) are unchanged.
+
+## [3.1.5](https://github.com/programinglive/dev-workflow/compare/v3.1.4...v3.1.5) (2026-11-25)
+
+### Bug Fixes
+* **packaging:** exclude runtime `state/` and generated `user-id` files from the published npm tarball; `.npmignore` previously ignored only `.state/`, so a state root pointed at `<repo>/state` could leak a per-machine identifier into a release. Version metadata synchronized to 3.1.5 across package, server and website.
 
 ## [3.1.4](https://github.com/programinglive/dev-workflow/compare/v3.1.3...v3.1.4) (2026-11-25)
 

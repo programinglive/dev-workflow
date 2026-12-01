@@ -58,7 +58,7 @@ dasar*, dan tiap proyek mendapat subdirektorinya sendiri:
 sana, sehingga penjaga kembali sejauh proyek - bukan sejauh mesin.
 
 Pin sengaja dipertahankan karena `.state` **tidak** di-ignore di sebagian repo
-(`clinic`, `infra-knowledge-mcp-server`, `portal-beautyworld`,
+(`clinic`, `legacy-internal-repository`, `portal-beautyworld`,
 `daily-activity-journal`). Mencabut pin akan menaruh berkas state di dalam
 working tree repo-repo itu dan mengotori `git status`.
 

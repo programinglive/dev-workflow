@@ -34,7 +34,7 @@ flowchart TD
 ---
 
 ### Phase 1: Refactor Central Gateway (`central-gateway`)
-- **Target Repository:** `D:\code\central-mcp-gateway` (Deployed on `bw-tools`)
+- **Target Repository:** `D:\code\central-gateway-repository` (Deployed on `bw-tools`)
 - **Actions:**
   1. **Purge Factory Module:**
      - Delete `src/modules/factory.js`.
@@ -42,7 +42,7 @@ flowchart TD
   2. **Add Missing Collection Schema Tools (if needed):**
      - Add `pb_get_collection` and `pb_create_collection` to `src/modules/pocketbase.js` so Central Gateway has full parity with standalone PocketBase.
   3. **Run Test Suite:**
-     - Execute `npm test` in `D:\code\central-mcp-gateway`.
+     - Execute `npm test` in `D:\code\central-gateway-repository`.
   4. **Deploy to `bw-tools`:**
      - Commit changes with message `refactor(gateway): purge retired factory module and expand pb schema tools`.
      - Deploy to `bw-tools` via git pull and reload systemd service.
@@ -50,7 +50,7 @@ flowchart TD
   - Call `pb_health` and `pb_list_records` via Central Gateway. Confirm HTTP 200 responses.
   - Verify `factory_*` tools are no longer listed in `tools/list`.
 - **Rollback:**
-  - Git revert commit in `central-mcp-gateway`, redeploy to `bw-tools`.
+  - Git revert commit in `central-gateway-repository`, redeploy to `bw-tools`.
 
 ---
 
@@ -73,12 +73,12 @@ flowchart TD
 ---
 
 ### Phase 3: Safe Disablement of Standalone PocketBase MCP (`pocketbase`)
-- **Target Server:** `pocketbase-mcp-server` (Local stdio MCP)
+- **Target Server:** `pocketbase-repository` (Local stdio MCP)
 - **Dependencies & Consumers:** Dev scripts or workflows querying PocketBase.
 - **Replacement:** All queries route through `central-gateway` (`pb_health`, `pb_list_collections`, `pb_list_records`, `pb_get_record`, `pb_create_record`, `pb_update_record`, `pb_delete_record`).
 - **Actions:**
   1. Comment out or remove `pocketbase` entry from `mcp_config.json`, `config.toml`, and `opencode.json`.
-  2. Leave repository `D:\code\pocketbase-mcp-server` intact on disk (no deletion).
+  2. Leave repository `D:\code\pocketbase-repository` intact on disk (no deletion).
   3. Restart AI client sessions.
 - **Verification & Acceptance Test:**
   - Call `call_mcp_tool` with `ServerName: "central-gateway"`, `ToolName: "pb_health"`. Verify status OK.
@@ -90,10 +90,10 @@ flowchart TD
 ---
 
 ### Phase 4: Consolidate Infra Knowledge (`infra-knowledge`) & Retire `ssh_vm`
-- **Target Server:** `infra-knowledge-mcp-server`
+- **Target Server:** `legacy-internal-repository`
 - **Actions:**
   1. **Consolidate Knowledge Lookup:**
-     - Copy YAML knowledge catalogs (`domains.yaml`, `billing.yaml`, `accounts.yaml`, `repos.yaml`) or link them into `central-mcp-gateway/src/modules/infra.js`.
+     - Copy YAML knowledge catalogs (`domains.yaml`, `billing.yaml`, `accounts.yaml`, `repos.yaml`) or link them into `central-gateway-repository/src/modules/infra.js`.
      - Expose `find_domain`, `find_repo`, `find_billing`, `search_knowledge` via Central Gateway.
   2. **Decommission `ssh_vm`:**
      - Retire `tools/ssh_vm.js` from ambient AI MCP tools.
@@ -126,7 +126,7 @@ flowchart TD
 
 | Decision Item | Proposed Action | Requires Owner Approval? | Rationale |
 |---|---|---|---|
-| Purge Factory Module from Gateway | Delete `src/modules/factory.js` | **YES** | Code deletion in `central-mcp-gateway` repo. |
+| Purge Factory Module from Gateway | Delete `src/modules/factory.js` | **YES** | Code deletion in `central-gateway-repository` repo. |
 | Decommission `ssh_vm` | Remove `ssh_vm` tool | **YES** | Security hardening removing remote root command execution. |
 | Remove Mermaid MCP | Remove `mcp-mermaid` from configs | **YES** | Config change eliminating redundant diagram rendering. |
 | Disable Standalone PocketBase MCP | Remove `pocketbase` from configs | **YES** | Config change standardizing DB access via Central Gateway. |

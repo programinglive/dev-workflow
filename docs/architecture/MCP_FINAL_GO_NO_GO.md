@@ -76,8 +76,8 @@ flowchart LR
 
 | Repository | Component | Target Base | Pre-Merge PR Head SHA | Expected Merge Method | Post-Merge Verification Check | Deployment Host & Service |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `infra-knowledge-mcp-server` | Security Containment | `main` (`48e381b`) | `29dc97b8e1bced0df0686c3f248fe4275f98d156` | Squash merge (`--squash`) | `git diff 29dc97b..HEAD` is empty | Local repository on workstations (no daemon) |
-| `central-mcp-gateway` | Consolidated Gateway | `main` (`8ab4cb7`) | `d606a4da5a4495d8fa61dd1961f618381b544cd3` | Squash merge (`--squash`) | `git diff d606a4d..HEAD` is empty | `bw-tools:3200` (`central-mcp-gateway.service`) |
+| `legacy-internal-repository` | Security Containment | `main` (`48e381b`) | `29dc97b8e1bced0df0686c3f248fe4275f98d156` | Squash merge (`--squash`) | `git diff 29dc97b..HEAD` is empty | Local repository on workstations (no daemon) |
+| `central-gateway-repository` | Consolidated Gateway | `main` (`8ab4cb7`) | `d606a4da5a4495d8fa61dd1961f618381b544cd3` | Squash merge (`--squash`) | `git diff d606a4d..HEAD` is empty | `bw-tools:3200` (`central-gateway-repository.service`) |
 | `dev-workflow-mcp-server` | Architecture Docs | `main` (`8e9e2b9`) | `efb910f3b15f95fadd1ca297773488e45c49c17d` | Squash merge (`--squash`) | `git diff efb910f..HEAD` is empty | Developer documentation portal |
 
 ### Pre-Deployment Verification Rule:
@@ -89,13 +89,13 @@ flowchart LR
 
 | Security Audit Requirement | Verification Status | Verification Evidence |
 | :--- | :---: | :--- |
-| **`ssh_vm` unavailable to AI agents** | **VERIFIED** | Unregistered from MCP catalog in PR #11 (`tools/definitions.js`). Handler throws `Unknown tool: ssh_vm` in `tools/handlers.js`. Verified by 2 negative tests in [handlers.test.js](file:///D:/code/infra-knowledge-mcp-server/tests/handlers.test.js). |
+| **`ssh_vm` unavailable to AI agents** | **VERIFIED** | Unregistered from MCP catalog in PR #11 (`tools/definitions.js`). Handler throws `Unknown tool: ssh_vm` in `tools/handlers.js`. Verified by 2 negative tests in handlers.test.js. |
 | **`factory_*` tools unavailable** | **VERIFIED** | Purged from Central Gateway in PR #1 and verified absent in PR #2. Zero occurrences in `src/` or `tests/`. |
 | **`pb_create_collection` unavailable** | **VERIFIED** | Excluded by design from `src/modules/pocketbase.js`. Only read-only `pb_get_collection` and `pb_list_collections` are registered. |
 | **No exposed token fallback** | **VERIFIED** | Legacy fallback token removed in PR #1; Central Gateway strictly requires `POCKETBASE_ADMIN_TOKEN` or `POCKETBASE_ADMIN_PASSWORD` from environment. |
-| **Infrastructure probes constrained** | **VERIFIED** | `infra-knowledge` internal probes use structured array arguments with regex validation. `central-mcp-gateway`'s `fleet_health` runs 100% in-memory without shell execution. |
+| **Infrastructure probes constrained** | **VERIFIED** | `infra-knowledge` internal probes use structured array arguments with regex validation. `central-gateway-repository`'s `fleet_health` runs 100% in-memory without shell execution. |
 | **All knowledge lookup tools preserved** | **VERIFIED** | 13 infrastructure knowledge tools preserved in Central Gateway `src/modules/infra.js`. |
-| **No secrets in public documentation** | **VERIFIED** | All Tailscale IPs sanitized to `100.x.x.14` and `100.x.x.21`. Automated check [security-oss-public-surface.test.js](file:///D:/code/dev-workflow-mcp-server/tests/security-oss-public-surface.test.js) passes. |
+| **No secrets in public documentation** | **VERIFIED** | All Tailscale IPs sanitized to `100.x.x.14` and `100.x.x.21`. Automated check [security-oss-public-surface.test.js](../../tests/security-oss-public-surface.test.js) passes. |
 | **Factory credential invalidation** | **INCOMPLETE** | Code references purged. Host-side credential on `bw-app` cannot be verified without authorized host inspection. Marked **INCOMPLETE**. |
 
 ---
@@ -151,10 +151,10 @@ sequenceDiagram
 Execute in strict order:
 ```bash
 # 1. Eliminate ssh_vm vulnerability
-gh pr merge 11 --repo programinglive/infra-knowledge-mcp-server --squash --delete-branch
+gh pr merge 11 --repo programinglive/legacy-internal-repository --squash --delete-branch
 
 # 2. Promote consolidated 25-tool Central Gateway
-gh pr merge 2 --repo programinglive/central-mcp-gateway --squash --delete-branch
+gh pr merge 2 --repo programinglive/central-gateway-repository --squash --delete-branch
 
 # 3. Merge complete consolidation architecture documentation
 gh pr merge 98 --repo programinglive/dev-workflow-mcp-server --squash --delete-branch
@@ -163,13 +163,13 @@ gh pr merge 98 --repo programinglive/dev-workflow-mcp-server --squash --delete-b
 ### Step 2: Gate A Deployment on `bw-tools` (Authorized Maintenance Window)
 ```bash
 # 1. SSH into bw-tools and pull verified commit
-ssh bw-tools "cd /opt/central-mcp-gateway && git fetch origin && git checkout main && git log -1 --format='%H %s'"
+ssh bw-tools "cd /opt/central-gateway-repository && git fetch origin && git checkout main && git log -1 --format='%H %s'"
 
 # 2. Confirm commit matches verified squash merge of PR #2, then install dependencies
-ssh bw-tools "cd /opt/central-mcp-gateway && npm ci --omit=dev"
+ssh bw-tools "cd /opt/central-gateway-repository && npm ci --omit=dev"
 
 # 3. Restart systemd service (~500ms bounce)
-ssh bw-tools "sudo systemctl restart central-mcp-gateway"
+ssh bw-tools "sudo systemctl restart central-gateway-repository"
 
 # 4. Verify health and tool count
 curl -s http://100.x.x.14:3200/health | jq '{status, toolsCount, activeLegacySessions}'

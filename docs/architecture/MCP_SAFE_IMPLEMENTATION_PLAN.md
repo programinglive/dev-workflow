@@ -15,7 +15,7 @@ As verified by `list_active_sessions`, **8 active development sessions** are cur
 
 ## 2. File-by-File Code Modification Specifications
 
-### 2.1 Repository: `central-mcp-gateway` (Deployed on `bw-tools`)
+### 2.1 Repository: `central-gateway-repository` (Deployed on `bw-tools`)
 
 #### File 1: `src/modules/factory.js`
 - **Action:** **DELETE FILE ENTIRELY**.
@@ -68,7 +68,7 @@ As verified by `list_active_sessions`, **8 active development sessions** are cur
 
 ---
 
-### 2.2 Repository: `infra-knowledge-mcp-server`
+### 2.2 Repository: `legacy-internal-repository`
 
 #### File 1: `tools/definitions.js`
 - **Changes:** Remove the `ssh_vm` definition block (lines 142-162).
@@ -102,9 +102,9 @@ As verified by `list_active_sessions`, **8 active development sessions** are cur
 ## 3. Ordered Implementation Sequence
 
 1. **Step 1 (Pre-flight):** Take timestamped backups of all 3 client configuration files on `HELLOWORLD`, `Mac`, and `MMCH`.
-2. **Step 2 (Backend Refactor):** In `central-mcp-gateway`, delete `factory.js`, add PB schema tools, run `npm test`.
-3. **Step 3 (Remote Deploy):** Push `central-mcp-gateway` changes to GitHub, pull on `bw-tools`, restart `central-mcp-gateway.service`.
-4. **Step 4 (Containment):** In `infra-knowledge-mcp-server`, unregister `ssh_vm` from tool list and handlers, run tests.
+2. **Step 2 (Backend Refactor):** In `central-gateway-repository`, delete `factory.js`, add PB schema tools, run `npm test`.
+3. **Step 3 (Remote Deploy):** Push `central-gateway-repository` changes to GitHub, pull on `bw-tools`, restart `central-gateway-repository.service`.
+4. **Step 4 (Containment):** In `legacy-internal-repository`, unregister `ssh_vm` from tool list and handlers, run tests.
 5. **Step 5 (Config Alignment):** Update client configuration files across devices to remove `mermaid`, `pocketbase`, `infra-knowledge`.
 6. **Step 6 (Maintenance Reload):** During an approved idle window, run `node managed/mcp-reconnect.cjs` and verify `fleet-status.cjs`.
 
@@ -112,6 +112,6 @@ As verified by `list_active_sessions`, **8 active development sessions** are cur
 
 ## 4. Rollback Plan
 
-- **Central Gateway:** `git revert HEAD` in `/opt/central-mcp-gateway` on `bw-tools` and restart service.
+- **Central Gateway:** `git revert HEAD` in `/opt/central-gateway-repository` on `bw-tools` and restart service.
 - **Client Configurations:** Copy timestamped backup files (`mcp_config.json.bak-<timestamp>`, etc.) back into place.
 - **Infra Knowledge:** `git checkout main` to restore `ssh_vm` if emergency access is required.
