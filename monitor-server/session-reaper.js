@@ -50,11 +50,14 @@ function ageMs(timestamp, now) {
  */
 export function verifyProcessIdentity(session, { isAlive, processInfo } = {}) {
   const owner = session?.owner;
-  if (!owner || !Number.isFinite(Number(owner.pid))) {
+  const recordedPid = Number(owner?.pid);
+  // PID 0 means "the whole process group" on POSIX and negative PIDs target a
+  // group as well; neither identifies one session's owner.
+  if (!owner || !Number.isInteger(recordedPid) || recordedPid <= 1) {
     return { ok: false, code: "OWNER_MISSING", reason: "session has no recorded owner PID" };
   }
 
-  const pid = Number(owner.pid);
+  const pid = recordedPid;
   if (typeof isAlive === "function" && !isAlive(pid)) {
     return { ok: false, code: "PROCESS_ABSENT", reason: `PID ${pid} is not running` };
   }
@@ -322,7 +325,7 @@ export function createMachineController({ machine, adapters = {} } = {}) {
       if (!local.ok) return local;
       if (typeof adapters.waitForExit !== "function") return { ok: false, reason: "NO_WAIT_ADAPTER" };
       const pid = Number(session?.owner?.pid);
-      if (!Number.isFinite(pid)) return { ok: false, reason: "OWNER_MISSING" };
+      if (!Number.isInteger(pid) || pid <= 1) return { ok: false, reason: "OWNER_MISSING" };
       const result = await adapters.waitForExit(pid, { attempts, delayMs });
       record({ action: "wait_for_exit", sessionKey: session?.session_key, pid, ok: result?.ok === true });
       return result;

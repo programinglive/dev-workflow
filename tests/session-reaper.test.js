@@ -82,11 +82,11 @@ test("PID reuse is RECOVERY_REQUIRED", () => {
 });
 
 test("two sessions sharing a project are classified independently", () => {
-  const a = session({ session_key: "ses_a", owner: { pid: 1, startedAt: "x", executable: "node" } });
-  const b = session({ session_key: "ses_b", owner: { pid: 2, startedAt: "x", executable: "node" } });
+  const a = session({ session_key: "ses_a", owner: { pid: 4242, startedAt: "x", executable: "node" } });
+  const b = session({ session_key: "ses_b", owner: { pid: 4243, startedAt: "x", executable: "node" } });
   const sameInfo = (pid) => ({ pid, startedAt: "x", executable: "node" });
-  const ca = classifySession(a, { now: NOW, isAlive: (pid) => pid === 1, processInfo: sameInfo });
-  const cb = classifySession(b, { now: NOW, isAlive: (pid) => pid === 1, processInfo: sameInfo });
+  const ca = classifySession(a, { now: NOW, isAlive: (pid) => pid === 4242, processInfo: sameInfo });
+  const cb = classifySession(b, { now: NOW, isAlive: (pid) => pid === 4242, processInfo: sameInfo });
   assert.equal(ca.state, SESSION_STATES.ACTIVE);
   assert.equal(cb.state, SESSION_STATES.ORPHANED);
 });
