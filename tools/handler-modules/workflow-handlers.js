@@ -9,6 +9,7 @@ import { resolveInitialGovernance, loadPolicies, normalizeRepoSlug } from "../..
 import { textResponse, isReleaseSatisfied, isErrorResponse, ensurePrdExists, loadDocGateInputs } from "./shared.js";
 import { getToolProfile, isToolAllowedInProfile } from "../../src/tool-profiles.js";
 import { validateItemTexts } from "./dod.js";
+import { resolveBaseSha } from "./git-base-sha.js";
 import {
   validatePlanSteps,
   createPlan,
@@ -1778,14 +1779,7 @@ export async function handleReportBuildStatus(args = {}, workflowState) {
  * (`rev-list base..HEAD`) instead of guessed from timestamps, which skip rebased
  * commits. A directory that is not a git repo yields null -- the session still
  * works, it simply has no revert record.
+ *
+ * Implemented in ./git-base-sha.js with execFile so the directory is an argv
+ * value, never a shell fragment.
  */
-async function resolveBaseSha(projectDir) {
-  if (!projectDir) return null;
-  try {
-    const { stdout } = await exec(`git -C ${JSON.stringify(projectDir)} rev-parse HEAD`);
-    const sha = stdout.trim();
-    return /^[a-f0-9]{40}$/.test(sha) ? sha : null;
-  } catch {
-    return null;
-  }
-}
