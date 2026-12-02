@@ -2,10 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
-## [3.3.1](https://github.com/programinglive/dev-workflow/compare/v3.3.0...v3.3.1) (2026-12-01)
+## [3.4.0](https://github.com/programinglive/dev-workflow/compare/v3.3.0...v3.4.0) (2026-12-02)
 
-Security and consistency fixes from the static audit. Read the migration block
-before upgrading.
+**BREAKING for the monitor:** mobile routes require a device token, challenge
+creation requires the operator write token, CORS is an allowlist and the monitor
+binds to loopback by default. Read the migration block before upgrading.
+
+Security and consistency fixes from the static audit.
 
 ### Breaking Behavior
 * **monitor/mobile:** `/api/v1/mobile/events`, `/snapshot`, `/evidence`, `/audit`
@@ -29,6 +32,16 @@ before upgrading.
   after five failed attempts. `devwf pair` now asks the monitor to create the
   challenge (`POST /api/v1/mobile/pair/challenge`), because the challenge store
   is process-local and a CLI-created challenge could never be verified.
+  Challenge creation requires `DEVWF_MONITOR_TOKEN`, and only that authenticated
+  call may request `monitor:read` or `governance:approve`; `/pair/verify` cannot
+  choose its own scopes (`devwf pair --scope governance:approve` opts in).
+* **pairing store is in memory:** paired devices live in the monitor process. A
+  monitor restart drops every device credential, and each companion must pair
+  again. Persistent hash storage is tracked as a follow-up, not part of this
+  release.
+* **session close:** `POST /api/session/close` accepts the write token only. An
+  `Origin` header is not authentication; the dashboard button now asks for the
+  operator token once and keeps it in `sessionStorage`.
 * **commit:** `commit_and_push` refuses `.`, `:/`, magic pathspecs, wide globs,
   `..` and absolute paths outside the repository, and no longer runs `git add .`.
   Without explicit `paths` it stages only files that were not already foreign-dirty
