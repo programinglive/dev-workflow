@@ -2101,9 +2101,13 @@ document.addEventListener('click', async function(e) {
   btn.disabled = true;
   btn.textContent = 'Menutup…';
   try {
+    var writeToken = sessionStorage.getItem('devwf-write-token') || prompt('Monitor write token (DEVWF_MONITOR_TOKEN):');
+    if (writeToken) sessionStorage.setItem('devwf-write-token', writeToken);
     var r = await fetch('/api/session/close', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-devwf-close': '1' },
+      headers: writeToken
+        ? { 'content-type': 'application/json', authorization: 'Bearer ' + writeToken }
+        : { 'content-type': 'application/json' },
       body: JSON.stringify({ sessionKey: sessionKey })
     });
     var json = await r.json();
@@ -2570,6 +2574,9 @@ const server = http.createServer(async (req, res) => {
         return res.end();
       }
       if (req.method === 'POST') {
+        // Creating a challenge hands out a device credential, so it is an
+        // operator action: require the monitor write token, not just reachability.
+        if (!writeAllowed(req)) return denyWrite(res);
         const pairingEngine = await getPairingEngine();
         if (!pairingEngine) {
           res.writeHead(500, { 'content-type': 'application/json' });
@@ -2756,18 +2763,14 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/api/session/close' && req.method === 'POST') {
       /**
-       * Authorization: the write token, or a browser from an allowlisted
-       * dashboard origin.
+       * Authorization: the write token only.
        *
-       * The `x-devwf-close` and `x-devwf-share` headers are gone: any client can
-       * send a header, so a header is not authentication. The replacement is
-       * the Origin allowlist used by the share routes for the dashboard button,
-       * plus the write token for the CLI.
+       * An Origin header is not authentication: curl can send any Origin, so the
+       * allowlist replacement was as weak as the header it replaced. The
+       * dashboard button asks for the operator token once and keeps it in
+       * sessionStorage; the CLI already sends a Bearer token.
        */
-      const origin = req.headers.origin;
-      const trustedDashboard = typeof origin === 'string' && SHARE_ORIGINS.includes(origin);
-      const authOk = writeAllowed(req) || trustedDashboard;
-      if (!authOk) {
+      if (!writeAllowed(req)) {
         return denyWrite(res);
       }
       const body = bacaJson(await readBody(req), res);

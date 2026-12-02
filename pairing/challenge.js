@@ -12,6 +12,19 @@ let pairedDevices = new Map();
  */
 const MAX_VERIFICATION_ATTEMPTS = 5;
 
+const ALLOWED_SCOPES = ["monitor:read", "governance:approve"];
+
+/**
+ * Keeps only the scopes this server understands, and never returns an empty set.
+ *
+ * @param {unknown} scopes
+ * @returns {string[]}
+ */
+function normalizeScopes(scopes) {
+  const list = Array.isArray(scopes) ? scopes.filter((scope) => ALLOWED_SCOPES.includes(scope)) : [];
+  return list.length > 0 ? [...new Set(list)] : ["monitor:read"];
+}
+
 /**
  * Hashes a device token for storage.
  *
@@ -77,7 +90,7 @@ export function resetPairingStore() {
  *   status: string
  * }}
  */
-export function createPairingChallenge({ serverUrl, ttlSeconds = 180 } = {}) {
+export function createPairingChallenge({ serverUrl, ttlSeconds = 180, requestedScopes = ["monitor:read"] } = {}) {
   if (!serverUrl || typeof serverUrl !== "string") {
     throw new Error("serverUrl is required to create a pairing challenge.");
   }
@@ -124,6 +137,9 @@ export function createPairingChallenge({ serverUrl, ttlSeconds = 180 } = {}) {
     qrPayload,
     status: "pending",
     createdAt: Date.now(),
+    // Scopes are decided when the authenticated operator creates the challenge;
+    // /pair/verify never chooses them.
+    requestedScopes: normalizeScopes(requestedScopes),
   };
 
   challenges.set(challengeId, challenge);
@@ -155,7 +171,6 @@ export function verifyPairingChallenge({
   clientPublicKey = "",
   providedCode = "",
   identityClaims = null,
-  requestedScopes = ["monitor:read"],
 } = {}) {
   if (!challengeId || !challenges.has(challengeId)) {
     return { ok: false, error: "Invalid challenge or challenge not found." };
@@ -231,10 +246,10 @@ export function verifyPairingChallenge({
     ? deviceName.trim()
     : "Android Companion";
 
-  const safeScopes = Array.isArray(requestedScopes)
-    ? requestedScopes.filter((s) => s === "monitor:read" || s === "governance:approve")
+  // Scopes come from the authenticated challenge, never from the verifier.
+  const safeScopes = Array.isArray(ch.requestedScopes) && ch.requestedScopes.length > 0
+    ? ch.requestedScopes.slice()
     : ["monitor:read"];
-  if (safeScopes.length === 0) safeScopes.push("monitor:read");
 
   const ownerId = identityClaims?.subjectId ? String(identityClaims.subjectId) : "local-owner";
 

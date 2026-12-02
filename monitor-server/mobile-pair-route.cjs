@@ -19,7 +19,8 @@ async function handlePairChallengeCreate({ body, pairingEngine }) {
     return { status: 400, body: { ok: false, error: 'serverUrl is required.' } };
   }
   try {
-    const challenge = pairingEngine.createPairingChallenge({ serverUrl });
+    const scopes = Array.isArray(body.scopes) ? body.scopes : ["monitor:read"];
+    const challenge = pairingEngine.createPairingChallenge({ serverUrl, requestedScopes: scopes });
     return { status: 200, body: { ok: true, ...challenge } };
   } catch (err) {
     return { status: 400, body: { ok: false, error: err.message || 'Cannot create pairing challenge.' } };

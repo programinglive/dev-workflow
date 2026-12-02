@@ -480,6 +480,14 @@ export async function runCommand({
 
   if (command === "pair") {
     const targetUrl = (args.url || env.DEVWF_MONITOR_URL || "http://127.0.0.1:3100").replace(/\/+$/, "");
+    const monitorToken = String(env.DEVWF_MONITOR_TOKEN || "").trim();
+    if (!monitorToken) {
+      out.write("DEVWF_MONITOR_TOKEN is not set. Pairing creates a device credential and requires the monitor write token.");
+      return { ok: false, error: "DEVWF_MONITOR_TOKEN missing" };
+    }
+    const requestedScopes = args.scope
+      ? String(args.scope).split(",").map((scope) => scope.trim()).filter(Boolean)
+      : ["monitor:read"];
     // The challenge must live in the monitor process: the dashboard verifies it
     // against its own in-memory store, so a challenge created in this process
     // could never be found. Ask the monitor to create it.
@@ -488,8 +496,11 @@ export async function runCommand({
     try {
       const response = await fetchImpl(`${targetUrl}/api/v1/mobile/pair/challenge`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ serverUrl: targetUrl }),
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${monitorToken}`,
+        },
+        body: JSON.stringify({ serverUrl: targetUrl, scopes: requestedScopes }),
       });
       payload = await response.json();
       if (!response.ok || !payload || !payload.ok) {
