@@ -47,7 +47,7 @@ Developers need structured guidance to maintain disciplined workflows across pro
 
 ## 8. Visual Workflow
 The complete development workflow is documented visually using Mermaid:
-- [View Mermaid Diagram](file:///d:/code/dev-workflow-mcp-server/docs/mermaid/feature-flow.mmd)
+- [View Mermaid Diagram](./mermaid/feature-flow.mmd)
 
 ```mermaid
 graph TD

@@ -9,8 +9,8 @@
 ## 1. Executive Security Assessment
 
 The audit identified two critical security vectors requiring immediate architectural remediation:
-1. **Unrestricted Remote Root Command Execution:** Found in `infra-knowledge-mcp-server` (`ssh_vm.js`).
-2. **Hardcoded Fallback API Token & Dead Architecture:** Found in `central-mcp-gateway` (`src/modules/factory.js`).
+1. **Unrestricted Remote Root Command Execution:** Found in `legacy-internal-repository` (`ssh_vm.js`).
+2. **Hardcoded Fallback API Token & Dead Architecture:** Found in `central-gateway-repository` (`src/modules/factory.js`).
 
 Additionally, running a standalone PocketBase MCP directly on client workstations bypasses Central Gateway's governance boundary and disperses superuser administrative tokens across developer machines.
 
@@ -19,7 +19,7 @@ Additionally, running a standalone PocketBase MCP directly on client workstation
 ## 2. Threat & Vulnerability Findings
 
 ### Finding 1: Unrestricted Root Shell Execution (`ssh_vm`)
-- **Location:** `D:\code\infra-knowledge-mcp-server\tools\ssh_vm.js`
+- **Location:** `D:\code\legacy-internal-repository\tools\ssh_vm.js`
 - **Severity:** `CRITICAL`
 - **Source Evidence:**
   The `ssh_vm` tool accepts `{ name, command, timeout_seconds }`. It reads `instances.yaml` and executes:
@@ -45,7 +45,7 @@ Additionally, running a standalone PocketBase MCP directly on client workstation
 ---
 
 ### Finding 2: Hardcoded Fallback Token & Retired Factory Code
-- **Location:** `D:\code\central-mcp-gateway\src\modules\factory.js`
+- **Location:** `D:\code\central-gateway-repository\src\modules\factory.js`
 - **Severity:** `HIGH`
 - **Source Evidence:**
   In `factory.js` line 41:
@@ -57,12 +57,12 @@ Additionally, running a standalone PocketBase MCP directly on client workstation
   - Violates Target Architecture Section 2.F: Factory infrastructure is permanently retired.
   - Exposes 3 dead tools (`factory_list_projects`, `factory_list_tasks`, `factory_create_task`) that point to retired endpoints.
 - **Remediation:**
-  Delete `src/modules/factory.js` entirely from `central-mcp-gateway`. Unregister the module in `src/gateway.js`. Purge any referencing environment variables.
+  Delete `src/modules/factory.js` entirely from `central-gateway-repository`. Unregister the module in `src/gateway.js`. Purge any referencing environment variables.
 
 ---
 
 ### Finding 3: Credential Sprawl & Direct Database Access in Standalone PocketBase
-- **Location:** `D:\code\pocketbase-mcp-server\src\auth.js`
+- **Location:** `D:\code\pocketbase-repository\src\auth.js`
 - **Severity:** `MEDIUM-HIGH`
 - **Source Evidence:**
   `auth.js` inspects local filesystem paths to extract `POCKETBASE_ADMIN_TOKEN`:
@@ -78,7 +78,7 @@ Additionally, running a standalone PocketBase MCP directly on client workstation
   - Grants standalone AI sessions full schema-alteration and collection-deletion capabilities without going through Central Gateway's audited pathway.
   - Having two parallel routes to PocketBase (direct stdio vs Central Gateway HTTP) complicates access monitoring.
 - **Remediation:**
-  Disable standalone `pocketbase-mcp-server`. Direct all database queries through `central-mcp-gateway`, which runs within the controlled Tailscale environment on `bw-tools` and holds centralized credentials.
+  Disable standalone `pocketbase-repository`. Direct all database queries through `central-gateway-repository`, which runs within the controlled Tailscale environment on `bw-tools` and holds centralized credentials.
 
 ---
 
@@ -118,7 +118,7 @@ Additionally, running a standalone PocketBase MCP directly on client workstation
 
 ## 4. Security Recommendations Summary
 
-1. **Purge Retired Factory Module:** Remove `factory.js` from `central-mcp-gateway`.
+1. **Purge Retired Factory Module:** Remove `factory.js` from `central-gateway-repository`.
 2. **Eliminate SSH Root Tool:** Remove `ssh_vm` from `infra-knowledge` / MCP tools.
-3. **Consolidate DB Credentials:** Disable standalone `pocketbase-mcp-server` and route all DB traffic through `central-mcp-gateway`.
+3. **Consolidate DB Credentials:** Disable standalone `pocketbase-repository` and route all DB traffic through `central-gateway-repository`.
 4. **Enforce Least Privilege:** Keep write permissions guarded by dry-runs and explicit confirmation phrases across all MCP servers.

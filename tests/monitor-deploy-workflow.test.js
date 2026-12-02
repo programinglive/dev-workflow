@@ -29,9 +29,9 @@ test("CI reports that deployment is a separate authorized action", () => {
   assert.match(workflow, /CI did not deploy it/);
 });
 
-test("the notice runs only on a push to main, after CI", () => {
+test("the notice runs only on a push to main, after every test leg", () => {
   const notice = workflow.slice(workflow.indexOf("deployment-notice:"));
-  assert.match(notice, /needs:\s*ci/);
+  assert.match(notice, /needs:\s*test/);
   assert.match(notice, /github\.event_name == 'push'/);
   assert.match(notice, /refs\/heads\/main/);
 });

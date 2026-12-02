@@ -24,7 +24,7 @@ corrected here rather than quietly dropped, because two of them change the desig
 
 ## What the state file actually shows
 
-`.state/projects/infra-knowledge-mcp-server-*/workflow-state.ses_e40e12a0*.json`
+`.state/projects/legacy-internal-repository-*/workflow-state.ses_e40e12a0*.json`
 for the MMCH runner task:
 
 ```

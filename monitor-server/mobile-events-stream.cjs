@@ -1,6 +1,8 @@
 // @ts-check
 'use strict';
 
+const { resolveCorsOrigin, corsHeaders } = require('./mobile-auth.cjs');
+
 /**
  * Formats a Server-Sent Events (SSE) message or comment block.
  *
@@ -36,10 +38,11 @@ function formatSSEMessage({ id, event, data, comment }) {
  *
  * @param {{
  *   maxBufferSize?: number,
- *   heartbeatMs?: number
+ *   heartbeatMs?: number,
+ *   corsOrigins?: string[]
  * }} [config]
  */
-function createEventsStreamManager({ maxBufferSize = 200, heartbeatMs = 15000 } = {}) {
+function createEventsStreamManager({ maxBufferSize = 200, heartbeatMs = 15000, corsOrigins = [] } = {}) {
   let nextCursorId = 1;
   const eventsBuffer = [];
   const activeClients = new Set();
@@ -128,13 +131,17 @@ function createEventsStreamManager({ maxBufferSize = 200, heartbeatMs = 15000 } 
    * }} params
    */
   function registerClient({ req, res, lastEventId = null }) {
-    res.writeHead(200, {
+    const cors = corsHeaders(resolveCorsOrigin(req, corsOrigins));
+    const headers = {
       'content-type': 'text/event-stream',
       'cache-control': 'no-cache, no-transform',
       connection: 'keep-alive',
-      'access-control-allow-origin': '*',
-      'access-control-allow-headers': 'content-type, authorization, last-event-id',
-    });
+    };
+    if (cors['access-control-allow-origin']) {
+      headers['access-control-allow-origin'] = cors['access-control-allow-origin'];
+      headers['access-control-allow-headers'] = cors['access-control-allow-headers'];
+    }
+    res.writeHead(200, headers);
 
     // Replay missed events if client reconnected with a valid cursor
     if (lastEventId !== null && lastEventId !== undefined && lastEventId !== '') {

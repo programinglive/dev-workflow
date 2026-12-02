@@ -29,13 +29,29 @@ permissions:
   contents: read
 
 jobs:
-  ci:
+  test:
+    # Node 20, 22 and 24 in parallel on the existing self-hosted bw-tools runner:
+    # the machine is already paid for, persists ~/.npm on SSD, and needs no
+    # GitHub-hosted minutes. fail-fast: false so a failure on the oldest LTS still
+    # reports the newer legs instead of cancelling them.
+    #
+    # ci-node.yml keys its concurrency group by node-version, so the three legs do
+    # not cancel each other (ci-cd PR #4).
+    #
+    # Because a self-hosted runner executes the PR's code, a pull request from a
+    # fork is not run here at all: an external contributor must not get shell on
+    # bw-tools. Same-repository branches and pushes keep full CI.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["20", "22", "24"]
     uses: programinglive/ci-cd/.github/workflows/ci-node.yml@v1
     with:
-      node-version: "24"
+      node-version: ${{ matrix.node }}
       runner: '["self-hosted","linux","bw-tools"]'
-      # Self-hosted bw-tools already persists ~/.npm locally on SSD; disable
-      # remote GitHub Actions npm cache to prevent 1.5 GB APAC egress per lockfile bump.
+      # bw-tools persists ~/.npm on SSD; keep the remote GitHub Actions cache off
+      # to avoid APAC egress on every lockfile bump.
       cache: ""
       test-command: npm run ci:test
       lint-command: npm run lint
@@ -43,8 +59,60 @@ jobs:
       web-build-command: npm run build
       web-dir: web
 
+  coverage:
+    # Reporting only, no threshold yet: the first two weeks of data decide a
+    # realistic gate. Runs on a main push (rare) so pull requests stay fast.
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, linux, bw-tools]
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: ""
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Run tests with the built-in coverage reporter
+        shell: bash
+        run: |
+          node --no-deprecation --import ./tests/setup-env.js \
+            --test --experimental-test-coverage 2>&1 | tee coverage.txt
+      - name: Keep the coverage table
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coverage-report
+          path: coverage.txt
+          retention-days: 14
+
+  web-quality:
+    # The reusable CI builds web/ but never lints or type-checks it.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux, bw-tools]
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: ""
+      - name: Install web dependencies
+        run: npm ci --prefix web --no-audit --no-fund
+      - name: Generate the generated web metadata
+        run: npm run prebuild --prefix web
+      - name: Lint the web dashboard
+        run: npm run lint --prefix web
+      - name: Type-check the web dashboard
+        working-directory: web
+        run: npx tsc --noEmit
+
   deployment-notice:
-    needs: ci
+    needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: [self-hosted, linux, bw-tools]
     timeout-minutes: 2

@@ -20,7 +20,6 @@
  * decides *whether* to call, never *what* closing means.
  */
 import { CliError } from "./args.js";
-import { createPairingChallenge } from "../pairing/challenge.js";
 import {
   connectZettlyAccount,
   disconnectZettlyAccount,
@@ -254,6 +253,7 @@ export async function runCommand({
   monitor = null,
   sessions = null,
   handlers = null,
+  fetchImpl = fetch,
 }) {
   const command = args.command;
   const safe = preflight(args);
@@ -479,8 +479,42 @@ export async function runCommand({
   }
 
   if (command === "pair") {
-    const targetUrl = args.url || env.DEVWF_MONITOR_URL || "http://127.0.0.1:3100";
-    const challenge = createPairingChallenge({ serverUrl: targetUrl });
+    const targetUrl = (args.url || env.DEVWF_MONITOR_URL || "http://127.0.0.1:3100").replace(/\/+$/, "");
+    const monitorToken = String(env.DEVWF_MONITOR_TOKEN || "").trim();
+    if (!monitorToken) {
+      out.write("DEVWF_MONITOR_TOKEN is not set. Pairing creates a device credential and requires the monitor write token.");
+      return { ok: false, error: "DEVWF_MONITOR_TOKEN missing" };
+    }
+    const requestedScopes = args.scope
+      ? String(args.scope).split(",").map((scope) => scope.trim()).filter(Boolean)
+      : ["monitor:read"];
+    // The challenge must live in the monitor process: the dashboard verifies it
+    // against its own in-memory store, so a challenge created in this process
+    // could never be found. Ask the monitor to create it.
+    let payload = null;
+    let failure = null;
+    try {
+      const response = await fetchImpl(`${targetUrl}/api/v1/mobile/pair/challenge`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${monitorToken}`,
+        },
+        body: JSON.stringify({ serverUrl: targetUrl, scopes: requestedScopes }),
+      });
+      payload = await response.json();
+      if (!response.ok || !payload || !payload.ok) {
+        failure = (payload && payload.error) || `HTTP ${response.status}`;
+      }
+    } catch (error) {
+      failure = String((error && error.message) || error);
+    }
+    if (failure) {
+      out.write(`Cannot create a pairing challenge at ${targetUrl}: ${failure}`);
+      out.write("Start the monitor first, or pass --url pointing at a running monitor.");
+      return { ok: false, error: failure };
+    }
+    const challenge = payload;
     if (args.json) {
       out.write(JSON.stringify({ ok: true, ...challenge }));
       return { ok: true, challenge };

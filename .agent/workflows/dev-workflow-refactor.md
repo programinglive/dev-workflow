@@ -238,5 +238,5 @@ refactor(search): optimize search algorithm complexity
 ## Need Help?
 
 - `get_workflow_status` - Check current phase
-- [EXAMPLES.md](../docs/antigravity/EXAMPLES.md) - Refactoring examples
-- [TROUBLESHOOTING.md](../docs/antigravity/TROUBLESHOOTING.md) - Common issues
+- [EXAMPLES.md](../../docs/antigravity/EXAMPLES.md) - Refactoring examples
+- [TROUBLESHOOTING.md](../../docs/antigravity/TROUBLESHOOTING.md) - Common issues

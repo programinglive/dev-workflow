@@ -35,12 +35,12 @@ graph TD
     end
 
     subgraph Redundant Path [Standalone PocketBase MCP]
-        PB_LOCAL[pocketbase-mcp-server]
+        PB_LOCAL[pocketbase-repository]
         ENV[Reads local D:/code/pocketbase/.env]
     end
 
     subgraph Governed Path [Central Gateway MCP]
-        GW[central-mcp-gateway on bw-tools]
+        GW[central-gateway-repository on bw-tools]
         AUDIT[Centralized Auditing & Access Boundaries]
     end
 
@@ -67,7 +67,7 @@ graph TD
   - `pb_create_collection`: Standalone only.
 - **Architectural Analysis:**
   Exposing both servers creates tool collision in AI context (duplicate names or shadowing). Running standalone PocketBase distributes superuser admin credentials across client machines.
-- **Verdict:** `DISABLE` standalone `pocketbase-mcp-server`. Standardize on `central-mcp-gateway` for all PocketBase database access.
+- **Verdict:** `DISABLE` standalone `pocketbase-repository`. Standardize on `central-gateway-repository` for all PocketBase database access.
 
 ---
 

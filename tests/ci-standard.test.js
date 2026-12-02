@@ -19,7 +19,7 @@ test('CI calls the shared ci-cd workflow', () => {
 });
 
 test('CI keeps the self-hosted bw-tools runner', () => {
-  assert.match(ci, /\["self-hosted","linux","bw-tools"\]/);
+  assert.match(ci, /runner:\s*'\["self-hosted","linux","bw-tools"\]'/);
 });
 
 test('CI preserves the quality gates that existed before', () => {

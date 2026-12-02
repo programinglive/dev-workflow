@@ -200,5 +200,5 @@ This resets the workflow for your next task.
 ## Need Help?
 
 - Check `get_workflow_status` to see where you are
-- Review [EXAMPLES.md](../docs/antigravity/EXAMPLES.md) for detailed examples
-- See [TROUBLESHOOTING.md](../docs/antigravity/TROUBLESHOOTING.md) for common issues
+- Review [EXAMPLES.md](../../docs/antigravity/EXAMPLES.md) for detailed examples
+- See [TROUBLESHOOTING.md](../../docs/antigravity/TROUBLESHOOTING.md) for common issues

@@ -76,11 +76,33 @@ const {
 const { ensureTableSql } = require('./share-links.cjs');
 const { normalizeBuildState, extractActiveBuildFromEvents } = require('./build-monitor.cjs');
 const { shouldSkipCreate } = require('./empty-session.cjs');
-const { handlePairVerify, handlePairStatus } = require('./mobile-pair-route.cjs');
+const { handlePairChallengeCreate, handlePairVerify, handlePairStatus } = require('./mobile-pair-route.cjs');
+const {
+  authorizeDeviceRequest,
+  hasScope,
+  resolveCorsOrigin,
+  corsHeaders,
+  resolveBindHost,
+  parseOriginList,
+} = require('./mobile-auth.cjs');
 const { createEventsStreamManager } = require('./mobile-events-stream.cjs');
 const { createMobileGovernanceEngine } = require('./mobile-governance.cjs');
 
-const eventsStreamManager = createEventsStreamManager({ heartbeatMs: 15000 });
+/**
+ * Origins allowed to call the mobile routes through CORS.
+ *
+ * Loopback is the default: a native companion app does not need CORS, and a
+ * foreign browser must not be able to read snapshots or audit records. Add a
+ * tailnet origin through `DEVWF_MOBILE_ORIGINS` when the companion web page is
+ * hosted on another device.
+ */
+const MOBILE_CORS_ORIGINS = parseOriginList(
+  process.env,
+  'DEVWF_MOBILE_ORIGINS',
+  ['http://127.0.0.1:3100', 'http://localhost:3100'],
+);
+
+const eventsStreamManager = createEventsStreamManager({ heartbeatMs: 15000, corsOrigins: MOBILE_CORS_ORIGINS });
 const mobileGovernanceEngine = createMobileGovernanceEngine();
 
 let APP_VERSION = '1.30.0';
@@ -102,10 +124,46 @@ function getPairingEngine() {
   return pairingEnginePromise;
 }
 
+/**
+ * Applies the CORS allowlist to a mobile response.
+ *
+ * A foreign origin receives no CORS header at all, so the browser blocks the
+ * read instead of the server echoing an arbitrary origin back.
+ */
+function applyMobileCors(req, res) {
+  const origin = resolveCorsOrigin(req, MOBILE_CORS_ORIGINS);
+  for (const [name, value] of Object.entries(corsHeaders(origin))) {
+    res.setHeader(name, value);
+  }
+  return origin;
+}
+
+/**
+ * Authorizes a mobile request from its device token.
+ *
+ * Returns the token-derived device identity, or writes 401/403 and returns null.
+ * The request body is never consulted for identity.
+ */
+async function requireMobileDevice(req, res, scope) {
+  const engine = await getPairingEngine();
+  const auth = authorizeDeviceRequest({ req, pairingEngine: engine });
+  if (!auth.ok) {
+    res.writeHead(auth.status || 401, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ ok: false, error: auth.error }));
+    return null;
+  }
+  if (scope && !hasScope(auth, scope)) {
+    res.writeHead(403, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ ok: false, error: `Forbidden: device credential lacks the ${scope} scope.` }));
+    return null;
+  }
+  return auth;
+}
+
 const liveBuildsBySession = new Map();
 
 const PORT = Number(process.env.PORT || 3100);
-const HOST = process.env.HOST || '0.0.0.0';
+const HOST = resolveBindHost();
 const DB_URL = process.env.DATABASE_URL || '';
 const POLL_MS = 3000;
 /**
@@ -2043,9 +2101,13 @@ document.addEventListener('click', async function(e) {
   btn.disabled = true;
   btn.textContent = 'Menutup…';
   try {
+    var writeToken = sessionStorage.getItem('devwf-write-token') || prompt('Monitor write token (DEVWF_MONITOR_TOKEN):');
+    if (writeToken) sessionStorage.setItem('devwf-write-token', writeToken);
     var r = await fetch('/api/session/close', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-devwf-close': '1' },
+      headers: writeToken
+        ? { 'content-type': 'application/json', authorization: 'Bearer ' + writeToken }
+        : { 'content-type': 'application/json' },
       body: JSON.stringify({ sessionKey: sessionKey })
     });
     var json = await r.json();
@@ -2505,10 +2567,32 @@ const server = http.createServer(async (req, res) => {
       return res.end(JSON.stringify({ ok: false, error: 'method not allowed' }));
     }
     // Mobile Companion QR Device Pairing (M2)
+    if (url.pathname === '/api/v1/mobile/pair/challenge') {
+      applyMobileCors(req, res);
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204);
+        return res.end();
+      }
+      if (req.method === 'POST') {
+        // Creating a challenge hands out a device credential, so it is an
+        // operator action: require the monitor write token, not just reachability.
+        if (!writeAllowed(req)) return denyWrite(res);
+        const pairingEngine = await getPairingEngine();
+        if (!pairingEngine) {
+          res.writeHead(500, { 'content-type': 'application/json' });
+          return res.end(JSON.stringify({ ok: false, error: 'Pairing engine unavailable' }));
+        }
+        const body = bacaJson(await readBody(req), res);
+        if (body === null) return undefined;
+        const result = await handlePairChallengeCreate({ body, pairingEngine });
+        res.writeHead(result.status, { 'content-type': 'application/json' });
+        return res.end(JSON.stringify(result.body));
+      }
+      res.writeHead(405, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify({ ok: false, error: 'method not allowed' }));
+    }
     if (url.pathname === '/api/v1/mobile/pair/verify') {
-      res.setHeader('access-control-allow-origin', '*');
-      res.setHeader('access-control-allow-methods', 'POST, OPTIONS');
-      res.setHeader('access-control-allow-headers', 'content-type, authorization, x-device-token');
+      applyMobileCors(req, res);
       if (req.method === 'OPTIONS') {
         res.writeHead(204);
         return res.end();
@@ -2529,9 +2613,7 @@ const server = http.createServer(async (req, res) => {
       return res.end(JSON.stringify({ ok: false, error: 'method not allowed' }));
     }
     if (url.pathname === '/api/v1/mobile/pair/status') {
-      res.setHeader('access-control-allow-origin', '*');
-      res.setHeader('access-control-allow-methods', 'GET, OPTIONS');
-      res.setHeader('access-control-allow-headers', 'content-type');
+      applyMobileCors(req, res);
       if (req.method === 'OPTIONS') {
         res.writeHead(204);
         return res.end();
@@ -2551,14 +2633,14 @@ const server = http.createServer(async (req, res) => {
     }
     // Mobile Companion Real-Time SSE Event Stream (M3)
     if (url.pathname === '/api/v1/mobile/events') {
-      res.setHeader('access-control-allow-origin', '*');
-      res.setHeader('access-control-allow-methods', 'GET, OPTIONS');
-      res.setHeader('access-control-allow-headers', 'content-type, authorization, last-event-id');
+      applyMobileCors(req, res);
       if (req.method === 'OPTIONS') {
         res.writeHead(204);
         return res.end();
       }
       if (req.method === 'GET') {
+        const device = await requireMobileDevice(req, res);
+        if (!device) return undefined;
         const lastEventId = req.headers['last-event-id'] || url.searchParams.get('lastEventId');
         return eventsStreamManager.registerClient({ req, res, lastEventId });
       }
@@ -2567,14 +2649,14 @@ const server = http.createServer(async (req, res) => {
     }
     // Mobile Companion Initial State Snapshot (M3)
     if (url.pathname === '/api/v1/mobile/snapshot') {
-      res.setHeader('access-control-allow-origin', '*');
-      res.setHeader('access-control-allow-methods', 'GET, OPTIONS');
-      res.setHeader('access-control-allow-headers', 'content-type, authorization');
+      applyMobileCors(req, res);
       if (req.method === 'OPTIONS') {
         res.writeHead(204);
         return res.end();
       }
       if (req.method === 'GET') {
+        const device = await requireMobileDevice(req, res);
+        if (!device) return undefined;
         const limit = Math.min(50, Number(url.searchParams.get('limit') || 20));
         const payload = await collectDashboardPayload({ query, limit });
         res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
@@ -2591,22 +2673,22 @@ const server = http.createServer(async (req, res) => {
     }
     // Mobile Companion HITL Governance & Emergency Stop (M5)
     if (url.pathname === '/api/v1/mobile/governance/action') {
-      res.setHeader('access-control-allow-origin', '*');
-      res.setHeader('access-control-allow-methods', 'POST, OPTIONS');
-      res.setHeader('access-control-allow-headers', 'content-type, authorization');
+      applyMobileCors(req, res);
       if (req.method === 'OPTIONS') {
         res.writeHead(204);
         return res.end();
       }
       if (req.method === 'POST') {
+        const device = await requireMobileDevice(req, res, 'governance:approve');
+        if (!device) return undefined;
         const body = bacaJson(await readBody(req), res);
         if (body === null) return undefined;
         const result = mobileGovernanceEngine.executeGovernanceAction({
           sessionKey: body.sessionKey,
           action: body.action,
           idempotencyKey: body.idempotencyKey,
-          actor: body.actor || { subjectId: 'human-operator', subjectType: 'human', roles: ['developer'] },
-          device: body.device || { deviceId: 'dev_pad6', scopes: ['monitor:read', 'governance:approve'], revoked: false },
+          actor: { subjectId: device.ownerId || device.deviceId, subjectType: 'human' },
+          device: { deviceId: device.deviceId, deviceName: device.deviceName, scopes: device.scopes, revoked: false },
           contractRevision: body.contractRevision,
           evidenceDigest: body.evidenceDigest,
           policyDigest: body.policyDigest,
@@ -2622,14 +2704,14 @@ const server = http.createServer(async (req, res) => {
     }
     // Mobile Companion Evidence & Audit Inspector (M6)
     if (url.pathname === '/api/v1/mobile/evidence') {
-      res.setHeader('access-control-allow-origin', '*');
-      res.setHeader('access-control-allow-methods', 'GET, OPTIONS');
-      res.setHeader('access-control-allow-headers', 'content-type, authorization');
+      applyMobileCors(req, res);
       if (req.method === 'OPTIONS') {
         res.writeHead(204);
         return res.end();
       }
       if (req.method === 'GET') {
+        const device = await requireMobileDevice(req, res);
+        if (!device) return undefined;
         const sessionKey = String(url.searchParams.get('sessionKey') || '');
         const report = mobileGovernanceEngine.inspectSessionEvidence(sessionKey);
         res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
@@ -2639,14 +2721,14 @@ const server = http.createServer(async (req, res) => {
       return res.end(JSON.stringify({ ok: false, error: 'method not allowed' }));
     }
     if (url.pathname === '/api/v1/mobile/audit') {
-      res.setHeader('access-control-allow-origin', '*');
-      res.setHeader('access-control-allow-methods', 'GET, OPTIONS');
-      res.setHeader('access-control-allow-headers', 'content-type, authorization');
+      applyMobileCors(req, res);
       if (req.method === 'OPTIONS') {
         res.writeHead(204);
         return res.end();
       }
       if (req.method === 'GET') {
+        const device = await requireMobileDevice(req, res);
+        if (!device) return undefined;
         const limit = Number(url.searchParams.get('limit') || 25);
         const cursor = url.searchParams.get('cursor');
         const sessionKey = url.searchParams.get('sessionKey');
@@ -2680,8 +2762,15 @@ const server = http.createServer(async (req, res) => {
       return res.end(JSON.stringify({ ok: true }));
     }
     if (url.pathname === '/api/session/close' && req.method === 'POST') {
-      const authOk = writeAllowed(req) || req.headers['x-devwf-share'] === '1' || req.headers['x-devwf-close'] === '1';
-      if (!authOk) {
+      /**
+       * Authorization: the write token only.
+       *
+       * An Origin header is not authentication: curl can send any Origin, so the
+       * allowlist replacement was as weak as the header it replaced. The
+       * dashboard button asks for the operator token once and keeps it in
+       * sessionStorage; the CLI already sends a Bearer token.
+       */
+      if (!writeAllowed(req)) {
         return denyWrite(res);
       }
       const body = bacaJson(await readBody(req), res);

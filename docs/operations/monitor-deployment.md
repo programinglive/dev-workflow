@@ -219,3 +219,62 @@ database restore is only needed if a write is proven wrong, and then it is
 - It never archives an ambiguous or active session.
 - It never exposes a credential to a browser.
 - It never runs from CI.
+
+## 3.4.0 monitor authentication rollout (operator runbook)
+
+This release changes monitor authentication. Every step is a production
+mutation and needs explicit owner approval before it runs.
+
+### Before the deploy
+
+1. Take a full database backup and verify it: dump completes (`Dump completed`),
+   gzip integrity passes, record size and sha256, copy the archive off the host.
+2. Record the currently deployed version and the previous release directory so a
+   rollback has a target.
+
+### New environment variables (`/etc/devwf-monitor.env`, mode 600)
+
+| Variable | Meaning | Safe default |
+|---|---|---|
+| `DEVWF_MONITOR_TOKEN` | Required for writes, for creating a pairing challenge and for `POST /api/session/close` | long random value; empty rejects every write |
+| `HOST` | Bind address | `127.0.0.1` (loopback). Set `0.0.0.0` only when a tablet must reach it |
+| `DEVWF_MOBILE_ORIGINS` | CORS allowlist for mobile routes | `http://127.0.0.1:3100,http://localhost:3100` |
+| `DEVWF_SHARE_ORIGINS` | Origins allowed to create or revoke share links | `http://127.0.0.1:3100,http://localhost:3100` |
+
+### Deploy and restart
+
+1. Install the release into `/opt/devwf-monitor`.
+2. `systemctl restart devwf-monitor`.
+3. Confirm the unit is active and the log has no startup error.
+
+### Smoke tests (replace `<host>` and `<token>`)
+
+| Check | Command | Expected |
+|---|---|---|
+| Mobile route without a token | `curl -s -o /dev/null -w '%{http_code}' http://<host>:3100/api/v1/mobile/snapshot` | `401` |
+| Mobile route with a paired token | `curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer <deviceToken>' http://<host>:3100/api/v1/mobile/snapshot` | `200` |
+| Challenge without the operator token | `curl -s -o /dev/null -w '%{http_code}' -X POST .../pair/challenge` | `401` |
+| Session close with a spoofed Origin | `curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Origin: http://127.0.0.1:3100' .../api/session/close` | `401` |
+| Session close with the write token | same with `-H 'Authorization: Bearer <token>'` | `200` |
+
+### Re-pair every companion
+
+Paired devices live in monitor memory, so the restart invalidates them. Run
+`devwf pair --url http://<host>:3100` with `DEVWF_MONITOR_TOKEN` exported, scan
+the QR in the companion app, and repeat for each device. Use
+`--scope governance:approve` only for a device that must approve governance
+actions.
+
+### Rollback
+
+1. Stop the service, restore the previous release directory and its env file,
+   start the service, and re-run the smoke tests.
+2. If the database was migrated, restore the verified backup before starting the
+   old version.
+3. The previous release expects the old (weaker) auth, so treat rollback as a
+   temporary state and re-apply the fix.
+
+### Known limitation
+
+Device tokens are stored as hashes in monitor memory only. A restart requires
+re-pairing. Persistent hash storage is a separate follow-up.

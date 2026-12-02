@@ -97,7 +97,7 @@ flowchart TD
 
 ## F. Intelligent Helper Tools & Acceptance Scenarios (10/10 Verified)
 
-All 10 required acceptance scenarios in [engineering-excellence-acceptance.test.js](file:///D:/code/dev-workflow/tests/engineering-excellence-acceptance.test.js) pass deterministically:
+All 10 required acceptance scenarios in engineering-excellence-acceptance.test.js pass deterministically:
 
 | Scenario | Test Name | Verified Outcome |
 |---|---|---|

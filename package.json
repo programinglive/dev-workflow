@@ -1,6 +1,6 @@
 {
   "name": "@programinglive/dev-workflow",
-  "version": "3.3.1",
+  "version": "3.4.0",
   "description": "MCP server to enforce development workflow discipline",
   "homepage": "https://devworkflow.programinglive.com/",
   "mcpName": "io.github.programinglive/dev-workflow",
@@ -23,7 +23,7 @@
     "start": "node index.js",
     "local": "node index.js",
     "setup": "node scripts/setup-stack.js",
-    "test": "node --no-deprecation --import ./tests/setup-env.js --test",
+    "test": "node --no-deprecation --import ./tests/setup-env.js --test --test-concurrency=1",
     "test:db": "node --no-deprecation --import ./tests/setup-env.js --test tests/monitor-share-db.test.js tests/monitor-upsert-behavior.test.js",
     "test:security": "node --no-deprecation --test tests/security*.test.js",
     "security:audit": "node index.js call security_audit",
@@ -81,7 +81,7 @@
     "postcss": "^8.5.32",
     "standard-version": "^9.5.0",
     "supertest": "^7.3.2",
-    "typescript": "^7.0.2",
+    "typescript": "^5.9.3",
     "vite": "^8.3.8"
   },
   "standard-version": {

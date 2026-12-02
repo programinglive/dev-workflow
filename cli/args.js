@@ -103,6 +103,7 @@ const FLAGS_WITH_VALUE = new Set([
   "--parity-prefix",
   "--out",
   "--profile",
+  "--scope",
 ]);
 const BOOLEAN_FLAGS = new Set(["--dry-run", "--orphans", "--help", "--version", "--json", "--authorize", "--all", "--resume", "--force", "--skip-zettly", "--confirm", "--token-stdin", "--include-external", "--tokens"]);
 
@@ -228,6 +229,7 @@ export function parseArgs(argv = []) {
       else if (word === "--next-steps") args.nextSteps.push(value);
       else if (word === "--summary") args.summary = value;
       else if (word === "--profile") args.profile = value;
+    else if (word === "--scope") args.scope = value;
       continue;
     }
 

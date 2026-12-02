@@ -2,6 +2,77 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [3.4.0](https://github.com/programinglive/dev-workflow/compare/v3.3.0...v3.4.0) (2026-12-02)
+
+**BREAKING for the monitor:** mobile routes require a device token, challenge
+creation requires the operator write token, CORS is an allowlist and the monitor
+binds to loopback by default. Read the migration block before upgrading.
+
+Security and consistency fixes from the static audit.
+
+### Breaking Behavior
+* **monitor/mobile:** `/api/v1/mobile/events`, `/snapshot`, `/evidence`, `/audit`
+  and `/governance/action` now require `Authorization: Bearer <deviceToken>` from
+  a device paired through `devwf pair`. Requests without a valid, non-revoked
+  token are rejected with 401; `governance/action` also requires the
+  `governance:approve` scope and answers 403 without it.
+* **monitor/mobile:** `/api/v1/mobile/governance/action` no longer reads `actor`
+  or `device` from the request body. The human actor is derived from the paired
+  device owner and the device identity from the token.
+* **monitor/session:** `POST /api/session/close` no longer accepts the
+  `x-devwf-close` or `x-devwf-share` headers. It accepts the write token, or a
+  browser request whose `Origin` is in `DEVWF_SHARE_ORIGINS`.
+* **monitor/cors:** mobile routes and the SSE stream no longer answer with
+  `Access-Control-Allow-Origin: *`. Only origins listed in
+  `DEVWF_MOBILE_ORIGINS` receive CORS headers.
+* **monitor/bind:** the monitor binds `127.0.0.1` by default. Set `HOST=0.0.0.0`
+  (or a specific address) to make it reachable from a tablet or another machine.
+* **pairing:** device tokens are stored as SHA-256 digests and compared in
+  constant time; verification codes use `crypto.randomInt` and a challenge locks
+  after five failed attempts. `devwf pair` now asks the monitor to create the
+  challenge (`POST /api/v1/mobile/pair/challenge`), because the challenge store
+  is process-local and a CLI-created challenge could never be verified.
+  Challenge creation requires `DEVWF_MONITOR_TOKEN`, and only that authenticated
+  call may request `monitor:read` or `governance:approve`; `/pair/verify` cannot
+  choose its own scopes (`devwf pair --scope governance:approve` opts in).
+* **pairing store is in memory:** paired devices live in the monitor process. A
+  monitor restart drops every device credential, and each companion must pair
+  again. Persistent hash storage is tracked as a follow-up, not part of this
+  release.
+* **session close:** `POST /api/session/close` accepts the write token only. An
+  `Origin` header is not authentication; the dashboard button now asks for the
+  operator token once and keeps it in `sessionStorage`.
+* **commit:** `commit_and_push` refuses `.`, `:/`, magic pathspecs, wide globs,
+  `..` and absolute paths outside the repository, and no longer runs `git add .`.
+  Without explicit `paths` it stages only files that were not already foreign-dirty
+  at `start_task`. Use `includeForeign: true` to opt out deliberately.
+* **release-lock:** `acquire_release_lock` requires a non-empty `sessionId`; the
+  previous `"unknown"` fallback let two sessions both believe they held the lock.
+  The lock is now created atomically and unlink failures are reported instead of
+  swallowed.
+* **reaper:** the session reaper refuses owner PIDs that are not integers greater
+  than 1, so PID 0, negative PIDs and PID 1 never reach `process.kill`.
+
+### Other Changes
+* **takeover:** the cooperative heartbeat takeover now runs inside the request
+  lock with the task's own project directory, so it can no longer drop a task in
+  the repository a concurrent request last pointed at.
+* **state:** session pointer and focus binding restores write to a temporary file
+  and rename it into place, so a crash cannot leave a truncated state file.
+* **exec:** the base-commit lookup uses `execFile` with an argv array instead of
+  interpolating the project directory into a shell command.
+
+### Migration
+1. Re-pair every mobile companion (`devwf pair`, then scan the QR) so it holds a
+   device token. Old clients that only knew the challenge nonce stop working.
+2. Set `HOST=0.0.0.0` on installations where the dashboard is opened over
+   Tailscale, and add that origin to `DEVWF_MOBILE_ORIGINS` if a browser page on
+   another device must call the mobile routes.
+3. Update any script that called `/api/session/close` with `x-devwf-close: 1` to
+   send `Authorization: Bearer $DEVWF_MONITOR_TOKEN` instead.
+4. `docker compose` now publishes Postgres on `127.0.0.1:5432` only. Publish it
+   deliberately if a host tool needs the port.
+
 ## [3.3.0](https://github.com/programinglive/dev-workflow/compare/v3.2.0...v3.3.0) (2026-11-26)
 
 ### Migration
@@ -11,11 +82,6 @@ All notable changes to this project will be documented in this file. See [standa
 * **refine:** `refine_with_ai` now accepts either the canonical `workflowTaskId` or the Zettly Todo number shown by `get_workflow_status`.
 * **privacy:** product code no longer contains the organisation strings or the monitor IP that were previously hardcoded in `mcp-index.js`, `src/zettly-code-adapter.js`, and `scripts/session-reaper.cjs`.
 * **tokens:** `devwf tools --tokens`, `devwf doctor` and `get_workflow_status` now show measured catalog and response cost as labelled estimate ranges. The server measures only its own contribution; total session context and model output remain client-side only.
-
-## [3.1.5](https://github.com/programinglive/dev-workflow/compare/v3.1.4...v3.1.5) (2026-11-25)
-
-### Bug Fixes
-* **packaging:** exclude runtime `state/` and generated `user-id` files from the published npm tarball; `.npmignore` previously ignored only `.state/`, so a state root pointed at `<repo>/state` could leak a per-machine identifier into a release. Version metadata synchronized to 3.1.5 across package, server and website.
 
 ## [3.2.0](https://github.com/programinglive/dev-workflow/compare/v3.1.5...v3.2.0) (2026-11-26)
 
@@ -42,6 +108,11 @@ DEVWF_PREEMPTION_PROJECT_DIR_MARKERS=/path/to/the-priority-project
 ```
 
 To restore automatic Sentry resolution on `complete_task`, set `DEVWF_SENTRY_AUTORESOLVE=1` or pass `resolveSentry: true` on that call. Sentry status changes now also have a dedicated tool: `set_sentry_issue_status { issue, status, reason, confirm: true }`. The former mutation actions on `link_sentry_issue` still work as deprecated aliases and print a warning. The `full` profile exposes 66 tools instead of 65; `core` (18) and `standard` (30) are unchanged.
+
+## [3.1.5](https://github.com/programinglive/dev-workflow/compare/v3.1.4...v3.1.5) (2026-11-25)
+
+### Bug Fixes
+* **packaging:** exclude runtime `state/` and generated `user-id` files from the published npm tarball; `.npmignore` previously ignored only `.state/`, so a state root pointed at `<repo>/state` could leak a per-machine identifier into a release. Version metadata synchronized to 3.1.5 across package, server and website.
 
 ## [3.1.4](https://github.com/programinglive/dev-workflow/compare/v3.1.3...v3.1.4) (2026-11-25)
 

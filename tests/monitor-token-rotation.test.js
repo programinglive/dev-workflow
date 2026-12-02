@@ -31,10 +31,11 @@ test("the server keeps a previous-token path during rotation", () => {
 test("all write endpoints use the same check", () => {
   const calls = (dash.match(/if \(!writeAllowed\(req\)\)/g) || []).length;
   // POST /api/session, POST /api/event, POST /api/reaper/action and
-  // POST /api/fleet/restart. The reaper action can archive a card and the
-  // restart endpoint can stop a process, so both must use the same write token
-  // as the report endpoints instead of a separate weaker check.
-  assert.equal(calls, 4, "every write endpoint must be guarded by writeAllowed");
+  // POST /api/fleet/restart, plus the two auth-sensitive additions in 3.4.0:
+  // POST /api/session/close and POST /api/v1/mobile/pair/challenge. The reaper
+  // action can archive a card and the restart endpoint can stop a process, so
+  // all of them must use the same write token instead of a weaker check.
+  assert.equal(calls, 6, "every write endpoint must be guarded by writeAllowed");
   const restart = dash.slice(dash.indexOf("'/api/fleet/restart'"));
   assert.match(restart.slice(0, 1500), /if \(!writeAllowed\(req\)\)/, "the restart endpoint must be guarded");
 });

@@ -61,6 +61,11 @@ Before taking any action or answering user requests regarding code changes, chec
 
 **Do not bypass these steps. The MCP server will block commits and releases if any required step is skipped.**
 
+Scope of that enforcement: the gates apply to calls made **through the MCP
+tools**. An agent that runs shell commands directly can still execute
+`git commit` without going through `commit_and_push`; the server cannot prevent
+that, it can only make the governed path the shortest one.
+
 ### Tool Profiles (`core`, `standard`, `full`)
 
 The server can register a subset of its tools without changing any gate. A session started with `DEVWF_TOOL_PROFILE=core` sees only the 18 lifecycle tools; `standard` adds audit/autofix, code memory, release locking, deployment recording and discovery; the default `full` exposes all 66.
@@ -96,7 +101,7 @@ the same for Antigravity, Codex and OpenCode on MMCH, HELLOWORLD and Mac.
 - The checker never rewrites code. It reports `file:line [kind] markers :: text`
   and exits non-zero, so translation stays a human decision.
 
-### Stale-session reaper (server-enforced)
+### Stale-session reaper (enforced on MCP tool calls)
 
 `session-reaper.js` classifies sessions as `ACTIVE`, `IDLE`, `SUSPECTED_STALE`,
 `UNREACHABLE`, `TERMINATED`, `ORPHANED`, `RECOVERY_REQUIRED` or `ARCHIVED`.
@@ -109,7 +114,10 @@ plan aborts. Confirmed orphans are archived after the lease is released; idle
 sessions are stopped gracefully only when explicitly auto-disposable. Every
 action is audited and canonical checkpoints are never deleted.
 
-The Monitor (`monitor-server/`) is the only place that reads process ownership.
+The Monitor (`monitor-server/`) is the only place that reads *remote* process
+ownership: the local kernel-mutex path in `process-lock.js` and the checkpoint
+reader in `workflow-state.js` also inspect ownership, so no single component owns
+that fact.
 `POST /api/reaper/sessions` is HMAC-signed with a per-machine credential
 (`DEVWF_REAPER_SECRETS`, a JSON map of machine to secret; `DEVWF_REAPER_SECRET`
 is the single-machine fallback) and a 60-second replay window; the public
@@ -126,7 +134,7 @@ never escalates to a force kill.
 CI verifies and never deploys. Production deployment is a separate authorized
 action: `docs/operations/monitor-deployment.md`.
 
-### README-first preflight (server-enforced)
+### README-first preflight (enforced on MCP tool calls)
 
 `start_task` records a bounded preflight automatically: the project root,
 `README.md`, root and nested `AGENTS.md`, and documented CLI entrypoints. The

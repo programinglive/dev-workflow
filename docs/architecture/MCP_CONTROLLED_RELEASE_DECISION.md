@@ -36,7 +36,7 @@ All three target pull requests were independently verified using authenticated G
 flowchart LR
     subgraph Repositories["Target PR Verification Matrix"]
         PR11["infra-knowledge PR #11<br/><b>HEAD: 29dc97b</b><br/>Status: CLEAN / MERGEABLE<br/>Tests: 26/26 Pass"]
-        PR2["central-mcp-gateway PR #2<br/><b>HEAD: d606a4d</b><br/>Status: CLEAN / MERGEABLE<br/>Tests: 14/14 Pass"]
+        PR2["central-gateway-repository PR #2<br/><b>HEAD: d606a4d</b><br/>Status: CLEAN / MERGEABLE<br/>Tests: 14/14 Pass"]
         PR98["dev-workflow PR #98<br/><b>HEAD: efb910f</b><br/>Status: CLEAN / MERGEABLE<br/>CI: Passing / Sanitized"]
     end
 
@@ -49,8 +49,8 @@ flowchart LR
 
 | Repository | PR # | Target Base | Verified Head SHA | Mergeability | Automated Checks | Negative Security Test Result |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `programinglive/infra-knowledge-mcp-server` | [#11](https://github.com/programinglive/infra-knowledge-mcp-server/pull/11) | `main` | `29dc97b8e1bced0df0686c3f248fe4275f98d156` | **MERGEABLE** (`CLEAN`) | 26/26 passing in `tests/handlers.test.js` | `ssh_vm` unregistered; runtime calls strictly rejected with 404 tool error |
-| `programinglive/central-mcp-gateway` | [#2](https://github.com/programinglive/central-mcp-gateway/pull/2) | `main` (`8ab4cb7`) | `d606a4da5a4495d8fa61dd1961f618381b544cd3` | **MERGEABLE** (`CLEAN`) | 14/14 passing in `tests/gateway.test.js` | Factory purged; fallback token removed; 0 `child_process`/`ssh` calls |
+| `programinglive/legacy-internal-repository` | [#11](https://github.com/programinglive/legacy-internal-repository/pull/11) | `main` | `29dc97b8e1bced0df0686c3f248fe4275f98d156` | **MERGEABLE** (`CLEAN`) | 26/26 passing in `tests/handlers.test.js` | `ssh_vm` unregistered; runtime calls strictly rejected with 404 tool error |
+| `programinglive/central-gateway-repository` | [#2](https://github.com/programinglive/central-gateway-repository/pull/2) | `main` (`8ab4cb7`) | `d606a4da5a4495d8fa61dd1961f618381b544cd3` | **MERGEABLE** (`CLEAN`) | 14/14 passing in `tests/gateway.test.js` | Factory purged; fallback token removed; 0 `child_process`/`ssh` calls |
 | `programinglive/dev-workflow-mcp-server` | [#98](https://github.com/programinglive/dev-workflow-mcp-server/pull/98) | `feat/website-v2-developer-portal` | `efb910f3b15f95fadd1ca297773488e45c49c17d` | **MERGEABLE** (`CLEAN`) | GitHub Actions CI Passing (`Test, lint, build`) | `tests/security-oss-public-surface.test.js` passing; private IPs sanitized |
 
 ### Documentation PR #98 Secret & Surface Audit
@@ -139,7 +139,7 @@ To confirm the complete decommissioning of Factory on host `bw-app` during the a
 
 To preserve architectural integrity, the three pull requests must be merged in strict sequential order.
 
-### Step 1: Merge PR #11 (`programinglive/infra-knowledge-mcp-server`)
+### Step 1: Merge PR #11 (`programinglive/legacy-internal-repository`)
 - **Objective:** Eliminate the critical `ssh_vm` security vulnerability from the source repository.
 - **Pre-Merge Verification Checklist:**
   - [x] Target branch is `main`. Head commit is `29dc97b8e1bced0df0686c3f248fe4275f98d156`.
@@ -148,10 +148,10 @@ To preserve architectural integrity, the three pull requests must be merged in s
   - [x] Commit message conforms to `security(containment): unregister arbitrary ssh_vm tool from MCP catalog`.
 - **Command (Owner Execution):**
   ```bash
-  gh pr merge 11 --repo programinglive/infra-knowledge-mcp-server --squash --delete-branch
+  gh pr merge 11 --repo programinglive/legacy-internal-repository --squash --delete-branch
   ```
 
-### Step 2: Merge PR #2 (`programinglive/central-mcp-gateway`)
+### Step 2: Merge PR #2 (`programinglive/central-gateway-repository`)
 - **Objective:** Promote consolidated Central Gateway containing PocketBase read tools and 9 infrastructure knowledge tools.
 - **Pre-Merge Verification Checklist:**
   - [x] Target branch is `main`. Head commit is `d606a4da5a4495d8fa61dd1961f618381b544cd3`.
@@ -160,7 +160,7 @@ To preserve architectural integrity, the three pull requests must be merged in s
   - [x] Zero references to `ssh`, `child_process`, or legacy Factory.
 - **Command (Owner Execution):**
   ```bash
-  gh pr merge 2 --repo programinglive/central-mcp-gateway --squash --delete-branch
+  gh pr merge 2 --repo programinglive/central-gateway-repository --squash --delete-branch
   ```
 
 ### Step 3: Merge PR #98 (`programinglive/dev-workflow-mcp-server`)
@@ -182,18 +182,18 @@ Gate A updates the central backend service on `bw-tools`. Because this is strict
 
 ### Deployment Parameters:
 - **Host:** `bw-tools` (`100.x.x.14:3200`)
-- **Service Name:** `central-mcp-gateway.service`
+- **Service Name:** `central-gateway-repository.service`
 - **Pinned Deployment Commit:** `d606a4da5a4495d8fa61dd1961f618381b544cd3`
 - **Rollback Target Commit:** `8ab4cb7590692173b3792081a31615801830cb9d`
 
 ### Step-by-Step Execution Sequence (Owner Window):
 1. **Fetch & Checkout Pinned SHA:**
    ```bash
-   ssh bw-tools "cd /opt/central-mcp-gateway && git fetch origin && git checkout d606a4da5a4495d8fa61dd1961f618381b544cd3 && npm ci --omit=dev"
+   ssh bw-tools "cd /opt/central-gateway-repository && git fetch origin && git checkout d606a4da5a4495d8fa61dd1961f618381b544cd3 && npm ci --omit=dev"
    ```
 2. **Restart Systemd Service:**
    ```bash
-   ssh bw-tools "sudo systemctl restart central-mcp-gateway"
+   ssh bw-tools "sudo systemctl restart central-gateway-repository"
    ```
 3. **Health & Tool Count Verification:**
    ```bash
@@ -202,7 +202,7 @@ Gate A updates the central backend service on `bw-tools`. Because this is strict
    ```
 4. **Immediate Rollback Trigger (if health check fails or toolsCount != 20):**
    ```bash
-   ssh bw-tools "cd /opt/central-mcp-gateway && git checkout 8ab4cb7590692173b3792081a31615801830cb9d && sudo systemctl restart central-mcp-gateway"
+   ssh bw-tools "cd /opt/central-gateway-repository && git checkout 8ab4cb7590692173b3792081a31615801830cb9d && sudo systemctl restart central-gateway-repository"
    ```
 
 ---
@@ -261,13 +261,13 @@ node managed/mcp-reconnect.cjs
 
 | Document Title | Path | Link |
 | :--- | :--- | :--- |
-| **Controlled Release Decision (This Document)** | `docs/architecture/MCP_CONTROLLED_RELEASE_DECISION.md` | [MCP_CONTROLLED_RELEASE_DECISION.md](file:///D:/code/dev-workflow-mcp-server/docs/architecture/MCP_CONTROLLED_RELEASE_DECISION.md) |
-| **Release Unblock & PR Conflict Report** | `docs/architecture/MCP_RELEASE_UNBLOCK_REPORT.md` | [MCP_RELEASE_UNBLOCK_REPORT.md](file:///D:/code/dev-workflow-mcp-server/docs/architecture/MCP_RELEASE_UNBLOCK_REPORT.md) |
-| **Final Release Gate Report** | `docs/architecture/MCP_FINAL_RELEASE_GATE_REPORT.md` | [MCP_FINAL_RELEASE_GATE_REPORT.md](file:///D:/code/dev-workflow-mcp-server/docs/architecture/MCP_FINAL_RELEASE_GATE_REPORT.md) |
-| **Consolidation Implementation Report** | `docs/architecture/MCP_CONSOLIDATION_IMPLEMENTATION_REPORT.md` | [MCP_CONSOLIDATION_IMPLEMENTATION_REPORT.md](file:///D:/code/dev-workflow-mcp-server/docs/architecture/MCP_CONSOLIDATION_IMPLEMENTATION_REPORT.md) |
-| **Security Containment Test Suite** | `tests/handlers.test.js` | [handlers.test.js](file:///D:/code/infra-knowledge-mcp-server/tests/handlers.test.js) |
-| **Gateway Consolidated Test Suite** | `tests/gateway.test.js` | [gateway.test.js](file:///D:/code/central-mcp-gateway/tests/gateway.test.js) |
-| **OSS Public Surface Privacy Test** | `tests/security-oss-public-surface.test.js` | [security-oss-public-surface.test.js](file:///D:/code/dev-workflow-mcp-server/tests/security-oss-public-surface.test.js) |
+| **Controlled Release Decision (This Document)** | `docs/architecture/MCP_CONTROLLED_RELEASE_DECISION.md` | [MCP_CONTROLLED_RELEASE_DECISION.md](./MCP_CONTROLLED_RELEASE_DECISION.md) |
+| **Release Unblock & PR Conflict Report** | `docs/architecture/MCP_RELEASE_UNBLOCK_REPORT.md` | [MCP_RELEASE_UNBLOCK_REPORT.md](./MCP_RELEASE_UNBLOCK_REPORT.md) |
+| **Final Release Gate Report** | `docs/architecture/MCP_FINAL_RELEASE_GATE_REPORT.md` | [MCP_FINAL_RELEASE_GATE_REPORT.md](./MCP_FINAL_RELEASE_GATE_REPORT.md) |
+| **Consolidation Implementation Report** | `docs/architecture/MCP_CONSOLIDATION_IMPLEMENTATION_REPORT.md` | [MCP_CONSOLIDATION_IMPLEMENTATION_REPORT.md](./MCP_CONSOLIDATION_IMPLEMENTATION_REPORT.md) |
+| **Security Containment Test Suite** | `tests/handlers.test.js` | handlers.test.js |
+| **Gateway Consolidated Test Suite** | `tests/gateway.test.js` | gateway.test.js |
+| **OSS Public Surface Privacy Test** | `tests/security-oss-public-surface.test.js` | [security-oss-public-surface.test.js](../../tests/security-oss-public-surface.test.js) |
 
 ---
 

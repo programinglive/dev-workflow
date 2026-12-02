@@ -19,7 +19,7 @@
 - Revision promoted: 8421aee6c13b
 - SHA256: 5d57e1119195bc6ac4854bc59d12ae3eddeb368032f4e7652c71abac8c749c7c
 - Size: 5,002,655 bytes
-- bw-tools: Promoted successfully (100.77.138.14:3101)
+- bw-tools: Promoted successfully (100.x.x.x:3101)
 - Devices updated: HELLOWORLD, Mac, MMCH
 - Tool catalog digest: Computed and included in manifest
 
@@ -30,7 +30,7 @@
 
 ## Running Process Verification (HELLOWORLD)
 - Device: HELLOWORLD
-- Release path: C:\Users\DHIKA\AppData\Local\ProgramingLive\ManagedMCP\releases\5d57e1119195bc6ac4854bc59d12ae3eddeb368032f4e7652c71abac8c749c7c-win32-x64-137
+- Release path: /path/to/managed-releases/<hash>
 - Version: 1.33.1
 - Package.json: Confirmed version 1.33.1
 - index.js: Contains refreshWorktreeLockMetadata and runWorktreeHeartbeatTick functions
@@ -45,7 +45,7 @@ The new release directory contains the heartbeat ownership-loss fix:
 
 ## Final Verification (2026-11-20 00:11 UTC)
 ### Release Directory Verification
-- **Path**: `C:\Users\DHIKA\AppData\Local\ProgramingLive\ManagedMCP\releases\5d57e1119195bc6ac4854bc59d12ae3eddeb368032f4e7652c71abac8c749c7c-win32-x64-137`
+- **Path**: `/path/to/managed-releases/<hash>`
 - **Package.json version**: 1.33.1
 - **Package.json name**: @programinglive/dev-workflow
 - **Release manifest**:

@@ -27,7 +27,7 @@ import {
   clearTakeoverRequest,
   HEARTBEAT_MS,
 } from "./process-lock.js";
-import { exec, setActiveProjectDir, resolveProjectDir } from "./exec.js";
+import { exec, setActiveProjectDir, getActiveProjectDir, resolveProjectDir } from "./exec.js";
 import { normalizeRequestArgs, shellEscape } from "./utils.js";
 import { createGitFacade } from "./git-facade.js";
 import {
@@ -57,7 +57,7 @@ const __filename = fileURLToPath(import.meta.url);
 export const server = new Server(
   {
     name: "@programinglive/dev-workflow",
-    version: "3.3.0",
+    version: "3.4.0",
   },
   {
     capabilities: {
@@ -80,7 +80,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
 // `handleToolCall()`. A promise chain keeps one request's session selection and
 // its handler atomic without changing the public tool contract.
 let requestQueue = Promise.resolve();
-function withRequestLock(fn) {
+export function withRequestLock(fn) {
   const run = requestQueue.then(fn, fn);
   requestQueue = run.then(() => undefined, () => undefined);
   return run;
@@ -302,6 +302,55 @@ export async function refreshWorktreeLockMetadata(
 }
 
 /**
+ * Runs a cooperative takeover under the request lock with an explicit project
+ * directory.
+ *
+ * The takeover used to be fired as a bare background promise. Git helpers read
+ * the process-wide `activeProjectDir`, which every tool request overwrites from
+ * its own session, so a concurrent request could make the takeover drop a task
+ * in the wrong repository. Holding the request lock and pinning the directory
+ * for the duration removes both interleavings.
+ *
+ * @param {any} state
+ * @param {{ dropTask?: Function }} [options]
+ */
+export async function runCooperativeTakeover(state, { dropTask = handleDropTask } = {}) {
+  const dir = projectLockDir(state.stateFile);
+  const request = readTakeoverRequest({ dir });
+  if (!request || request.ownerPid !== process.pid) return { ok: false, skipped: true };
+  if (!state.state?.taskDescription || state.state.currentPhase === "idle") {
+    return { ok: false, skipped: true };
+  }
+  if (takeoverInProgress) return { ok: false, skipped: true };
+
+  takeoverInProgress = true;
+  try {
+    // Pin the directory INSIDE the request lock. Setting it before the lock
+    // mutates the global while another request is still running, and the
+    // finally would then restore an already-stale value.
+    const result = await withRequestLock(async () => {
+      const previousDir = getActiveProjectDir();
+      setActiveProjectDir(state.state?.projectDir || previousDir);
+      try {
+        return await dropTask(
+          {
+            reason: `cooperative takeover requested by PID ${request.requesterPid}: ${request.reason}`,
+          },
+          state,
+          {},
+        );
+      } finally {
+        setActiveProjectDir(previousDir);
+      }
+    });
+    return { ok: true, result };
+  } finally {
+    clearTakeoverRequest({ dir });
+    takeoverInProgress = false;
+  }
+}
+
+/**
  * One heartbeat tick. Exported so the interval wiring stays a two-line
  * adapter and the recovery path is directly testable without waiting 200s.
  */
@@ -314,32 +363,9 @@ export async function runWorktreeHeartbeatTick(state, options = {}) {
   // from outside. The holder ends its own task through the normal terminal
   // path, which closes its Zettly Todo and releases the mutex.
   try {
-    const dir = projectLockDir(state.stateFile);
-    const request = readTakeoverRequest({ dir });
-    if (
-      request &&
-      request.ownerPid === process.pid &&
-      state.state?.taskDescription &&
-      state.state.currentPhase !== "idle" &&
-      !takeoverInProgress
-    ) {
-      takeoverInProgress = true;
-      void handleDropTask(
-        {
-          reason:
-            `cooperative takeover requested by PID ${request.requesterPid}: ${request.reason}`,
-        },
-        state,
-        {},
-      )
-        .catch((error) =>
-          safeLog("error", `cooperative takeover failed: ${error?.message || error}`),
-        )
-        .finally(() => {
-          clearTakeoverRequest({ dir });
-          takeoverInProgress = false;
-        });
-    }
+    void runCooperativeTakeover(state).catch((error) =>
+      safeLog("error", `cooperative takeover failed: ${error?.message || error}`),
+    );
   } catch {
     // A failed takeover check must never take the heartbeat down.
   }

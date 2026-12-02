@@ -44,7 +44,7 @@ export const HOW_TO_USE_STEPS: OnboardingStep[] = [
       "Requires Node.js >= 20.0.0. The global installation provides both the `devwf` command-line executable and the headless MCP server entry point.",
     ],
     command: "npm install -g @programinglive/dev-workflow",
-    expectedOutput: `+ @programinglive/dev-workflow@3.3.0
+    expectedOutput: `+ @programinglive/dev-workflow@3.4.0
 added 1 package in 2.4s`,
     tips: [
       "Ensure Node.js 20 or newer is in your PATH (`node --version`).",
@@ -394,10 +394,15 @@ devwf zettly disconnect --confirm`,
       "Pair an Android tablet or phone running the DevWorkflow Companion app (com.programinglive.devwfmonitor) to monitor active AI sessions, build progress, and fleet convergence on a secondary screen.",
     standaloneNote:
       "The Android Companion is completely optional. Terminal and browser interfaces provide full operational oversight on any desktop OS.",
-    setupCommands: `# Generate an encrypted pairing challenge QR / code for your Android device
+    setupCommands: `# The monitor holds the challenge store, so it must be running first.
+# Give it a bind address that the tablet can reach (default is loopback).
+HOST=0.0.0.0 DEVWF_MOBILE_ORIGINS=http://your-monitor-host:3100 devwf-monitor start
+
+# Generate a pairing challenge on the monitor and render its QR / code.
 devwf pair --url http://your-monitor-host:3100 --json`,
     verificationCommands: "devwf doctor --json",
     benefits: [
+      "Device-scoped token auth: mobile routes answer 401 without a paired token and 403 for a read-only device on governance actions",
       "Real-time session monitor showing active coding tasks, DoD status, and plan steps",
       "Live build and test suite execution progress indicators with background alerts",
       "Fleet status view showing connected machines (workstation, laptop, server)",

@@ -1133,7 +1133,7 @@ Extend the file table with the four new modules and their responsibilities, add 
 
 - [ ] **Step 4: Update infra knowledge**
 
-In `D:\code\infra-knowledge-mcp-server`, add the `share.devworkflow.programinglive.com` domain entry and a `devwf-share` service entry, bump both files' `updated:` to today, run `npm test` there, and stage only the two files you changed. That repo is shared with other sessions — never `git add .` there.
+In `D:\code\legacy-internal-repository`, add the `share.devworkflow.programinglive.com` domain entry and a `devwf-share` service entry, bump both files' `updated:` to today, run `npm test` there, and stage only the two files you changed. That repo is shared with other sessions — never `git add .` there.
 
 ---
 

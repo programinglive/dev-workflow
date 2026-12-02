@@ -2,6 +2,32 @@
 'use strict';
 
 /**
+ * Creates a pairing challenge inside the monitor process.
+ *
+ * The challenge store is process-local, so the CLI must ask the monitor to
+ * create it; a challenge created in the CLI process could never be verified.
+ *
+ * @param {{
+ *   body: any,
+ *   pairingEngine: { createPairingChallenge: Function }
+ * }} params
+ * @returns {Promise<{ status: number, body: any }>}
+ */
+async function handlePairChallengeCreate({ body, pairingEngine }) {
+  const serverUrl = body && typeof body.serverUrl === "string" ? body.serverUrl.trim() : '';
+  if (!serverUrl) {
+    return { status: 400, body: { ok: false, error: 'serverUrl is required.' } };
+  }
+  try {
+    const scopes = Array.isArray(body.scopes) ? body.scopes : ["monitor:read"];
+    const challenge = pairingEngine.createPairingChallenge({ serverUrl, requestedScopes: scopes });
+    return { status: 200, body: { ok: true, ...challenge } };
+  } catch (err) {
+    return { status: 400, body: { ok: false, error: err.message || 'Cannot create pairing challenge.' } };
+  }
+}
+
+/**
  * Handles incoming verification requests from mobile companion clients.
  *
  * @param {{
@@ -110,6 +136,7 @@ async function handlePairStatus({ queryParams, pairingEngine }) {
 }
 
 module.exports = {
+  handlePairChallengeCreate,
   handlePairVerify,
   handlePairStatus,
 };

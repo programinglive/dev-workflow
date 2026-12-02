@@ -207,5 +207,5 @@ The web dashboard can be deployed in multiple ways:
 - [Main README](../README.md)
 - [Netlify Deployment](./NETLIFY_DEPLOYMENT.md)
 - [Plesk Deployment](./PLESK_DEPLOYMENT.md)
-- [Workflow State Internals](./state.md) *(coming soon)*
+- [Workflow State Internals](./state-storage.md)
 - [CLI Tools](../README.md#🛠️-available-tools)
