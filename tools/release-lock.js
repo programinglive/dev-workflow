@@ -94,7 +94,7 @@ export function acquireReleaseLock({ projectDir, tag, sessionId, machine } = {})
    * wins the race between reading and writing. The old read-then-write left a
    * window where both sessions saw no lock and both wrote their own.
    */
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       const descriptor = fs.openSync(target, "wx");
       try {
@@ -112,12 +112,22 @@ export function acquireReleaseLock({ projectDir, tag, sessionId, machine } = {})
       if (!reclaimable) {
         return busyError(raw);
       }
+      /*
+       * Atomic reclaim: rename the stale lock to a unique name. Only one caller
+       * can win that rename; the loser gets ENOENT and retries `wx`, so two
+       * sessions can no longer delete each other's freshly created lock.
+       */
+      const staleName = `${target}.stale.${process.pid}.${Date.now()}`;
       try {
-        fs.unlinkSync(target);
-      } catch (unlinkError) {
-        if (unlinkError.code !== "ENOENT") {
-          return { ok: false, error: `Cannot replace the expired release lock: ${unlinkError.message}` };
-        }
+        fs.renameSync(target, staleName);
+      } catch (renameError) {
+        if (renameError.code === "ENOENT") continue;
+        return { ok: false, error: `Cannot reclaim the expired release lock: ${renameError.message}` };
+      }
+      try {
+        fs.unlinkSync(staleName);
+      } catch {
+        // The stale copy is harmless; a leftover file is not a lock.
       }
     }
   }

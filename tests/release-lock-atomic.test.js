@@ -56,4 +56,26 @@ describe("acquireReleaseLock", () => {
     assert.equal(result.ok, true);
     assert.equal(readReleaseLock(repo).sessionId, "ses_b");
   });
+
+  test("two reclaimers of a stale lock never both win", () => {
+    for (let round = 0; round < 50; round += 1) {
+      const dir = mkdtempSync(path.join(tmpdir(), `devwf-stale-${round}-`));
+      mkdirSync(path.join(dir, ".git"));
+      try {
+        writeFileSync(
+          path.join(dir, ".git", "devwf-release.lock.json"),
+          JSON.stringify({
+            sessionId: "ses_dead",
+            expiresAt: new Date(Date.now() - 1000).toISOString(),
+          }),
+        );
+        const a = acquireReleaseLock({ projectDir: dir, tag: "v1.0.0", sessionId: `ses_a_${round}` });
+        const b = acquireReleaseLock({ projectDir: dir, tag: "v1.0.0", sessionId: `ses_b_${round}` });
+        assert.equal([a.ok, b.ok].filter(Boolean).length, 1, `round ${round}: exactly one winner`);
+        assert.equal([a.ok, b.ok].filter((ok) => ok === false).length, 1, `round ${round}: one loser`);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    }
+  });
 });
