@@ -13,13 +13,17 @@ test('build generates dist/index.mjs file', async () => {
   const { stderr } = await exec('npx cross-env NODE_ENV=development npm run build:server');
   // Allow the known vite warning about node:process
   const knownWarning = '[plugin vite:resolve] Module "node:process" has been externalized for browser compatibility';
+  // Vite reports a chunking hint when a module is both dynamically and statically
+  // imported (engineering-audit.js imports definitions/session-scope lazily while
+  // index.js imports them eagerly). It is a bundling note, not a build error.
+  const dynamicImportNotice = 'is dynamically imported by';
   const tailwindOutput = '≈ tailwindcss';
   const browserslistWarning = 'Browserslist: caniuse-lite is outdated';
   // npm's own warn/notice lines come from user-level npm configuration and say
   // nothing about this build; strip them along with ANSI codes.
   const actualStderr = stripNpmNotices(stderr);
   assert(
-    actualStderr.trim() === '' || actualStderr.includes(knownWarning) || actualStderr.includes(tailwindOutput) || actualStderr.includes(browserslistWarning),
+    actualStderr.trim() === '' || actualStderr.includes(knownWarning) || actualStderr.includes(tailwindOutput) || actualStderr.includes(browserslistWarning) || actualStderr.includes(dynamicImportNotice),
     `Build should not have unexpected errors: ${actualStderr}`
   );
 

@@ -276,7 +276,12 @@ test("Lifecycle: useSession re-acquires worktree mutex after simulated server re
   // useSession must safely re-acquire the worktree mutex capability for the active task
   assert.equal(ws2.state.currentPhase, "coding");
   assert.ok(ws2.boundKernelCapability, "Successor instance must re-acquire capability for active task");
-  assert.equal(ws2.boundKernelCapability.worktreeRoot, repoDir);
+  // The temporary directory is reported through an 8.3 short path while the
+  // state stores the long path; compare canonical forms, not raw strings.
+  assert.equal(
+    fs.realpathSync.native(ws2.boundKernelCapability.worktreeRoot),
+    fs.realpathSync.native(repoDir),
+  );
 
   // Operations on ws2 can save normally without throwing missing capability errors
   ws2.state.plan[0].status = "done";

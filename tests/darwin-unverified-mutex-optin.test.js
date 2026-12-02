@@ -116,7 +116,7 @@ test("an opt-in value other than 1 does not activate the darwin mutex", () => {
   }
 });
 
-test("the darwin mutex is acquired and released when the opt-in is enabled", async () => {
+test("the darwin mutex is acquired and released when the opt-in is enabled", { skip: process.platform === "win32" ? "darwin kernel mutex uses unix domain sockets, which Windows does not provide" : false }, async () => {
   await withTempWorkspace(async (base) => {
     const repo = await createRepo(base, "darwin-optin-repo");
     // The unix socket address has to stay inside the platform limit, so the
