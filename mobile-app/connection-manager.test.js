@@ -94,6 +94,40 @@ describe("mobile-app connection-manager", () => {
       assert.equal(currentStatus, "OFFLINE");
     });
 
+    test("sends the device bearer token on snapshot and SSE", async () => {
+      const calls = [];
+      const fakeFetch = async (url, init = {}) => {
+        calls.push({ url: String(url), headers: init.headers || {} });
+        if (String(url).includes("/api/v1/mobile/snapshot")) {
+          return { ok: true, status: 200, json: async () => ({ ok: true, cursorId: 1, sessions: [] }) };
+        }
+        if (String(url).includes("/api/v1/mobile/events")) {
+          return {
+            ok: true,
+            status: 200,
+            headers: new Headers({ "content-type": "text/event-stream" }),
+            body: new ReadableStream({ start() {} }),
+          };
+        }
+        throw new Error(`Unhandled url: ${url}`);
+      };
+
+      const cm = new ConnectionManager({
+        getBaseUrl: () => "http://127.0.0.1:3100",
+        getToken: () => "tok_dev_1",
+        fetchFn: fakeFetch,
+        pollIntervalMs: 50,
+      });
+
+      await cm.start();
+      cm.stop();
+
+      const snapshot = calls.find((call) => call.url.includes("/api/v1/mobile/snapshot"));
+      const events = calls.find((call) => call.url.includes("/api/v1/mobile/events"));
+      assert.equal(snapshot.headers.authorization, "Bearer tok_dev_1");
+      assert.equal(events.headers.authorization, "Bearer tok_dev_1");
+    });
+
     test("falls back to POLLING when SSE fails 3 consecutive times", async () => {
       let currentStatus = null;
       let pollCount = 0;
