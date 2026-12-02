@@ -64,3 +64,35 @@ export function normalizeCommitPaths(paths, { repoRoot } = {}) {
   }
   return { ok: true, paths: out };
 }
+
+/**
+ * Expands requested paths into the exact changed files they cover.
+ *
+ * A directory stages everything under it, including another session's work, so
+ * it is converted to the changed files beneath it minus the already-foreign
+ * ones. A path that covers only foreign work is refused.
+ *
+ * @param {string[]} paths
+ * @param {{ changedPaths?: string[], foreignPaths?: string[] }} options
+ * @returns {{ ok: boolean, paths?: string[], error?: string }}
+ */
+export function expandCommitPaths(paths, { changedPaths = [], foreignPaths = [] } = {}) {
+  const foreign = new Set(foreignPaths);
+  const out = [];
+  for (const entry of paths) {
+    if (changedPaths.includes(entry)) {
+      out.push(entry);
+      continue;
+    }
+    const prefix = `${entry.replace(/\/+$/, '')}/`;
+    const covered = changedPaths.filter((path) => path.startsWith(prefix) && !foreign.has(path));
+    if (covered.length === 0) {
+      return {
+        ok: false,
+        error: `'${entry}' is not a changed file and every file under it belongs to another session or has no changes`,
+      };
+    }
+    out.push(...covered);
+  }
+  return { ok: true, paths: [...new Set(out)] };
+}

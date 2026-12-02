@@ -119,11 +119,20 @@ export function parseStatusEntries(statusOutput) {
       if (!match) {
         return null;
       }
-      const rawPath = match[2].trim();
-      const target = rawPath.includes(" -> ")
-        ? rawPath.split(" -> ").pop().trim()
-        : rawPath;
-      return target ? { code: match[1], path: target } : null;
+      let rawPath = match[2].trim();
+      if (rawPath.includes(" -> ")) {
+        rawPath = rawPath.split(" -> ").pop().trim();
+      }
+      // git quotes paths that contain spaces or special characters:
+      //   "src/a b.js"  and  "src/tab\tname.js"
+      if (rawPath.length > 1 && rawPath.startsWith('"') && rawPath.endsWith('"')) {
+        rawPath = rawPath
+          .slice(1, -1)
+          .replace(/\\(["\\])/g, "$1")
+          .replace(/\\t/g, "\t")
+          .replace(/\\n/g, "\n");
+      }
+      return rawPath ? { code: match[1], path: rawPath } : null;
     })
     .filter(Boolean);
 }

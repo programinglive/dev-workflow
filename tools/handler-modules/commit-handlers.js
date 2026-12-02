@@ -15,7 +15,7 @@ import { reportEventSafe } from "../../monitor.js";
 import { validateAiSuggestions, collectSignals, buildRecommendations, renderRecommendations } from "./next-steps.js";
 import { resolveProjectDir, setActiveProjectDir, getActiveProjectDir } from "../../exec.js";
 import { isToolAllowedInProfile } from "../../src/tool-profiles.js";
-import { normalizeCommitPaths } from "./commit-paths.js";
+import { normalizeCommitPaths, expandCommitPaths } from "./commit-paths.js";
 import { captureRepositoryIdentity, assertTaskRepository } from "../../repository-identity.js";
 import path from "path";
 import fs from "fs";
@@ -557,7 +557,23 @@ export async function handleCommitAndPush(args, context) {
           `Nothing was staged and nothing was committed.`
       );
     }
-    stagePaths = requested.paths;
+    /*
+     * A directory stages everything under it, including another session's work.
+     * Expand every requested path into the exact changed files it covers and
+     * drop the files that were already dirty before this task started.
+     */
+    const expanded = expandCommitPaths(requested.paths, {
+      changedPaths: parseStatusEntries(statusOutput).map((entry) => entry.path),
+      foreignPaths: foreignDirty.map((entry) => entry.path),
+    });
+    if (!expanded.ok) {
+      return textResponse(
+        `❌ Refusing to stage the requested paths: ${expanded.error}.\n\n` +
+          `Pass the exact files this task changed, or 'includeForeign: true' after verifying them.\n\n` +
+          `Nothing was staged and nothing was committed.`
+      );
+    }
+    stagePaths = expanded.paths;
   }
 
   if (foreignDirty.length > 0 && explicitPaths.length === 0 && args.includeForeign !== true) {
