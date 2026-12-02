@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { runCooperativeTakeover } from "../index.js";
+import { runCooperativeTakeover, withRequestLock } from "../index.js";
 import { getActiveProjectDir, setActiveProjectDir } from "../exec.js";
 import { projectLockDir, TAKEOVER_REQUEST_FILENAME } from "../process-lock.js";
 
@@ -55,8 +55,41 @@ describe("runCooperativeTakeover", () => {
     assert.equal(getActiveProjectDir(), path.join(dir, "other-session-repo"));
   });
 
-  test("does nothing when there is no takeover request", async () => {
-    dir = mkdtempSync(path.join(tmpdir(), "devwf-takeover-idle-"));
+  test("a concurrent request keeps its directory while the takeover is queued", async () => {
+    dir = mkdtempSync(path.join(tmpdir(), "devwf-takeover-race-"));
+    const stateFile = path.join(dir, "workflow-state.json");
+    writeFileSync(stateFile, "{}");
+    writeTakeoverRequest(stateFile);
+
+    const requestDir = path.join(dir, "request-repo");
+    const taskDir = path.join(dir, "task-repo");
+    const seen = [];
+    let releaseRequest;
+    const gate = new Promise((resolve) => { releaseRequest = resolve; });
+
+    const runningRequest = withRequestLock(async () => {
+      setActiveProjectDir(requestDir);
+      await gate;
+      seen.push(getActiveProjectDir());
+    });
+
+    const takeover = runCooperativeTakeover(
+      { stateFile, state: { projectDir: taskDir, taskDescription: "task", currentPhase: "coding" } },
+      { dropTask: async () => { seen.push(getActiveProjectDir()); } },
+    );
+
+    // The takeover must wait for the request lock instead of mutating the global.
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    assert.equal(getActiveProjectDir(), requestDir);
+
+    releaseRequest();
+    await Promise.all([runningRequest, takeover]);
+
+    assert.deepEqual(seen, [requestDir, taskDir]);
+    assert.equal(getActiveProjectDir(), requestDir);
+  });
+
+  test("does nothing when there is no takeover request", async () => {    dir = mkdtempSync(path.join(tmpdir(), "devwf-takeover-idle-"));
     const stateFile = path.join(dir, "workflow-state.json");
     writeFileSync(stateFile, "{}");
     mkdirSync(projectLockDir(stateFile), { recursive: true });

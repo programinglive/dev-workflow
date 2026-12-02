@@ -80,7 +80,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
 // `handleToolCall()`. A promise chain keeps one request's session selection and
 // its handler atomic without changing the public tool contract.
 let requestQueue = Promise.resolve();
-function withRequestLock(fn) {
+export function withRequestLock(fn) {
   const run = requestQueue.then(fn, fn);
   requestQueue = run.then(() => undefined, () => undefined);
   return run;
@@ -324,21 +324,27 @@ export async function runCooperativeTakeover(state, { dropTask = handleDropTask 
   if (takeoverInProgress) return { ok: false, skipped: true };
 
   takeoverInProgress = true;
-  const previousDir = getActiveProjectDir();
   try {
-    setActiveProjectDir(state.state?.projectDir || previousDir);
-    const result = await withRequestLock(() =>
-      dropTask(
-        {
-          reason: `cooperative takeover requested by PID ${request.requesterPid}: ${request.reason}`,
-        },
-        state,
-        {},
-      ),
-    );
+    // Pin the directory INSIDE the request lock. Setting it before the lock
+    // mutates the global while another request is still running, and the
+    // finally would then restore an already-stale value.
+    const result = await withRequestLock(async () => {
+      const previousDir = getActiveProjectDir();
+      setActiveProjectDir(state.state?.projectDir || previousDir);
+      try {
+        return await dropTask(
+          {
+            reason: `cooperative takeover requested by PID ${request.requesterPid}: ${request.reason}`,
+          },
+          state,
+          {},
+        );
+      } finally {
+        setActiveProjectDir(previousDir);
+      }
+    });
     return { ok: true, result };
   } finally {
-    setActiveProjectDir(previousDir);
     clearTakeoverRequest({ dir });
     takeoverInProgress = false;
   }
