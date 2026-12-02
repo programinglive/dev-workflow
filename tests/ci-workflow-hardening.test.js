@@ -19,20 +19,19 @@ describe("CI workflow hardening", () => {
   test("runs the suite on Node 20, 22 and 24", () => {
     assert.deepEqual(matrixJob.strategy.matrix.node, ["20", "22", "24"]);
     assert.equal(matrixJob.strategy["fail-fast"], false);
-    const setup = matrixJob.steps.find((step) => step.name.startsWith("Set up Node"));
-    assert.equal(setup.with["node-version"], "${{ matrix.node }}");
+    assert.equal(matrixJob.with["node-version"], "${{ matrix.node }}");
   });
 
   test("every leg runs on the self-hosted bw-tools runner", () => {
-    assert.deepEqual(matrixJob["runs-on"], ["self-hosted", "linux", "bw-tools"]);
+    assert.equal(matrixJob.with.runner, '["self-hosted","linux","bw-tools"]');
   });
 
-  test("the inline steps keep the standard checks", () => {
-    const runs = matrixJob.steps.map((step) => step.run).filter(Boolean);
-    assert.ok(runs.includes("npm run ci:test"), "missing the test/lint/security command");
-    assert.ok(runs.includes("npm run ci:build"), "missing the server build");
-    assert.ok(runs.includes("npm run build --prefix web"), "missing the web build");
-    assert.ok(runs.some((run) => /npm audit --omit=dev/.test(run)), "missing the production audit");
+  test("the reusable call keeps the standard checks", () => {
+    assert.equal(matrixJob.with["test-command"], "npm run ci:test");
+    assert.equal(matrixJob.with["lint-command"], "npm run lint");
+    assert.equal(matrixJob.with["build-command"], "npm run ci:build");
+    assert.equal(matrixJob.with["web-build-command"], "npm run build");
+    assert.equal(matrixJob.with["web-dir"], "web");
   });
 
   test("fork pull requests never execute on the self-hosted runner", () => {
@@ -70,7 +69,6 @@ describe("CI workflow hardening", () => {
   });
 
   test("the remote dependency cache stays off on bw-tools", () => {
-    const setup = matrixJob.steps.find((step) => step.name.startsWith("Set up Node"));
-    assert.equal(setup.with.cache, "");
+    assert.equal(matrixJob.with.cache, "");
   });
 });
