@@ -30,8 +30,15 @@ permissions:
 
 jobs:
   test:
-    # Node 20, 22 and 24 in parallel. fail-fast: false so a failure on the oldest
-    # LTS still reports the newer legs instead of cancelling them.
+    # Node 20, 22 and 24 in parallel on the existing self-hosted bw-tools runner:
+    # the machine is already paid for, persists ~/.npm on SSD, and needs no
+    # GitHub-hosted minutes. fail-fast: false so a failure on the oldest LTS still
+    # reports the newer legs instead of cancelling them.
+    #
+    # Because a self-hosted runner executes the PR's code, a pull request from a
+    # fork is not run here at all: an external contributor must not get shell on
+    # bw-tools. Same-repository branches and pushes keep full CI.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     strategy:
       fail-fast: false
       matrix:
@@ -39,14 +46,10 @@ jobs:
     uses: programinglive/ci-cd/.github/workflows/ci-node.yml@v1
     with:
       node-version: ${{ matrix.node }}
-      # Pull requests come from branches we do not control: run them on
-      # GitHub-hosted runners so fork code never executes on the self-hosted
-      # machine. Pushes (our own commits) keep using bw-tools.
-      runner: ${{ github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["self-hosted","linux","bw-tools"]' }}
-      # bw-tools persists ~/.npm on SSD, so the remote cache stays off there to
-      # avoid APAC egress on every lockfile bump. GitHub-hosted runners have no
-      # local npm cache, so pull request legs use the standard cache.
-      cache: ${{ github.event_name == 'pull_request' && 'npm' || '' }}
+      runner: '["self-hosted","linux","bw-tools"]'
+      # bw-tools persists ~/.npm on SSD; keep the remote GitHub Actions cache off
+      # to avoid APAC egress on every lockfile bump.
+      cache: ""
       test-command: npm run ci:test
       lint-command: npm run lint
       build-command: npm run ci:build

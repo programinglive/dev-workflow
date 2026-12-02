@@ -22,16 +22,13 @@ describe("CI workflow hardening", () => {
     assert.equal(matrixJob.with["node-version"], "${{ matrix.node }}");
   });
 
-  test("pull requests never run on the self-hosted runner", () => {
-    const runner = matrixJob.with.runner;
-    assert.match(runner, /github\.event_name == 'pull_request'/);
-    assert.match(runner, /ubuntu-latest/);
-    assert.match(runner, /self-hosted/);
-    // Hosted runner is the true branch, self-hosted only the fallback.
-    assert.ok(
-      runner.indexOf("ubuntu-latest") < runner.indexOf("self-hosted"),
-      "the pull_request branch must select the hosted runner first",
-    );
+  test("every leg runs on the self-hosted bw-tools runner", () => {
+    assert.equal(matrixJob.with.runner, '["self-hosted","linux","bw-tools"]');
+  });
+
+  test("fork pull requests never execute on the self-hosted runner", () => {
+    assert.match(matrixJob.if, /github\.event_name != 'pull_request'/);
+    assert.match(matrixJob.if, /head\.repo\.full_name == github\.repository/);
   });
 
   test("the workflow keeps read-only permissions", () => {
@@ -42,9 +39,7 @@ describe("CI workflow hardening", () => {
     assert.equal(workflow.jobs["deployment-notice"].needs, "test");
   });
 
-  test("pull request runs use the dependency cache", () => {
-    const cache = matrixJob.with.cache;
-    assert.match(cache, /github\.event_name == 'pull_request'/);
-    assert.match(cache, /npm/);
+  test("the remote dependency cache stays off on bw-tools", () => {
+    assert.equal(matrixJob.with.cache, "");
   });
 });
