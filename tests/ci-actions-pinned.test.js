@@ -23,8 +23,8 @@ describe("CI actions are pinned to immutable commits", () => {
     });
   }
 
-  test("the internal reusable workflow keeps its movable tag", () => {
+  test("no movement-sensitive reusable workflow is called", () => {
     const ci = readFileSync(new URL("ci.yml", dir), "utf8");
-    assert.match(ci, /programinglive\/ci-cd\/\.github\/workflows\/ci-node\.yml@v1/);
+    assert.equal(/uses:\s*programinglive\//.test(ci), false);
   });
 });
