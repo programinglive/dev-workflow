@@ -102,6 +102,11 @@ jobs:
           cache: ""
       - name: Install web dependencies
         run: npm ci --prefix web --no-audit --no-fund
+      - name: Generate the generated web metadata
+        working-directory: web
+        run: |
+          node scripts/generate-version.mjs
+          node scripts/generate-docs-data.mjs
       - name: Lint the web dashboard
         run: npm run lint --prefix web
       - name: Type-check the web dashboard
