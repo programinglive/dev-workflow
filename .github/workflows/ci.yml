@@ -56,6 +56,55 @@ jobs:
       web-build-command: npm run build
       web-dir: web
 
+  coverage:
+    # Reporting only, no threshold yet: the first two weeks of data decide a
+    # realistic gate. Runs on a main push (rare) so pull requests stay fast.
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, linux, bw-tools]
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: ""
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Run tests with the built-in coverage reporter
+        shell: bash
+        run: |
+          node --no-deprecation --import ./tests/setup-env.js \
+            --test --experimental-test-coverage 2>&1 | tee coverage.txt
+      - name: Keep the coverage table
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage.txt
+          retention-days: 14
+
+  web-quality:
+    # The reusable CI builds web/ but never lints or type-checks it.
+    runs-on: [self-hosted, linux, bw-tools]
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: ""
+      - name: Install web dependencies
+        run: npm ci --prefix web --no-audit --no-fund
+      - name: Lint the web dashboard
+        run: npm run lint --prefix web
+      - name: Type-check the web dashboard
+        working-directory: web
+        run: npx tsc --noEmit
+
   deployment-notice:
     needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

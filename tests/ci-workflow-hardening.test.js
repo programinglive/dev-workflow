@@ -35,6 +35,27 @@ describe("CI workflow hardening", () => {
     assert.deepEqual(workflow.permissions, { contents: "read" });
   });
 
+  test("coverage is reported without a threshold gate", () => {
+    const coverage = workflow.jobs.coverage;
+    assert.ok(coverage, "coverage job is missing");
+    assert.equal(coverage.needs, "test");
+    const step = coverage.steps.find((s) => s.name === "Run tests with the built-in coverage reporter");
+    assert.match(step.run, /--experimental-test-coverage/);
+    assert.match(step.run, /tee coverage\.txt/);
+    const upload = coverage.steps.find((s) => s.name === "Keep the coverage table");
+    assert.equal(upload.with.name, "coverage-report");
+  });
+
+  test("the web dashboard is linted and type-checked", () => {
+    const web = workflow.jobs["web-quality"];
+    assert.ok(web, "web-quality job is missing");
+    const lint = web.steps.find((s) => s.name === "Lint the web dashboard");
+    const typecheck = web.steps.find((s) => s.name === "Type-check the web dashboard");
+    assert.match(lint.run, /npm run lint --prefix web/);
+    assert.match(typecheck.run, /tsc --noEmit/);
+    assert.equal(typecheck["working-directory"], "web");
+  });
+
   test("the deployment notice waits for every matrix leg", () => {
     assert.equal(workflow.jobs["deployment-notice"].needs, "test");
   });
