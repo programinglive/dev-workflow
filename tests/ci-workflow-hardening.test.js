@@ -64,6 +64,24 @@ describe("CI workflow hardening", () => {
     assert.equal(typecheck["working-directory"], "web");
   });
 
+  test("every self-hosted job that can run on a pull request has the fork guard", () => {
+    for (const [name, job] of Object.entries(workflow.jobs)) {
+      const runsOn = JSON.stringify(job["runs-on"] || "");
+      if (!runsOn.includes("self-hosted")) continue;
+      const pushOnly = /github\.event_name == 'push'/.test(job.if || "");
+      if (pushOnly) continue;
+      assert.match(
+        job.if || "",
+        /head\.repo\.full_name == github\.repository/,
+        `${name} runs self-hosted code for fork pull requests`,
+      );
+    }
+  });
+
+  test("the workflow never uses pull_request_target", () => {
+    assert.equal(/pull_request_target/.test(source), false);
+  });
+
   test("the deployment notice waits for every matrix leg", () => {
     assert.equal(workflow.jobs["deployment-notice"].needs, "test");
   });

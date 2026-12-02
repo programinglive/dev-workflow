@@ -90,6 +90,7 @@ jobs:
 
   web-quality:
     # The reusable CI builds web/ but never lints or type-checks it.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, linux, bw-tools]
     timeout-minutes: 15
     steps:
@@ -103,10 +104,9 @@ jobs:
       - name: Install web dependencies
         run: npm ci --prefix web --no-audit --no-fund
       - name: Generate the generated web metadata
-        working-directory: web
         run: |
-          node scripts/generate-version.mjs
-          node scripts/generate-docs-data.mjs
+          node web/scripts/generate-version.mjs
+          node web/scripts/generate-docs-data.mjs
       - name: Lint the web dashboard
         run: npm run lint --prefix web
       - name: Type-check the web dashboard
