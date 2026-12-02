@@ -41,7 +41,7 @@ shortest one, not the only one.
 Paired devices are held in monitor memory, so restarting the monitor drops every
 credential and each companion must pair again. The monitor binds `127.0.0.1` by
 default; set `HOST` and `DEVWF_MOBILE_ORIGINS` deliberately for tablet access.
-- **Automatic Code Audit & Safe Fixes (v3.3.1 - 66 Canonical Tools):** Built-in canonical `audit`, `analyze_change`, `plan_fix`, and `apply_safe_fix` MCP tools detect security, database, architecture, quality, bug-fix knowledge (`category: "bugfix_knowledge"`), and open-source release documentation drift (`category: "release_docs"`), and apply bounded `AF-0`/`AF-1` autofixes with automatic snapshot rollback.
+- **Automatic Code Audit & Safe Fixes (v3.4.0 - 66 Canonical Tools):** Built-in canonical `audit`, `analyze_change`, `plan_fix`, and `apply_safe_fix` MCP tools detect security, database, architecture, quality, bug-fix knowledge (`category: "bugfix_knowledge"`), and open-source release documentation drift (`category: "release_docs"`), and apply bounded `AF-0`/`AF-1` autofixes with automatic snapshot rollback.
 - **Persistent Code Memory & Debugging Context (v3.1.3):** Canonical `code_index` and `code_context` MCP tools integrate with Zettly Code to maintain an incremental SQLite code knowledge graph, enforce mandatory `@zettly-code` bug-fix knowledge comments, and automatically dual-sync graph snapshots to Zettly Engineering Control Center (`/api/v1/engineering/code-graph/sync`) and PocketBase (`zettly_code_graphs`) when connected. See [docs/guides/zettly-code-integration.md](docs/guides/zettly-code-integration.md).
 - **Strict Secret Isolation:** `DEV_WORKFLOW_SECURITY_MODE=strict` blocks raw secret writes and scrubs sensitive tokens from outputs.
 
