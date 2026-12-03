@@ -79,6 +79,26 @@ jobs:
       - name: Build the server bundle
         run: npm run ci:build
 
+  test-windows:
+    # Windows leg on the self-hosted MMCH runner (devwf-windows), registered 2026-12-03.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, Windows, devwf-windows]
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: ""
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Test, lint, security and setup-stack
+        run: npm run ci:test
+      - name: Build the server bundle
+        run: npm run ci:build
+
   coverage:
     # Reporting only, no threshold yet: the first two weeks of data decide a
     # realistic gate. Runs on a main push (rare) so pull requests stay fast.
