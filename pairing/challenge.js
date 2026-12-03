@@ -366,6 +366,7 @@ export function getPairedDevices() {
   return Array.from(pairedDevices.values()).map((d) => ({
     deviceId: d.deviceId,
     deviceName: d.deviceName,
+    scopes: Array.isArray(d.scopes) ? d.scopes.slice() : ["monitor:read"],
     pairedAt: d.pairedAt,
     lastSeenAt: d.lastSeenAt,
     revoked: d.revoked,

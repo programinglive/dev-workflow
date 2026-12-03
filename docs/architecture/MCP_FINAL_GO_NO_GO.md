@@ -1,3 +1,5 @@
+> **Archive note:** this document describes the retired `ssh_vm` tool and the historical MCP consolidation. It is kept for traceability, not as current guidance.
+
 # MCP Ecosystem — Final Go/No-Go Release Gate Decision
 
 **Document ID:** `MCP-GNG-2026-11-14`  
