@@ -73,8 +73,13 @@ export function checkActivePipelinesBeforeRelease({
       const encoded = encodeURIComponent(parsed.slug);
       const raw = run("glab", ["api", `projects/${encoded}/pipelines?per_page=10`]);
       const list = JSON.parse(raw || "[]");
+      const ownPipelineId = String(process.env.CI_PIPELINE_ID || "").trim();
       const active = Array.isArray(list)
-        ? list.filter((p) => ACTIVE_GITLAB_STATUSES.has(String(p?.status || "").toLowerCase()))
+        ? list.filter(
+            (p) =>
+              ACTIVE_GITLAB_STATUSES.has(String(p?.status || "").toLowerCase()) &&
+              (!ownPipelineId || String(p?.id) !== ownPipelineId),
+          )
         : [];
       if (active.length === 0) {
         return { ok: true, skipped: false, active: [], provider: "gitlab", message: "" };
@@ -105,8 +110,15 @@ export function checkActivePipelinesBeforeRelease({
         "databaseId,status,displayTitle,headBranch,url",
       ]);
       const list = JSON.parse(raw || "[]");
+      // The workflow that is running this check is not a competing release: on
+      // CI the guard would otherwise always block itself.
+      const ownRunId = String(process.env.GITHUB_RUN_ID || "").trim();
       const active = Array.isArray(list)
-        ? list.filter((r) => ACTIVE_GITHUB_STATUSES.has(String(r?.status || "").toLowerCase()))
+        ? list.filter(
+            (r) =>
+              ACTIVE_GITHUB_STATUSES.has(String(r?.status || "").toLowerCase()) &&
+              (!ownRunId || String(r?.databaseId) !== ownRunId),
+          )
         : [];
       if (active.length === 0) {
         return { ok: true, skipped: false, active: [], provider: "github", message: "" };
