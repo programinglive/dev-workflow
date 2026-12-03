@@ -76,6 +76,12 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Test, lint, security and setup-stack
         shell: bash
+        # macOS temp dirs live under /var/folders, which is a symlink target of
+        # /private/var. Tests that compare raw temp paths then disagree with the
+        # canonical form; /tmp keeps the same shape as Linux and Windows.
+        env:
+          TMPDIR: /tmp
+          TMP: /tmp
         run: |
           # A hanging test must fail with its name instead of blocking the job
           # until the runner cancels it.
