@@ -2,7 +2,7 @@
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { safeLog } from '../security/sanitizer.js';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm, writeFile, realpath } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { existsSync } from 'node:fs';
@@ -28,7 +28,8 @@ if (!existsSync(entry)) {
 }
 
 safeLog('info', `Verifying MCP runtime in ${path.relative(process.cwd(), entry)}`);
-const tempRoot = await mkdtemp(path.join(os.tmpdir(), 'devwf-bundle-verifier-'));
+// macOS exposes /tmp as /private/tmp; pin the canonical path so the state file and the git fixture agree.
+const tempRoot = await realpath(await mkdtemp(path.join(os.tmpdir(), 'devwf-bundle-verifier-')));
 const projectDir = path.join(tempRoot, 'synthetic-project');
 const statePin = path.join(tempRoot, 'state', 'workflow-state.json');
 let transport;
