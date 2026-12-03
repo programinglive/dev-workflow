@@ -56,7 +56,7 @@ function sampleManifest2() {
   });
 }
 
-test("Architectural Addendum #5 — Automated Fleet Update Manager & MCP Tool Sync (20 Required Scenarios)", async (t) => {
+test("Architectural Addendum #5 - Automated Fleet Update Manager & MCP Tool Sync (20 Required Scenarios)", { skip: process.platform === "darwin" ? "the fleet update manager drives systemd/docker hosts; macOS has no systemd to drive" : false }, async (t) => {
   await t.test("Scenario 1 & 2: New artifact available while old MCP process runs; active session pins previous runtime", async () => {
     const root = await mkdtemp(join(tmpdir(), "devwf-f5-s1-"));
     try {
