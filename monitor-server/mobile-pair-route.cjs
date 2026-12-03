@@ -135,8 +135,38 @@ async function handlePairStatus({ queryParams, pairingEngine }) {
   }
 }
 
+/**
+ * Lists paired devices without exposing tokens.
+ *
+ * @param {{ pairingEngine: { getPairedDevices: Function } }} params
+ * @returns {Promise<{ status: number, body: any }>}
+ */
+async function handleDeviceList({ pairingEngine }) {
+  return { status: 200, body: { ok: true, devices: pairingEngine.getPairedDevices() } };
+}
+
+/**
+ * Revokes one paired device. The device token stops working immediately.
+ *
+ * @param {{ body: any, pairingEngine: { revokeDevice: Function } }} params
+ * @returns {Promise<{ status: number, body: any }>}
+ */
+async function handleDeviceRevoke({ body, pairingEngine }) {
+  const deviceId = body && typeof body.deviceId === 'string' ? body.deviceId.trim() : '';
+  if (!deviceId) {
+    return { status: 400, body: { ok: false, error: 'deviceId is required.' } };
+  }
+  const revoked = pairingEngine.revokeDevice(deviceId);
+  if (!revoked) {
+    return { status: 404, body: { ok: false, error: 'Device not found.' } };
+  }
+  return { status: 200, body: { ok: true, deviceId, revoked: true } };
+}
+
 module.exports = {
   handlePairChallengeCreate,
   handlePairVerify,
   handlePairStatus,
+  handleDeviceList,
+  handleDeviceRevoke,
 };

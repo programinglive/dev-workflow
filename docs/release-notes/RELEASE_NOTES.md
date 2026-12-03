@@ -1,3 +1,6 @@
+## 3.4.0 - 2026-12-02
+
+**BREAKING (monitor).** Mobile routes require a device token; challenge creation and session close require the monitor write token; CORS is an allowlist and the bind defaults to loopback. Paired devices are persisted as hashes and survive restarts. See CHANGELOG.md for the full notes and migration steps.
 # Release Notes
 
 Authoritative history of user-visible changes for the Development Workflow MCP Server. Each entry highlights the improvements that shipped with the tagged version.

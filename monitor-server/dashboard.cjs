@@ -76,7 +76,7 @@ const {
 const { ensureTableSql } = require('./share-links.cjs');
 const { normalizeBuildState, extractActiveBuildFromEvents } = require('./build-monitor.cjs');
 const { shouldSkipCreate } = require('./empty-session.cjs');
-const { handlePairChallengeCreate, handlePairVerify, handlePairStatus } = require('./mobile-pair-route.cjs');
+const { handlePairChallengeCreate, handlePairVerify, handlePairStatus, handleDeviceList, handleDeviceRevoke } = require('./mobile-pair-route.cjs');
 const {
   authorizeDeviceRequest,
   hasScope,
@@ -2625,6 +2625,33 @@ const server = http.createServer(async (req, res) => {
           return res.end(JSON.stringify({ ok: false, error: 'Pairing engine unavailable' }));
         }
         const result = await handlePairStatus({ queryParams: url.searchParams, pairingEngine });
+        res.writeHead(result.status, { 'content-type': 'application/json' });
+        return res.end(JSON.stringify(result.body));
+      }
+      res.writeHead(405, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify({ ok: false, error: 'method not allowed' }));
+    }
+    if (url.pathname === '/api/v1/mobile/devices') {
+      applyMobileCors(req, res);
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204);
+        return res.end();
+      }
+      if (!writeAllowed(req)) return denyWrite(res);
+      const pairingEngine = await getPairingEngine();
+      if (!pairingEngine) {
+        res.writeHead(500, { 'content-type': 'application/json' });
+        return res.end(JSON.stringify({ ok: false, error: 'Pairing engine unavailable' }));
+      }
+      if (req.method === 'GET') {
+        const result = await handleDeviceList({ pairingEngine });
+        res.writeHead(result.status, { 'content-type': 'application/json' });
+        return res.end(JSON.stringify(result.body));
+      }
+      if (req.method === 'POST') {
+        const body = bacaJson(await readBody(req), res);
+        if (body === null) return undefined;
+        const result = await handleDeviceRevoke({ body, pairingEngine });
         res.writeHead(result.status, { 'content-type': 'application/json' });
         return res.end(JSON.stringify(result.body));
       }
