@@ -82,6 +82,10 @@ jobs:
         env:
           TMPDIR: /tmp
           TMP: /tmp
+          # macOS refuses the OS-owned mutex unless the operator opts in: the
+          # darwin endpoint is a unix socket, not a kernel object. CI is a
+          # trusted single-tenant machine, so the documented opt-in applies.
+          DEVWF_ALLOW_UNVERIFIED_MUTEX: "1"
         run: |
           # A hanging test must fail with its name instead of blocking the job
           # until the runner cancels it.
