@@ -274,7 +274,10 @@ actions.
 3. The previous release expects the old (weaker) auth, so treat rollback as a
    temporary state and re-apply the fix.
 
-### Known limitation
+### Paired device storage
 
-Device tokens are stored as hashes in monitor memory only. A restart requires
-re-pairing. Persistent hash storage is a separate follow-up.
+Device tokens are persisted as SHA-256 hashes with their metadata in
+`$DEVWF_PAIRING_STORE` (default `~/.dev-workflow/paired-devices.json` for the
+service user, mode 600). A monitor restart keeps every paired device; the raw
+token is never written. To force every companion to pair again, delete that file
+and restart. Back it up with the service directory if the device list matters.

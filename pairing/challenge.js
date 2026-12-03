@@ -1,10 +1,85 @@
 import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 
 /**
  * In-memory stores for pairing challenges and registered paired devices.
+ *
+ * Paired devices are also persisted as hashes so a monitor restart does not
+ * force every companion to pair again. The raw token is never written.
  */
 let challenges = new Map();
 let pairedDevices = new Map();
+
+const STORE_VERSION = 1;
+const DEFAULT_STORE_PATH = path.join(os.homedir(), ".dev-workflow", "paired-devices.json");
+let storePath = process.env.DEVWF_PAIRING_STORE || DEFAULT_STORE_PATH;
+let storeLoaded = false;
+
+function ensureStoreLoaded() {
+  if (storeLoaded) return;
+  storeLoaded = true;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(storePath, "utf8"));
+    const devices = Array.isArray(parsed?.devices) ? parsed.devices : [];
+    for (const device of devices) {
+      if (!device?.deviceId || !device?.deviceTokenHash) continue;
+      pairedDevices.set(device.deviceId, {
+        deviceId: String(device.deviceId),
+        deviceName: typeof device.deviceName === "string" ? device.deviceName : "Android Companion",
+        deviceTokenHash: String(device.deviceTokenHash),
+        clientPublicKey: typeof device.clientPublicKey === "string" ? device.clientPublicKey : "",
+        ownerId: typeof device.ownerId === "string" ? device.ownerId : "local-owner",
+        scopes: Array.isArray(device.scopes) ? device.scopes : ["monitor:read"],
+        pairedAt: Number(device.pairedAt) || Date.now(),
+        lastSeenAt: Number(device.lastSeenAt) || Date.now(),
+        revoked: Boolean(device.revoked),
+      });
+    }
+  } catch {
+    // Missing or unreadable store: start empty. A damaged file must not crash
+    // the monitor; the operator re-pairs.
+  }
+}
+
+function persistStore() {
+  try {
+    fs.mkdirSync(path.dirname(storePath), { recursive: true });
+    const tmp = `${storePath}.tmp.${process.pid}`;
+    const payload = {
+      version: STORE_VERSION,
+      devices: Array.from(pairedDevices.values()).map((device) => ({
+        deviceId: device.deviceId,
+        deviceName: device.deviceName,
+        deviceTokenHash: device.deviceTokenHash,
+        clientPublicKey: device.clientPublicKey,
+        ownerId: device.ownerId,
+        scopes: device.scopes,
+        pairedAt: device.pairedAt,
+        lastSeenAt: device.lastSeenAt,
+        revoked: device.revoked,
+      })),
+    };
+    fs.writeFileSync(tmp, JSON.stringify(payload, null, 2), { mode: 0o600 });
+    fs.renameSync(tmp, storePath);
+  } catch {
+    // Persistence is best effort: pairing still works for this process.
+  }
+}
+
+/**
+ * Points the persistence layer at another file and reloads it.
+ * Tests and non-default deployments use this; production reads the env var.
+ *
+ * @param {{ path?: string }} [options]
+ */
+export function configurePairingStore({ path: nextPath } = {}) {
+  storePath = nextPath || process.env.DEVWF_PAIRING_STORE || DEFAULT_STORE_PATH;
+  storeLoaded = false;
+  pairedDevices = new Map();
+  ensureStoreLoaded();
+}
 
 /**
  * Maximum failed verification attempts per challenge before it locks.
@@ -172,6 +247,7 @@ export function verifyPairingChallenge({
   providedCode = "",
   identityClaims = null,
 } = {}) {
+  ensureStoreLoaded();
   if (!challengeId || !challenges.has(challengeId)) {
     return { ok: false, error: "Invalid challenge or challenge not found." };
   }
@@ -266,6 +342,7 @@ export function verifyPairingChallenge({
   };
 
   pairedDevices.set(deviceId, device);
+  persistStore();
 
   return {
     ok: true,
@@ -281,6 +358,7 @@ export function verifyPairingChallenge({
  * Returns a list of active and historical paired devices.
  */
 export function getPairedDevices() {
+  ensureStoreLoaded();
   return Array.from(pairedDevices.values()).map((d) => ({
     deviceId: d.deviceId,
     deviceName: d.deviceName,
@@ -297,9 +375,11 @@ export function getPairedDevices() {
  * @returns {boolean}
  */
 export function revokeDevice(deviceId) {
+  ensureStoreLoaded();
   if (!pairedDevices.has(deviceId)) return false;
   const d = pairedDevices.get(deviceId);
   d.revoked = true;
+  persistStore();
   return true;
 }
 
@@ -310,6 +390,7 @@ export function revokeDevice(deviceId) {
  * @returns {{ ok: boolean, deviceId?: string, deviceName?: string, error?: string }}
  */
 export function validateDeviceToken(token) {
+  ensureStoreLoaded();
   if (!token || typeof token !== "string") {
     return { ok: false, error: "Missing token" };
   }

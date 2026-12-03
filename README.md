@@ -38,8 +38,9 @@ shortest one, not the only one.
 
 **Monitor authentication:** mobile companion routes require a device token from
 `devwf pair`, and creating a pairing challenge requires `DEVWF_MONITOR_TOKEN`.
-Paired devices are held in monitor memory, so restarting the monitor drops every
-credential and each companion must pair again. A device that must approve
+Paired devices are persisted as SHA-256 hashes, so a monitor restart keeps them;
+delete `DEVWF_PAIRING_STORE` (default `~/.dev-workflow/paired-devices.json`) and
+restart to force every companion to pair again. A device that must approve
 governance actions needs `devwf pair --scope governance:approve`; the default is
 `monitor:read`. The monitor binds `127.0.0.1` by default; set `HOST` and
 `DEVWF_MOBILE_ORIGINS` deliberately for tablet access.
