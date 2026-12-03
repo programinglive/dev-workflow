@@ -148,6 +148,10 @@ export function getChallengeStatus(challengeId) {
 export function resetPairingStore() {
   challenges.clear();
   pairedDevices.clear();
+  // A reset is authoritative for this process: do not reload the persisted file
+  // until configurePairingStore explicitly asks for it. Without this, a device
+  // written by an earlier test process leaks into the next one.
+  storeLoaded = true;
 }
 
 /**
