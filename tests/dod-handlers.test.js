@@ -743,3 +743,6 @@ test("panduan fase coding menyebut item DoD yang masih terbuka", async () => {
     assert.match(out, /dod-1 \(build lulus\)/);
   });
 });
+
+// Live GitHub state must not decide a unit fixture: the release guard is off here.
+process.env.DEVWF_PIPELINE_GUARD = 'off';

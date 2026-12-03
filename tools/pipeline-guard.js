@@ -54,6 +54,10 @@ export function checkActivePipelinesBeforeRelease({
   projectDir,
   execFileSyncFn = null,
 } = {}) {
+  // Tests and dry runs must not depend on whatever else is running on GitHub.
+  if (String(process.env.DEVWF_PIPELINE_GUARD || "").trim().toLowerCase() === "off") {
+    return { ok: true, skipped: true, active: [], provider: null, message: "" };
+  }
   const run = execFileSyncFn || ((cmd, args) => defaultExec(cmd, args, projectDir));
 
   let remoteUrl = "";
