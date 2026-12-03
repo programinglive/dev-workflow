@@ -35,10 +35,10 @@ Security and consistency fixes from the static audit.
   Challenge creation requires `DEVWF_MONITOR_TOKEN`, and only that authenticated
   call may request `monitor:read` or `governance:approve`; `/pair/verify` cannot
   choose its own scopes (`devwf pair --scope governance:approve` opts in).
-* **pairing store is in memory:** paired devices live in the monitor process. A
-  monitor restart drops every device credential, and each companion must pair
-  again. Persistent hash storage is tracked as a follow-up, not part of this
-  release.
+* **pairing store survives restarts:** paired devices are persisted as SHA-256
+  hashes in `DEVWF_PAIRING_STORE` (default `~/.dev-workflow/paired-devices.json`,
+  mode 600), so a monitor restart no longer forces every companion to pair again.
+  The raw token is never written; delete the file to force re-pairing.
 * **session close:** `POST /api/session/close` accepts the write token only. An
   `Origin` header is not authentication; the dashboard button now asks for the
   operator token once and keeps it in `sessionStorage`.
