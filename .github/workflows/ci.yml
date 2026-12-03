@@ -63,7 +63,7 @@ jobs:
     # macOS leg on the self-hosted Mac runner (devwf-mac), registered 2026-12-03.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, macOS, devwf-mac]
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -75,7 +75,14 @@ jobs:
       - name: Install
         run: npm ci --no-audit --no-fund
       - name: Test, lint, security and setup-stack
-        run: npm run ci:test
+        shell: bash
+        run: |
+          # A hanging test must fail with its name instead of blocking the job
+          # until the runner cancels it.
+          npm run check:english
+          node --no-deprecation --import ./tests/setup-env.js --test --test-concurrency=1 --test-timeout=180000
+          npm run test:security
+          node --test tests/setup-stack.test.js
       - name: Build the server bundle
         run: npm run ci:build
 
