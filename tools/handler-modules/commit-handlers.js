@@ -26,6 +26,7 @@ import { validateForceOverrideAuthorization } from "../../governance/exceptions.
 import { releaseWorktreeMutex, getHeldWorktreeCapability } from "../../process-lock.js";
 import { inspectFocusCompletionStatus, formatFocusClosureGuidance } from "../../focus-workflow.js";
 import { autoResolveLinkedSentryIssue } from "./integration-handlers.js";
+import { writeAndSyncAiChatPack } from "../../src/ai-chat-pack.js";
 
 /**
  * Release the canonical worktree mutex when a task reaches a terminal state.
@@ -831,6 +832,26 @@ export async function handleCompleteTask(args, workflowState, context = {}) {
   const sentryNote = `\n\n${sentryResult.ok ? "✅" : "⚠️"} ${sentryResult.note || "Sentry: no issue status changed."}`;
   const zettlyResult = await closeZettlyTask(workflowState,'completed',args,context.zettlyOptions);
   const zettlyNote = zettlyResult.note ? `\n\n${zettlyResult.ok?'✅':'⚠️'} ${zettlyResult.note}` : '';
+
+  let chatPackNote = "";
+  try {
+    const changedFiles = Array.isArray(commitInspection?.changedFiles)
+      ? commitInspection.changedFiles
+      : [];
+    const chatPackResult = await writeAndSyncAiChatPack({
+      projectDir,
+      taskState: workflowState.state,
+      entry,
+      changedFiles,
+      zettlyOptions: context.zettlyOptions || {},
+    });
+    if (chatPackResult?.note) {
+      chatPackNote = `\n\n📋 ${chatPackResult.note}`;
+    }
+  } catch {
+    // AI Chat Pack generation is best-effort and never blocks task completion
+  }
+
   workflowState.reset();
   await workflowState.save();
   await releaseTerminalTaskMutex(workflowState, projectDir);
@@ -881,7 +902,7 @@ export async function handleCompleteTask(args, workflowState, context = {}) {
   return textResponse(
     `✅ Task completed!\n\nCommit message: ${args.commitMessage}\n` +
       `DoD: ${dod.done}/${dod.total} terbukti, ${dod.waived} dikecualikan.\nHistory recorded.` +
-      `${sentryNote}${zettlyNote}${focusClosureNote}\n\n` +
+      `${sentryNote}${zettlyNote}${chatPackNote}${focusClosureNote}\n\n` +
       `${renderRecommendations(recommendations)}${diffNote}${askForSuggestions}${cleanupNote}`
   );
 }
