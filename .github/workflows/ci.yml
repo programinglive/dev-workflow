@@ -64,6 +64,10 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, macOS, devwf-mac]
     timeout-minutes: 45
+    env:
+      TMPDIR: /tmp
+      TMP: /tmp
+      DEVWF_ALLOW_UNVERIFIED_MUTEX: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -79,13 +83,6 @@ jobs:
         # macOS temp dirs live under /var/folders, which is a symlink target of
         # /private/var. Tests that compare raw temp paths then disagree with the
         # canonical form; /tmp keeps the same shape as Linux and Windows.
-        env:
-          TMPDIR: /tmp
-          TMP: /tmp
-          # macOS refuses the OS-owned mutex unless the operator opts in: the
-          # darwin endpoint is a unix socket, not a kernel object. CI is a
-          # trusted single-tenant machine, so the documented opt-in applies.
-          DEVWF_ALLOW_UNVERIFIED_MUTEX: "1"
         run: |
           # A hanging test must fail with its name instead of blocking the job
           # until the runner cancels it.
