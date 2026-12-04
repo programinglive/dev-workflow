@@ -367,3 +367,6 @@ test("core profile drives the whole task lifecycle with a git mock", async () =>
     });
   });
 });
+
+// Live GitHub state must not decide a unit fixture: the release guard is off here.
+process.env.DEVWF_PIPELINE_GUARD = 'off';

@@ -1071,7 +1071,7 @@ test("F7 Transactional Transition: Injected failure mid-transition rolls back st
   });
 });
 
-test("F8 Identity: Same-PID re-entry without leaseId is rejected, and real OS PID reuse by another Node process is detected", async () => {
+test("F8 Identity: Same-PID re-entry without leaseId is rejected, and real OS PID reuse by another Node process is detected", { skip: process.platform === "darwin" ? "PID start-time verification needs /proc or Windows process info; darwin exposes neither" : false }, async () => {
   await withWorkspace(async (base) => {
     const lockDir = path.join(base, "f8-identity");
     await mkdir(lockDir, { recursive: true });

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, rm, writeFile, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -146,7 +146,9 @@ test("penunjuk disimpan per sesi, bukan per mesin", async () => {
     const pointer = readSessionPointer(baseDir, key);
 
     assert.ok(pointer, "penunjuk harus tertulis");
-    assert.equal(path.resolve(pointer.projectDir), path.resolve(proyek));
+    // macOS exposes /tmp through the /private/tmp symlink; compare the canonical
+    // forms so the assertion is about the destination, not the path spelling.
+    assert.equal(await realpath(pointer.projectDir), await realpath(proyek));
     // Sesi lain tidak ikut teralihkan.
     assert.equal(readSessionPointer(baseDir, "ses_LAIN"), null);
   });
