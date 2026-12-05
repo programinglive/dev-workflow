@@ -22,6 +22,7 @@
     "dev": "node --watch index.js",
     "start": "node index.js",
     "local": "node index.js",
+    "agent-monitor": "node scripts/zettly-agent-monitor.mjs",
     "setup": "node scripts/setup-stack.js",
     "test": "node --no-deprecation --import ./tests/setup-env.js --test --test-concurrency=1",
     "test:db": "node --no-deprecation --import ./tests/setup-env.js --test tests/monitor-share-db.test.js tests/monitor-upsert-behavior.test.js",
