@@ -91,6 +91,18 @@ That's it. DevWorkflow initializes in `LOCAL_FIRST_STANDALONE` mode with zero ne
 
 For non-interactive / CI setups or contributing from source, see [docs/getting-started/installation.md](docs/getting-started/installation.md).
 
+### Legacy npm package
+
+`@programinglive/dev-workflow-mcp-server` is the former npm name of this package.
+It remains published only as a deprecated compatibility alias. All new users
+must install `@programinglive/dev-workflow` as shown above. Historical release
+notes may still mention the old name; they are an archive, not an install
+instruction.
+
+Removal of the deprecated alias from the npm registry is gated on the support
+ticket decision and explicit owner approval. See
+[docs/superpowers/specs/2026-11-29-legacy-npm-package-removal-design.md](docs/superpowers/specs/2026-11-29-legacy-npm-package-removal-design.md).
+
 ---
 
 ## Choose a Tool Profile
@@ -116,7 +128,7 @@ Token figures are labelled estimates (tools plus server instructions, about thre
 
 `Context cost (estimate): profile=core, 18 tools, catalog ~3.7k-4.9k tokens; responses this session ~X-Y tokens over N calls; top: a, b, c`
 
-The server measures only its own contribution: the active `tools/list` catalog, its instruction text, and the characters of tool responses in this process. It cannot see the client's system prompt, the total session context, or model output; those are known only to the client. Every figure is a `chars/4` to `chars/3` estimate range, never a token-meter reading. Set `DEVWF_TOKEN_METER=0` to remove the status line; no tool or parameter is added.
+The server measures only its own contribution: the active `tools/list` catalog, its instruction text, and the characters of tool responses in this process. It cannot see the client's system prompt, the total session context, or model output; those are known only to the client. Every figure is a `chars/4` to `chars/3` estimate range, never a token-meter reading. Set `DEVWF_TOKEN_METER` to `0` to remove the status line; no tool or parameter is added.
 
 - Selection order: `DEVWF_TOOL_PROFILE` environment variable, then the `toolProfile` recorded by `devwf setup --profile` in `~/.devworkflow/profile.json`, then `full`.
 - An unknown or empty value falls back to `full`, so a typo can never lock a session out of its tools.
@@ -150,7 +162,7 @@ Sentry status changes are explicit: `set_sentry_issue_status { issue, status, re
 
 `code_index` can send a code-graph snapshot to external services. The snapshot contains the project slug, repository full name, branch, revision, machine hostname, index statistics, `@zettly-code` annotations and bug-fix records (`src/zettly-code-adapter.js:251-263`). It does **not** contain full source files. The snapshot is built only after a successful `initialize` or `update` run, unless `skipTelemetrySync` is passed (`src/zettly-code-adapter.js:397-405`).
 
-When enabled, data is posted to `<Zettly base>/api/v1/engineering/code-graph/sync` with a bearer token (`src/zettly-code-adapter.js:281-305`) and to the `zettly_code_graphs` collection through the configured central gateway (`src/zettly-code-adapter.js:313-317`, `:356-372`). Nothing is sent if no Zettly URL/token and no gateway URL are configured; the hosts come from configuration or local client configs (`src/zettly-code-adapter.js:150-174`), not from a hardcoded address.
+When enabled, data is posted to `<Zettly base>/api/v1/engineering/code-graph/sync` using an authorization header (`src/zettly-code-adapter.js:281-305`) and to the `zettly_code_graphs` collection through the configured central gateway (`src/zettly-code-adapter.js:313-317`, `:356-372`). Nothing is sent without a configured Zettly URL and credentials or a gateway URL; the hosts come from configuration or local client configs (`src/zettly-code-adapter.js:150-174`), not from a hardcoded address.
 
 Opt out in any of three ways: set `DEVWF_ZETTLY_SYNC=0` (`zettly-client.js:9-13`), pass `skipTelemetrySync: true` to `code_index`, or simply do not configure Zettly credentials or a gateway. Telemetry failures are best-effort and never block local indexing (`src/zettly-code-adapter.js:406-408`).
 
@@ -216,7 +228,7 @@ devwf zettly disconnect --confirm
 ## Privacy & Security
 
 - `DEV_WORKFLOW_SECURITY_MODE=strict` is always enforced: raw credentials are rejected on write and redacted on output.
-- Describe credential locations using `SecretReference` metadata (`env://VAR`, `op://...`, `vault://...`, `gcp-secret://...`) — DevWorkflow never reads or resolves your secrets.
+- Describe credential locations by name with `SecretReference` metadata (`env`, `keyring`, `vault`) — DevWorkflow never reads or resolves your secrets.
 - Audit your workspace anytime with `npm run security:audit` or MCP `security_audit`.
 - See [docs/security-audit.md](docs/security-audit.md) and [docs/security-verification.md](docs/security-verification.md).
 
