@@ -1,11 +1,13 @@
 # DevWorkflow — Governed AI Development for Any Coding Agent
 
 [![npm version](https://img.shields.io/npm/v/@programinglive/dev-workflow?color=2563EB)](https://www.npmjs.com/package/@programinglive/dev-workflow)
-[![GitHub release](https://img.shields.io/github/v/release/programinglive/dev-workflow?color=10B981)](https://github.com/programinglive/dev-workflow/releases)
+[![Latest tag](https://img.shields.io/github/v/tag/programinglive/dev-workflow?color=10B981)](https://github.com/programinglive/dev-workflow/tags)
 [![License: MIT](https://img.shields.io/badge/License-MIT-slate.svg)](./LICENSE)
 
 > **Let agents write code. Make every change accountable.**  
 > **Local-first, MIT-licensed, zero external accounts required.**
+
+Current release: <!-- VERSION -->3.4.0<!-- /VERSION -->. Per-release details live in the [CHANGELOG](CHANGELOG.md).
 
 ---
 
@@ -18,37 +20,44 @@ Install → Connect AI Client → Start Task → Design Flow → Implement → T
 ```
 
 - **Free & Local-First:** Persists task contracts, checkpoints, and evidence in local SQLite WAL. Works completely offline.
-- **No Mandatory Cloud Services:** You do **not** need Zettly, an Android tablet, Tailscale, or any ProgramingLive infrastructure to use DevWorkflow.
-- **Progressive Optional Integrations:** Add Zettly planning sync, the DevWorkflow Android Companion, or team fleet governance later only if you want them.
+- **No Mandatory Cloud Services:** You do **not** need Zettly, an Android tablet, Tailscale, or any external planning service to use DevWorkflow.
+- **Progressive Optional Integrations:** Add planning sync, the Android Companion, or team fleet governance later only if you want them.
+- **Design Before Code:** Every task records a Mermaid architecture flow before implementation starts.
+- **CLI-First:** A headless `devwf` CLI exposes the same capabilities to scripts and CI.
 - **Interactive Guides:** Walk through the [10-Step How to Use Guide](https://devworkflow.programinglive.com/how-to-use/) or explore [13 Real-World Use Cases](https://devworkflow.programinglive.com/use-cases/).
 
 ---
 
 ## Key Benefits
 
-- **Prevents Hallucination & Scope Creep:** Enforces explicit Task Contracts (`plan`, `definitionOfDone`, and Mermaid flow gates) before implementation.
-- **Worktree & Session Isolation:** Prevents concurrent AI sessions from overwriting each other's files, and automatically checks active session claims (locally and via the optional DevWorkflow Monitor `/api/sessions`) during `start_task`, `list_sentry_issues`, `get_sentry_issue`, `inventory_sentry_issues`, and `checkSentryPreemption` so two AI sessions never claim or duplicate the same issue (`forceClaim: true` overrides when intentionally taking over).
-- **Empirical Quality Gates:** Requires real test runs, documentation updates, and clean Git state before `commit_and_push`.
-- **Release Discipline (v3.3.0):** every source change is versioned, tagged and synchronized across GitHub, npm and the public website.
+- **Prevents Hallucination & Scope Creep:** Requires an explicit task contract with an ordered plan, a definition of done and a recorded architecture flow before implementation starts.
+- **Isolates Concurrent Work:** Worktree and session isolation stop two agents from overwriting each other, including optional monitor claims for shared issues.
+- **Empirical Quality Gates:** Tests must actually run, documentation must change or be explicitly waived, and the working tree must be clean before a commit is accepted.
+- **Release Discipline:** Every source change is versioned, tagged and kept aligned across the repository, the package registry and the public website.
+- **Local-First Privacy:** Contracts, checkpoints and evidence live in a local SQLite WAL database and work fully offline.
 
-**Scope of enforcement:** the gates below apply to calls made **through the MCP
-tools**. An agent that runs shell commands directly can still execute
-`git commit` without `commit_and_push`; the server makes the governed path the
-shortest one, not the only one.
+---
 
-**Monitor authentication:** mobile companion routes require a device token from
-`devwf pair`, and creating a pairing challenge requires `DEVWF_MONITOR_TOKEN`.
-Paired devices are persisted as SHA-256 hashes, so a monitor restart keeps them;
-delete `DEVWF_PAIRING_STORE` (default `~/.dev-workflow/paired-devices.json`) and
-restart to force every companion to pair again. A device that must approve
-governance actions needs `devwf pair --scope governance:approve`; the default is
-`monitor:read`. The monitor binds `127.0.0.1` by default; set `HOST` and
-`DEVWF_MOBILE_ORIGINS` deliberately for tablet access. Operators list and revoke
-devices with `GET /api/v1/mobile/devices` and
-`POST /api/v1/mobile/devices` `{"deviceId": "..."}` using the monitor token.
-- **Automatic Code Audit & Safe Fixes (v3.4.0 - 66 Canonical Tools):** Built-in canonical `audit`, `analyze_change`, `plan_fix`, and `apply_safe_fix` MCP tools detect security, database, architecture, quality, bug-fix knowledge (`category: "bugfix_knowledge"`), and open-source release documentation drift (`category: "release_docs"`), and apply bounded `AF-0`/`AF-1` autofixes with automatic snapshot rollback.
-- **Persistent Code Memory & Debugging Context (v3.1.3):** Canonical `code_index` and `code_context` MCP tools integrate with Zettly Code to maintain an incremental SQLite code knowledge graph, enforce mandatory `@zettly-code` bug-fix knowledge comments, and automatically dual-sync graph snapshots to Zettly Engineering Control Center (`/api/v1/engineering/code-graph/sync`) and PocketBase (`zettly_code_graphs`) when connected. See [docs/guides/zettly-code-integration.md](docs/guides/zettly-code-integration.md).
-- **Strict Secret Isolation:** `DEV_WORKFLOW_SECURITY_MODE=strict` blocks raw secret writes and scrubs sensitive tokens from outputs.
+## Governance Boundaries
+
+### Scope of enforcement
+
+The gates below apply to calls made **through the MCP tools**. An agent that
+runs shell commands directly can still execute `git commit` without the commit
+tool; the server makes the governed path the shortest one, not the only one.
+
+### Monitor authentication
+
+Mobile companion routes require a device token from `devwf pair`, and creating a
+pairing challenge requires `DEVWF_MONITOR_TOKEN`. Paired devices are persisted as
+SHA-256 hashes, so a monitor restart keeps them; delete `DEVWF_PAIRING_STORE`
+(default `~/.dev-workflow/paired-devices.json`) and restart to force every
+companion to pair again. A device that must approve governance actions needs
+`devwf pair --scope governance:approve`; the default is `monitor:read`. The
+monitor binds `127.0.0.1` by default; set `HOST` and `DEVWF_MOBILE_ORIGINS`
+deliberately for tablet access. Operators list and revoke devices with
+`GET /api/v1/mobile/devices` and `POST /api/v1/mobile/devices`
+`{"deviceId": "..."}` using the monitor token.
 
 ---
 
@@ -114,11 +123,30 @@ devwf setup --profile core    # or standard, full
 devwf doctor                  # shows the active profile, tool count and estimated prompt budget
 ```
 
-| Profile | Tools | Prompt budget (estimate) | Choose it when |
-|---|---|---|---|
-| `core` | 18 | ~4.3k-5.8k tokens (about 72% smaller) | You only need the task lifecycle: start → flow → fix → test → document → ready → commit → release → complete. The strictest profile: no waiver, force-complete, handoff or Sentry tools. |
-| `standard` | 30 | ~7.2k-9.7k tokens (about 52% smaller) | You also want audit/autofix, code memory (`code_index`, `code_context`), release locking, deployment recording and project discovery. |
-| `full` | 66 | ~15.2k-20.2k tokens | Everything, including waivers, forced completion, focus tools, handoff, Sentry and session tooling. **Default.** |
+The default is `core` when neither `DEVWF_TOOL_PROFILE` nor
+`~/.devworkflow/profile.json` is set. An unrecognised value also falls back to
+`core`, so a typo can only expose less. `devwf doctor` marks the active value
+`(default)` and prints how to switch.
+
+| Profile | Tools | Choose it when |
+|---|---|---|
+| `core` | <!-- TOOLCOUNT:core -->17<!-- /TOOLCOUNT --> | You only need the task lifecycle: start → flow → fix → test → document → ready → commit → release → complete. The strictest profile: no waiver, force-complete, handoff or Sentry tools. |
+| `standard` | <!-- TOOLCOUNT:standard -->30<!-- /TOOLCOUNT --> | You also want audit/autofix, code memory, release locking, deployment recording and project discovery. |
+| `full` | <!-- TOOLCOUNT:full -->55<!-- /TOOLCOUNT --> | Everything, including waivers, forced completion, focus, handoff, Sentry and session tooling. |
+
+Profiles are presets of eight tool groups. `DEVWF_TOOL_GROUPS` adds groups to the
+active profile for one shell, for example `DEVWF_TOOL_GROUPS=sentry` on `core`.
+
+| Group | Tools |
+|---|---|
+| `lifecycle` | Task lifecycle and core gates; the `core` preset is this group without the escape hatches |
+| `audit` | `audit`, `analyze_change`, `plan_fix`, `apply_safe_fix`, `security_audit`, `site_audit`, `search_project`, `recommend_mcp_tools` |
+| `code-memory` | `code_index`, `code_context` |
+| `release` | release lock and deployment recording |
+| `handoff` | checkpoint, handoff, takeover, resume and restart handshake |
+| `monitor` | `build`, `list_active_sessions` |
+| `zettly` | `sync_zettly_task`, `get_zettly_task_context`, `link_zettly_drawing`, `focus` |
+| `sentry` | `inventory_sentry_issues`, `get_integration_status`, `list_sentry_issues`, `get_sentry_issue`, `link_sentry_issue`, `set_sentry_issue_status` |
 
 Token figures are labelled estimates (tools plus server instructions, about three characters per token), not measurements — read them as relative cost, not exact billing.
 
@@ -126,12 +154,12 @@ Token figures are labelled estimates (tools plus server instructions, about thre
 
 `devwf tools --tokens` prints the measured character and estimated token cost for each profile. `devwf doctor` uses the same numbers. `get_workflow_status` ends with one server-side line such as:
 
-`Context cost (estimate): profile=core, 18 tools, catalog ~3.7k-4.9k tokens; responses this session ~X-Y tokens over N calls; top: a, b, c`
+`Context cost (estimate): profile=core, catalog ~3.7k-4.9k tokens; responses this session ~X-Y tokens over N calls; top: a, b, c`
 
 The server measures only its own contribution: the active `tools/list` catalog, its instruction text, and the characters of tool responses in this process. It cannot see the client's system prompt, the total session context, or model output; those are known only to the client. Every figure is a `chars/4` to `chars/3` estimate range, never a token-meter reading. Set `DEVWF_TOKEN_METER` to `0` to remove the status line; no tool or parameter is added.
 
-- Selection order: `DEVWF_TOOL_PROFILE` environment variable, then the `toolProfile` recorded by `devwf setup --profile` in `~/.devworkflow/profile.json`, then `full`.
-- An unknown or empty value falls back to `full`, so a typo can never lock a session out of its tools.
+- Selection order: `DEVWF_TOOL_PROFILE` environment variable, then the `toolProfile` recorded by `devwf setup --profile` in `~/.devworkflow/profile.json`, then `core`.
+- An unknown or empty value falls back to `core`, so a typo can never expose more than intended.
 - Calling a tool that the active profile hides is refused with a message naming the profile and how to switch, instead of a confusing "unknown tool".
 - Guidance adapts: instructions and error messages never tell you to call a tool your profile does not expose.
 - Profiles never weaken a gate. `core` simply has no waiver tools, so the smallest profile is also the strictest one.
@@ -150,11 +178,11 @@ export DEVWF_PREEMPTION_QUERY='is:unresolved project:payments'
 export DEVWF_PREEMPTION_PROJECT_DIR_MARKERS='/work/payments-service'
 ```
 
-`DEVWF_PREEMPTION_PROJECT_DIR_MARKERS` is a comma-separated list of path fragments identifying the project directory that is allowed to continue while its issues are open. With the gate enabled, a `start_task` for any other directory is refused while matching unresolved issues exist. If Sentry is unavailable, times out, or the configuration is incomplete, the gate **fails closed**. `allowPreemptionOverride: true` remains the emergency bypass; the former override name is a deprecated alias and prints a warning. Previous releases enabled this gate unconditionally for a single project — to restore that behavior, set the four variables above.
+`DEVWF_PREEMPTION_PROJECT_DIR_MARKERS` is a comma-separated list of path fragments identifying the project directory that is allowed to continue while its issues are open. With the gate enabled, a `start_task` for any other directory is refused while matching unresolved issues exist. If Sentry is unavailable, times out, or the configuration is incomplete, the gate **fails closed**. `allowPreemptionOverride: true` remains the emergency bypass; the former override name is a deprecated alias and prints a warning.
 
 Sentry status changes are explicit: `set_sentry_issue_status { issue, status, reason, confirm: true }` is a full-profile-only mutation tool. `complete_task` never changes a Sentry issue unless `resolveSentry: true` or `DEVWF_SENTRY_AUTORESOLVE=1` is set, and it always reports the issue id, new status and result. The mutation actions on `link_sentry_issue` remain deprecated aliases with a warning.
 
-**Migrating from the previous default (breaking behavior):** set all four `DEVWF_PREEMPTION_*` variables above to restore the always-on gate, and set `DEVWF_SENTRY_AUTORESOLVE=1` (or pass `resolveSentry: true`) to restore automatic issue resolution. The `full` profile now exposes 66 tools; `core` and `standard` are unchanged.
+**Migrating from the previous default (breaking behavior):** set all four `DEVWF_PREEMPTION_*` variables above to restore the always-on gate, and set `DEVWF_SENTRY_AUTORESOLVE=1` (or pass `resolveSentry: true`) to restore automatic issue resolution.
 
 ---
 
@@ -188,7 +216,7 @@ After connecting, walk through your first governed task in [docs/getting-started
 |---|---|---|
 | **Layer 1 — Core** | Local-first MCP server, CLI (`devwf`), Task Contracts, SQLite WAL state, TDD/doc/commit gates, Code Audit Engine | **Yes (Included)** |
 | **Layer 2 — AI Clients** | Claude Code, Codex, OpenCode, Antigravity, generic MCP stdio clients | **Choose yours** |
-| **Layer 3 — Optional Integrations** | Per-user Zettly sync (`devwf zettly connect`), DevWorkflow Android Companion (`devwf pair`), Sentry linking, auto-resolution & P0 ERP Sentry preemption (`link_sentry_issue`, `complete_task`, `start_task`) | **Optional** |
+| **Layer 3 — Optional Integrations** | Per-user Zettly sync (`devwf zettly connect`), DevWorkflow Android Companion (`devwf pair`), Sentry linking, auto-resolution & optional Sentry preemption gate (`link_sentry_issue`, `complete_task`, `start_task`) | **Optional** |
 | **Layer 4 — Team / Fleet** | Central Monitor dashboard, `devwf fleet doctor`, managed multi-device rollouts | **Optional** |
 
 ---
@@ -208,7 +236,7 @@ devwf zettly disconnect --confirm
 - Disconnecting preserves all local SQLite history and leaves remote Todos untouched.
 
 ### Optional Android Companion
-**DevWorkflow Android Companion** is an optional remote engineering cockpit for supported Android devices (adaptive layouts for phones and tablets; landscape desk cockpit tested on Xiaomi Pad 6). See [docs/integrations/android-companion.md](docs/integrations/android-companion.md).
+**DevWorkflow Android Companion** is an optional remote engineering cockpit for supported Android devices (adaptive layouts for phones and tablets). See [docs/integrations/android-companion.md](docs/integrations/android-companion.md).
 
 ---
 

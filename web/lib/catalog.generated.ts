@@ -9,7 +9,7 @@ export const GENERATED_CATALOG = {
   "repositoryVisibility": "PUBLIC",
   "npmPubliclyPublished": true,
   "npmRegistryUrl": "https://www.npmjs.com/package/@programinglive/dev-workflow",
-  "mcpToolCount": 66,
+  "mcpToolCount": 55,
   "mcpTools": [
     {
       "name": "acknowledge_handover",
@@ -230,13 +230,13 @@ export const GENERATED_CATALOG = {
     },
     {
       "name": "audit",
-      "description": "[READ_ONLY_STATIC] Canonical engineering audit tool: evaluate code, Git/PR changes, full repository, specific categories (architecture, security, tests, api, database), standards registry, or MCP tool catalog with 4-dimension reliability verdicts and formatted_report.",
+      "description": "[READ_ONLY_STATIC] Audit code, changes, repository, architecture, security, tests, api, database, standards or the tool catalog, with reliability verdicts and a formatted report.",
       "required": [],
       "params": [
         {
           "name": "category",
           "type": "string",
-          "description": "Audit category or mode: 'code' (default for files/repo), 'changes' (Git working_tree/staged/commit_range/PR merge-base), 'repository' (full repository scan), 'architecture', 'security', 'tests', 'api', 'database', 'standards' (validate YAML standards registry), 'report' (code/PR audit with formatted_report), 'catalog' (audit MCP tool catalog), 'bugfix_knowledge' (verify mandatory @zettly-code bug-fix comments & graph freshness), or 'release_docs' (verify open-source README/CHANGELOG/website release synchronization).",
+          "description": "Audit category or mode; defaults to 'code'. 'changes' reads Git diffs and 'release_docs' checks release synchronisation.",
           "required": false,
           "enumValues": [
             "code",
@@ -260,7 +260,7 @@ export const GENERATED_CATALOG = {
         {
           "name": "scope",
           "type": "string",
-          "description": "Optional scope label ('Selected Files', 'Pull Request', 'Full Repository'). Automatically selects PR diff discovery when set to 'Pull Request'.",
+          "description": "Optional scope label; 'Pull Request' selects PR diff discovery.",
           "required": false,
           "enumValues": []
         },
@@ -281,14 +281,14 @@ export const GENERATED_CATALOG = {
         {
           "name": "taskType",
           "type": "string",
-          "description": "Optional task type for bugfix_knowledge gate (e.g. BUG_FIX, FEATURE).",
+          "description": "Optional task type for the bugfix knowledge gate.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "bugId",
           "type": "string",
-          "description": "Optional bug identifier for bugfix_knowledge gate.",
+          "description": "Optional bug id for the bugfix knowledge gate.",
           "required": false,
           "enumValues": []
         },
@@ -344,14 +344,14 @@ export const GENERATED_CATALOG = {
         {
           "name": "repoName",
           "type": "string",
-          "description": "Optional repository name for release_docs gate.",
+          "description": "Optional repository name for the release docs gate.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "stage",
           "type": "string",
-          "description": "Two-stage release gate mode: pre_publish (default), post_publish, or both.",
+          "description": "Two-stage release mode; defaults to pre_publish.",
           "required": false,
           "enumValues": [
             "pre_publish",
@@ -362,7 +362,7 @@ export const GENERATED_CATALOG = {
         {
           "name": "expectedVersion",
           "type": "string",
-          "description": "Optional expected release version for release_docs gate.",
+          "description": "Optional expected release version.",
           "required": false,
           "enumValues": []
         },
@@ -488,58 +488,112 @@ export const GENERATED_CATALOG = {
       ]
     },
     {
-      "name": "build_estimate",
-      "description": "Estimate how many minutes a build needs, before starting or while it runs. Answers from at least five successful builds; below that it says there is no baseline instead of guessing. While running it revises itself on stall, overdue past p90, progress regression or failure.",
+      "name": "build",
+      "description": "Build visibility: 'status' reports live progress, 'report' summarises recent durations, 'estimate' predicts minutes from a baseline. Every action but status is read-only.",
       "required": [
-        "project"
+        "action"
       ],
       "params": [
         {
-          "name": "project",
+          "name": "action",
           "type": "string",
-          "description": "Project whose build history is the baseline, e.g. 'clinic'.",
+          "description": "",
           "required": true,
-          "enumValues": []
+          "enumValues": [
+            "status",
+            "report",
+            "estimate"
+          ]
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "description": "",
+          "required": false,
+          "enumValues": [
+            "building",
+            "testing",
+            "scanning",
+            "deploying",
+            "succeeded",
+            "failed",
+            "idle"
+          ]
         },
         {
           "name": "target",
           "type": "string",
-          "description": "Optional build target, e.g. 'npm run verify', for a per-target baseline.",
+          "description": "",
           "required": false,
           "enumValues": []
         },
         {
-          "name": "days",
-          "type": "number",
-          "description": "Baseline window in days (1-30, default 30).",
+          "name": "buildHost",
+          "type": "string",
+          "description": "",
           "required": false,
           "enumValues": []
-        }
-      ]
-    },
-    {
-      "name": "build_report",
-      "description": "Build duration report from the monitor: per-project count, p50, p90, max and the slowest targets, derived from the build events of the last 30 days. Use it to see where build time goes before optimising.",
-      "required": [],
-      "params": [
+        },
         {
-          "name": "days",
+          "name": "jobUrl",
+          "type": "string",
+          "description": "",
+          "required": false,
+          "enumValues": []
+        },
+        {
+          "name": "command",
+          "type": "string",
+          "description": "",
+          "required": false,
+          "enumValues": []
+        },
+        {
+          "name": "stage",
+          "type": "string",
+          "description": "",
+          "required": false,
+          "enumValues": []
+        },
+        {
+          "name": "progress",
           "type": "number",
-          "description": "Window in days (1-30, default 30; 30 is the event retention limit).",
+          "description": "",
+          "required": false,
+          "enumValues": []
+        },
+        {
+          "name": "output",
+          "type": "string",
+          "description": "",
           "required": false,
           "enumValues": []
         },
         {
           "name": "project",
           "type": "string",
-          "description": "Optional project name filter, e.g. 'clinic'.",
+          "description": "",
           "required": false,
           "enumValues": []
         },
         {
           "name": "host",
           "type": "string",
-          "description": "Optional build host filter, e.g. 'workstation-a'.",
+          "description": "",
+          "required": false,
+          "enumValues": []
+        },
+        {
+          "name": "days",
+          "type": "number",
+          "description": "",
+          "required": false,
+          "enumValues": []
+        },
+        {
+          "name": "testCases",
+          "type": "array",
+          "description": "",
           "required": false,
           "enumValues": []
         }
@@ -553,20 +607,20 @@ export const GENERATED_CATALOG = {
     },
     {
       "name": "checkpoint_task",
-      "description": "Write an authoritative checkpoint of the current task into its Zettly Todo and prove the write landed by reading the Todo back. Records which machine owns the task, the summary of what is done, the base commit, and every commit this session made since the base. Use it at phase transitions and before handing a task to another machine, or whenever the owner asks for a checkpoint. The result reports confirmed=true only after the read-back matched; confirmed=false means the checkpoint may exist but could not be verified, and another machine must not rely on it. Refuses when no task has been started.",
+      "description": "Write an authoritative checkpoint of the current task into its Zettly Todo and verify it by reading the Todo back. Records owner machine, summary, base commit and every commit made since. confirmed=true only after the read-back matched; confirmed=false must not be relied on. Refuses when no task has been started.",
       "required": [],
       "params": [
         {
           "name": "summary",
           "type": "string",
-          "description": "One or two sentences on what is done and what remains. Recorded in the checkpoint and visible to the machine that picks the task up.",
+          "description": "One or two sentences on what is done and what remains.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "showRevertPlan",
           "type": "boolean",
-          "description": "Also produce the bounded, read-only revert record: which of this session's commits could be unwound, which are refused and why, and the dirty files. Recorded, never executed.",
+          "description": "Also produce the bounded, read-only revert record: unwound commits, refused commits and dirty files. Recorded, never executed.",
           "required": false,
           "enumValues": []
         }
@@ -720,39 +774,8 @@ export const GENERATED_CATALOG = {
       ]
     },
     {
-      "name": "complete_focus",
-      "description": "Complete a specific active focus by focusId only after the local workflow (if linked to this focus) and all linked Todos are finished and concrete evidence is supplied. Does not affect other active focuses.",
-      "required": [
-        "focusId",
-        "evidence"
-      ],
-      "params": [
-        {
-          "name": "focusId",
-          "type": "integer",
-          "description": "Target active focus ID to complete.",
-          "required": true,
-          "enumValues": []
-        },
-        {
-          "name": "evidence",
-          "type": "string",
-          "description": "Concrete verification evidence proving focus completion.",
-          "required": true,
-          "enumValues": []
-        },
-        {
-          "name": "expectedOwnerId",
-          "type": "integer",
-          "description": "",
-          "required": false,
-          "enumValues": []
-        }
-      ]
-    },
-    {
       "name": "complete_task",
-      "description": "Mark the task as complete after successful commit & push. Resets workflow for next task. Reports what to do next, built from facts this session produced (waived DoD items, skipped tests, new TODOs in the diff, files left uncommitted) plus the 'nextSteps' you supply. The recommendations are stored in history and readable later with 'next_steps'. A linked Sentry issue is reported explicitly; it is mutated only when 'resolveSentry' is true or DEVWF_SENTRY_AUTORESOLVE=1 (default off).",
+      "description": "Complete the task after a successful commit and push, then reset the workflow. Reports next actions from facts this session produced plus the 'nextSteps' you supply. Recommendations stay readable with history { view: 'next_steps' }. A linked Sentry issue is mutated only when 'resolveSentry' is true or DEVWF_SENTRY_AUTORESOLVE=1.",
       "required": [
         "commitMessage"
       ],
@@ -871,7 +894,7 @@ export const GENERATED_CATALOG = {
     },
     {
       "name": "fetch_task",
-      "description": "Take a task over from another machine by refreshing that machine's checkpoint over SSH and adopting it into this session. With no 'from' (or 'from' equal to this machine) it is a plain local checkpoint. With 'from' naming another machine, a 'reason' is required: it becomes the handover marker the source machine will read and must stop working from. If the remote refresh fails, the last readable Zettly checkpoint is adopted instead and the result is flagged confirmed:false. An unresolvable machine name is refused, never guessed.",
+      "description": "Take a task over from another machine by refreshing that machine's checkpoint over SSH and adopting it here. Without 'from' it is a local checkpoint. With 'from' naming another machine, 'reason' is required and becomes the handover marker. An unreadable remote falls back to the last Zettly checkpoint with confirmed:false; an unknown machine is refused.",
       "required": [],
       "params": [
         {
@@ -892,6 +915,62 @@ export const GENERATED_CATALOG = {
           "name": "sessionKey",
           "type": "string",
           "description": "Optional remote session key to checkpoint explicitly (e.g. 'ses_e69e5134...'). Omit to let the remote process use its default session context.",
+          "required": false,
+          "enumValues": []
+        }
+      ]
+    },
+    {
+      "name": "focus",
+      "description": "Manage active Zettly focuses: 'list' reads them, 'set' creates or reuses one by title, 'link' attaches the current task, 'complete' closes one with evidence.",
+      "required": [
+        "action"
+      ],
+      "params": [
+        {
+          "name": "action",
+          "type": "string",
+          "description": "",
+          "required": true,
+          "enumValues": [
+            "list",
+            "set",
+            "link",
+            "complete"
+          ]
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "description": "",
+          "required": false,
+          "enumValues": []
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "description": "",
+          "required": false,
+          "enumValues": []
+        },
+        {
+          "name": "focusId",
+          "type": "integer",
+          "description": "",
+          "required": false,
+          "enumValues": []
+        },
+        {
+          "name": "evidence",
+          "type": "string",
+          "description": "",
+          "required": false,
+          "enumValues": []
+        },
+        {
+          "name": "expectedOwnerId",
+          "type": "integer",
+          "description": "",
           "required": false,
           "enumValues": []
         }
@@ -934,27 +1013,6 @@ export const GENERATED_CATALOG = {
           "name": "overrideToken",
           "type": "string",
           "description": "Privileged override token when DEVWF_GOVERNANCE_OVERRIDE_TOKEN is configured",
-          "required": false,
-          "enumValues": []
-        }
-      ]
-    },
-    {
-      "name": "get_current_focus",
-      "description": "Read the configured Zettly owner and active focuses. Multiple focuses can be active concurrently; inspect activeFoci list or pass focusId to view a specific container. Never assume browser and MCP accounts match. No writes.",
-      "required": [],
-      "params": [
-        {
-          "name": "focusId",
-          "type": "integer",
-          "description": "Optional specific focus ID to view as primary focus; if omitted, returns all active foci in activeFoci and the default active focus.",
-          "required": false,
-          "enumValues": []
-        },
-        {
-          "name": "expectedOwnerId",
-          "type": "integer",
-          "description": "",
           "required": false,
           "enumValues": []
         }
@@ -1025,7 +1083,7 @@ export const GENERATED_CATALOG = {
     },
     {
       "name": "handoff_task",
-      "description": "Record that the current task is handed from this machine to another one. Requires a target machine different from the current one and a non-empty reason: the receiving machine must know why it is taking over. Writing the marker also writes and confirms a checkpoint, so the target can read the marker even if this process dies. After this call, this machine's start_task refuses the task until acknowledge_handover is called on the machine that takes it back.",
+      "description": "Hand the current task from this machine to another one. Requires a different target machine and a non-empty reason. Also writes and confirms a checkpoint, so the target can read the marker even if this process dies. start_task refuses the task here until acknowledge_handover runs on the machine that takes it back.",
       "required": [
         "to",
         "reason"
@@ -1034,7 +1092,7 @@ export const GENERATED_CATALOG = {
         {
           "name": "to",
           "type": "string",
-          "description": "Name of the target machine, exactly as recorded in that machine's state (e.g. 'workstation-a').",
+          "description": "Target machine name, exactly as recorded in its state.",
           "required": true,
           "enumValues": []
         },
@@ -1044,6 +1102,45 @@ export const GENERATED_CATALOG = {
           "description": "Why the task is leaving this machine. Mandatory, shown to the receiving machine.",
           "required": true,
           "enumValues": []
+        }
+      ]
+    },
+    {
+      "name": "history",
+      "description": "Read project history: 'history' lists completed tasks, 'next_steps' shows recommendations left by the last task, 'summary' aggregates project knowledge.",
+      "required": [
+        "view"
+      ],
+      "params": [
+        {
+          "name": "view",
+          "type": "string",
+          "description": "",
+          "required": true,
+          "enumValues": [
+            "history",
+            "next_steps",
+            "summary"
+          ]
+        },
+        {
+          "name": "limit",
+          "type": "number",
+          "description": "",
+          "required": false,
+          "enumValues": []
+        },
+        {
+          "name": "source",
+          "type": "string",
+          "description": "",
+          "required": false,
+          "enumValues": [
+            "memory",
+            "file",
+            "db",
+            "auto"
+          ]
         }
       ]
     },
@@ -1111,29 +1208,6 @@ export const GENERATED_CATALOG = {
             "unresolved",
             "ignored"
           ]
-        }
-      ]
-    },
-    {
-      "name": "link_task_to_focus",
-      "description": "Link the active canonical workflow Todo to the selected active focus by focusId, preserving source identity and owner text. Rejects relinking to another focus.",
-      "required": [
-        "focusId"
-      ],
-      "params": [
-        {
-          "name": "focusId",
-          "type": "integer",
-          "description": "Target active focus ID to link this task to.",
-          "required": true,
-          "enumValues": []
-        },
-        {
-          "name": "expectedOwnerId",
-          "type": "integer",
-          "description": "",
-          "required": false,
-          "enumValues": []
         }
       ]
     },
@@ -1241,7 +1315,7 @@ export const GENERATED_CATALOG = {
     },
     {
       "name": "mark_dod_item",
-      "description": "Mark one definition-of-done item as proven, with the evidence that proves it. Evidence is required: 5-500 characters naming what was actually run or checked, for example 'npm test -> 482 pass'. Marking an already-proven item again is allowed and refreshes its evidence, which is how a stale item is re-confirmed after new changes. Waived items cannot be marked; reinstate them with set_definition_of_done { append: true }.",
+      "description": "Mark one definition-of-done item as proven, with the evidence that proves it (5-500 characters naming what was run or checked). Marking a proven item again refreshes its evidence. Waived items cannot be marked; reinstate them with set_definition_of_done { append: true }.",
       "required": [
         "id",
         "evidence"
@@ -1262,38 +1336,6 @@ export const GENERATED_CATALOG = {
           "enumValues": []
         }
       ]
-    },
-    {
-      "name": "mark_plan_step",
-      "description": "Mark one plan step done (or reopen it with status 'open'). Idempotent. Every tool reply afterwards shows the updated 'Rencana n/m' progress line, which is how a human watches the work without asking.",
-      "required": [
-        "id"
-      ],
-      "params": [
-        {
-          "name": "id",
-          "type": "string",
-          "description": "Step id from the plan, e.g. 'plan-2'.",
-          "required": true,
-          "enumValues": []
-        },
-        {
-          "name": "status",
-          "type": "string",
-          "description": "Defaults to 'done'. 'open' reopens a step that was marked too early.",
-          "required": false,
-          "enumValues": [
-            "done",
-            "open"
-          ]
-        }
-      ]
-    },
-    {
-      "name": "next_steps",
-      "description": "Show the follow-up recommendations stored by the last completed task, split into facts this session produced and suggestions the agent wrote. Use it at the start of a session to see what was left behind. History is per project, so another session's recommendations are visible here.",
-      "required": [],
-      "params": []
     },
     {
       "name": "perform_release",
@@ -1352,6 +1394,49 @@ export const GENERATED_CATALOG = {
           "description": "Absolute path to the repository to release. Overrides the repo pinned by 'start_task' for this call.",
           "required": false,
           "enumValues": []
+        }
+      ]
+    },
+    {
+      "name": "plan",
+      "description": "Read or edit the current task plan: 'set' replaces the ordered steps, 'mark' proves or reopens one step by id. Unchanged steps keep their done state.",
+      "required": [
+        "action"
+      ],
+      "params": [
+        {
+          "name": "action",
+          "type": "string",
+          "description": "",
+          "required": true,
+          "enumValues": [
+            "set",
+            "mark"
+          ]
+        },
+        {
+          "name": "steps",
+          "type": "array",
+          "description": "",
+          "required": false,
+          "enumValues": []
+        },
+        {
+          "name": "id",
+          "type": "string",
+          "description": "Step id, required for action 'mark'.",
+          "required": false,
+          "enumValues": []
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "description": "",
+          "required": false,
+          "enumValues": [
+            "done",
+            "open"
+          ]
         }
       ]
     },
@@ -1416,40 +1501,21 @@ export const GENERATED_CATALOG = {
       ]
     },
     {
-      "name": "project_summary",
-      "description": "Canonical tool to get a project knowledge summary that aggregates completed tasks, task types, and recent activity (supports optional source: 'memory' | 'file' | 'db' | 'auto').",
-      "required": [],
-      "params": [
-        {
-          "name": "source",
-          "type": "string",
-          "description": "Optional backing store: 'memory' (default in-memory history), 'file' (persisted project-summary.json), 'db' (per-user SQLite table), or 'auto' (file with memory fallback).",
-          "required": false,
-          "enumValues": [
-            "memory",
-            "file",
-            "db",
-            "auto"
-          ]
-        }
-      ]
-    },
-    {
       "name": "recommend_mcp_tools",
-      "description": "Act as the central discovery index and smart recommender for all MCP servers and tools in our ecosystem (central-gateway, pocketbase, infra-knowledge, notify, zettly, clinic-helper, playwright, gcp, cloudflare, netlify, mermaid). Pass a 'query' or 'projectDir' (or omit to use the active task context) to get ranked MCP server and tool recommendations, or pass 'includeAll: true' to browse the complete ecosystem catalog.",
+      "description": "Discover and rank the MCP servers and tools available to this session. Pass 'query' or 'projectDir' for ranked recommendations, omit both to use the active task, or pass 'includeAll: true' for the complete catalog.",
       "required": [],
       "params": [
         {
           "name": "query",
           "type": "string",
-          "description": "Optional topic, task description, or question to match against the MCP ecosystem index (e.g. 'send Pusher notification and query PocketBase', 'deploy systemd service via SSH', 'run Clinic Paratest'). Defaults to the active task context when omitted.",
+          "description": "Optional topic, task description, or question to match against the MCP ecosystem index (e.g. 'send a notification over the gateway', 'deploy a service via SSH', 'run the full test suite'). Defaults to the active task context when omitted.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "projectDir",
           "type": "string",
-          "description": "Optional project directory path to boost project-specific MCP tools (e.g. '/path/to/repo'). Defaults to the active session projectDir.",
+          "description": "Optional project directory path to boost project-specific MCP tools (e.g. '/work/example-project'). Defaults to the active session projectDir.",
           "required": false,
           "enumValues": []
         },
@@ -1518,7 +1584,7 @@ export const GENERATED_CATALOG = {
     },
     {
       "name": "refine_with_ai",
-      "description": "Immediately after start_task and its required feature flow, use the AI agent to re-read prior task context and submit a complete revised description, ordered plan, and definition of done. Repeat when new evidence appears. Updates the same canonical task and Todo, retains earlier context and proven evidence; never creates a duplicate task.",
+      "description": "Revise the current task contract when new evidence appears. Updates the same task and Todo and retains prior context and proven items.",
       "required": [
         "taskId",
         "newContext",
@@ -1530,42 +1596,42 @@ export const GENERATED_CATALOG = {
         {
           "name": "taskId",
           "type": "string",
-          "description": "Current canonical workflow task ID, used to reject stale refinements.",
+          "description": "Current task id.",
           "required": true,
           "enumValues": []
         },
         {
           "name": "newContext",
           "type": "string",
-          "description": "New findings, decisions, or bug evidence to add to prior context; exclude secrets.",
+          "description": "New findings; exclude secrets.",
           "required": true,
           "enumValues": []
         },
         {
           "name": "description",
           "type": "string",
-          "description": "Complete AI-rewritten task description using previous and new context.",
+          "description": "Complete revised description.",
           "required": true,
           "enumValues": []
         },
         {
           "name": "plan",
           "type": "array",
-          "description": "Complete revised ordered plan, including still-relevant prior work.",
+          "description": "Complete revised ordered plan.",
           "required": true,
           "enumValues": []
         },
         {
           "name": "definitionOfDone",
           "type": "array",
-          "description": "Complete revised acceptance checklist; retain all proven or waived items verbatim.",
+          "description": "Complete revised checklist; keep proven items verbatim.",
           "required": true,
           "enumValues": []
         },
         {
           "name": "bugContext",
           "type": "object",
-          "description": "Required for bugfix tasks. Concrete investigation details that make the revised plan reproducible and measurable.",
+          "description": "Required for bugfix tasks.",
           "required": false,
           "enumValues": []
         }
@@ -1593,87 +1659,6 @@ export const GENERATED_CATALOG = {
       ]
     },
     {
-      "name": "report_build_status",
-      "description": "Report live build, test, security scan, or deployment progress so the Dev Workflow Monitor dashboard and get_workflow_status display real-time visibility into what is currently being built.",
-      "required": [
-        "status",
-        "target"
-      ],
-      "params": [
-        {
-          "name": "status",
-          "type": "string",
-          "description": "Current build or execution status.",
-          "required": true,
-          "enumValues": [
-            "building",
-            "testing",
-            "scanning",
-            "deploying",
-            "succeeded",
-            "failed",
-            "idle"
-          ]
-        },
-        {
-          "name": "target",
-          "type": "string",
-          "description": "What is being built or executed (e.g. 'Clinic Docker Image v0.2.11 + Trivy Scan', 'Frontend Vite Bundle', 'Paratest Suite').",
-          "required": true,
-          "enumValues": []
-        },
-        {
-          "name": "buildHost",
-          "type": "string",
-          "description": "Actual machine or server executing the build. Set explicitly for remote builds; do not use the deploy destination unless it also executes the build.",
-          "required": false,
-          "enumValues": []
-        },
-        {
-          "name": "jobUrl",
-          "type": "string",
-          "description": "Direct URL to the active CI/CD runner or build job (e.g. 'https://gitlab.com/.../-/jobs/12345', 'https://github.com/.../actions/runs/...').",
-          "required": false,
-          "enumValues": []
-        },
-        {
-          "name": "command",
-          "type": "string",
-          "description": "Optional command line being executed (e.g. 'npm run build', 'docker build -t app:latest .').",
-          "required": false,
-          "enumValues": []
-        },
-        {
-          "name": "stage",
-          "type": "string",
-          "description": "Current build step or stage description (e.g. 'Step 2/4: Compiling assets').",
-          "required": false,
-          "enumValues": []
-        },
-        {
-          "name": "progress",
-          "type": "number",
-          "description": "Optional completion percentage (0-100).",
-          "required": false,
-          "enumValues": []
-        },
-        {
-          "name": "output",
-          "type": "string",
-          "description": "Optional sanitized log snippet or build output summary.",
-          "required": false,
-          "enumValues": []
-        },
-        {
-          "name": "testCases",
-          "type": "array",
-          "description": "Optional per-test-case results so the card shows which case is running and how far the suite has got. Keep it bounded; only the last 100 are kept.",
-          "required": false,
-          "enumValues": []
-        }
-      ]
-    },
-    {
       "name": "rerun_workflow",
       "description": "Reset and restart the current task from the beginning. Useful when you want to replay the entire workflow from start to finish.",
       "required": [],
@@ -1681,7 +1666,7 @@ export const GENERATED_CATALOG = {
     },
     {
       "name": "restart_handshake",
-      "description": "Owner side of a cooperative restart. The session holds the worktree mutex, so an external controller cannot checkpoint or release it; this tool lets the owner do its half. action=status reports the current handshake state and readiness. action=checkpoint writes and verifies a checkpoint through the Zettly read-back and records OWNER_ACKNOWLEDGED then CHECKPOINT_CONFIRMED; an unconfirmed write aborts the restart. action=release records QUIESCED, releases the owned worktree mutex through the official path, and records OWNER_RELEASED only when the lock mechanism confirms it. action=cancel stops the restart before the process is touched. action=claim takes over a handover after the controller verified the old process exited; action=recover_claim retires a claim whose successor died before adopting, using the observed generation and proof that the claimant process is gone, so the task is never stranded. The owner can never record the controller's steps (process exit, relaunch, recovery).",
+      "description": "Owner side of a cooperative restart: status, checkpoint, release, cancel, claim, verify_exit or recover_claim. The owner never records the controller's steps.",
       "required": [
         "action"
       ],
@@ -1689,7 +1674,7 @@ export const GENERATED_CATALOG = {
         {
           "name": "action",
           "type": "string",
-          "description": "Which owner-side handshake step to perform.",
+          "description": "",
           "required": true,
           "enumValues": [
             "status",
@@ -1704,28 +1689,28 @@ export const GENERATED_CATALOG = {
         {
           "name": "summary",
           "type": "string",
-          "description": "Optional checkpoint summary recorded with the task.",
+          "description": "Optional checkpoint summary.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "handover",
           "type": "string",
-          "description": "For action=claim: absolute path to the previous owner's handover record (the restart sidecar of its state file). Required, because a fresh successor has no state file of its own to read.",
+          "description": "Handover record path, required for claim.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "pid",
           "type": "number",
-          "description": "For action=verify_exit or recover_claim: the recorded owner/claimant process ID. The handler checks the OS itself and refuses while that process is still alive.",
+          "description": "Owner or claimant pid to verify.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "generation",
           "type": "number",
-          "description": "For action=recover_claim: the claim generation the caller observed. Recovery is refused when it does not match, so two recoverers cannot both retire the same claim.",
+          "description": "Observed claim generation, for recover_claim.",
           "required": false,
           "enumValues": []
         }
@@ -1733,7 +1718,7 @@ export const GENERATED_CATALOG = {
     },
     {
       "name": "resume_session",
-      "description": "Reconnect to a workflow state left behind by another session in THIS project. Called without arguments it lists what is resumable (task, phase, DoD and plan progress) and whether it is safe to take. With { adopt: \"<session-key>\" } it copies that state into this session and continues from there. Refuses tasks whose owner is still writing, refuses when this session already has a running task, and never deletes the source file.",
+      "description": "Reconnect to a workflow state left behind by another session in THIS project. Without arguments it lists what is resumable and whether it is safe to take. With { adopt: \"<session-key>\" } it copies that state here. Refuses a live owner or an already-running task; never deletes the source.",
       "required": [],
       "params": [
         {
@@ -1747,7 +1732,7 @@ export const GENERATED_CATALOG = {
     },
     {
       "name": "run_full_workflow",
-      "description": "Execute every workflow step in sequence using the provided arguments (mark fixed → tests → run tests → docs → ready check → commit → release → complete).",
+      "description": "Run every workflow step in sequence: mark fixed, tests, run tests, docs, ready check, commit, release, complete.",
       "required": [
         "summary",
         "testCommand",
@@ -1760,35 +1745,35 @@ export const GENERATED_CATALOG = {
         {
           "name": "summary",
           "type": "string",
-          "description": "Brief summary recorded when marking the bug/feature as fixed",
+          "description": "Summary for mark_bug_fixed.",
           "required": true,
           "enumValues": []
         },
         {
           "name": "testsPassed",
           "type": "boolean",
-          "description": "Whether tests passed (defaults to true)",
+          "description": "Whether tests passed. Defaults to true.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "testCommand",
           "type": "string",
-          "description": "Command used to run tests",
+          "description": "Command used to run tests.",
           "required": true,
           "enumValues": []
         },
         {
           "name": "testDetails",
           "type": "string",
-          "description": "Additional test output or notes",
+          "description": "Optional test output notes.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "documentationType",
           "type": "string",
-          "description": "Type of documentation created",
+          "description": "Documentation type.",
           "required": true,
           "enumValues": [
             "PRD",
@@ -1803,77 +1788,77 @@ export const GENERATED_CATALOG = {
         {
           "name": "documentationSummary",
           "type": "string",
-          "description": "Summary of documentation updates",
+          "description": "Summary of documentation updates.",
           "required": true,
           "enumValues": []
         },
         {
           "name": "documentationFiles",
           "type": "array",
-          "description": "Documentation files that actually changed, e.g. ['README.md']. Verified against the working tree. Required whenever source code changed and no documentation file changed: the workflow refuses to run at all rather than stop halfway through at the ready check.",
+          "description": "Documentation files that actually changed; verified against the working tree.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "documentationWaiverReason",
           "type": "string",
-          "description": "Why the documentation does not need updating. The alternative to 'documentationFiles' when the change genuinely alters nothing the documentation describes. Recorded just before the ready check, so it describes code that has already been written.",
+          "description": "Why documentation does not need changes, instead of documentationFiles.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "commitMessage",
           "type": "string",
-          "description": "Commit message used for commit_and_push and complete_task",
+          "description": "Commit message for commit_and_push and complete_task.",
           "required": true,
           "enumValues": []
         },
         {
           "name": "branch",
           "type": "string",
-          "description": "Optional branch name to push to",
+          "description": "Optional branch to push to.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "releaseCommand",
           "type": "string",
-          "description": "Release command executed during perform_release",
+          "description": "Release command for perform_release.",
           "required": true,
           "enumValues": []
         },
         {
           "name": "releaseNotes",
           "type": "string",
-          "description": "Optional release notes to record",
+          "description": "Optional release notes.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "dodEvidence",
           "type": "object",
-          "description": "Evidence for each open definition-of-done item, keyed by item id and applied just before the ready check, for example { \"dod-1\": \"npm test -> 533 pass\" }. Required whenever an item is still open: the workflow refuses to run at all rather than stop halfway through, because it cannot invent proof. Each value must be at least 5 characters. Items that do not apply must be waived with 'waive_dod_item' first.",
+          "description": "Evidence per open DoD item id, at least 5 characters each, applied before the ready check. Items that do not apply must be waived with waive { gate: 'dod' } first.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "releaseType",
           "type": "string",
-          "description": "Optional release type override (major/minor/patch)",
+          "description": "Optional release type: major, minor or patch.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "preset",
           "type": "string",
-          "description": "Optional preset argument for perform_release",
+          "description": "Optional preset argument for perform_release.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "nextSteps",
           "type": "array",
-          "description": "Optional follow-ups for the next session, 10-200 characters each, stored with the completed task.",
+          "description": "Optional follow-ups for the next session, 10-200 characters each.",
           "required": false,
           "enumValues": []
         }
@@ -1948,7 +1933,7 @@ export const GENERATED_CATALOG = {
     },
     {
       "name": "set_definition_of_done",
-      "description": "Add or replace the definition-of-done checklist of the CURRENT task. Use it to fill the checklist of a task started before this feature existed, because a task cannot be committed or closed while any item is open. Replacing a list that already contains proven or waived items is refused unless 'append' is true. Items that are not proven must be waived with a written reason instead of quietly dropped.",
+      "description": "Add or replace the definition-of-done checklist of the CURRENT task. Replacing a list that already contains proven or waived items is refused unless 'append' is true. Unproven items must be waived with a written reason, never dropped.",
       "required": [
         "items"
       ],
@@ -1972,52 +1957,6 @@ export const GENERATED_CATALOG = {
           "type": "string",
           "description": "Optional note recorded with the change.",
           "required": false,
-          "enumValues": []
-        }
-      ]
-    },
-    {
-      "name": "set_focus",
-      "description": "Create a new active Zettly focus or reuse an existing active focus by title. Multiple focuses can be active concurrently. Never mutates or replaces other active focuses. Read back after creation.",
-      "required": [
-        "title"
-      ],
-      "params": [
-        {
-          "name": "title",
-          "type": "string",
-          "description": "",
-          "required": true,
-          "enumValues": []
-        },
-        {
-          "name": "description",
-          "type": "string",
-          "description": "",
-          "required": false,
-          "enumValues": []
-        },
-        {
-          "name": "expectedOwnerId",
-          "type": "integer",
-          "description": "",
-          "required": false,
-          "enumValues": []
-        }
-      ]
-    },
-    {
-      "name": "set_plan",
-      "description": "Replace the work plan of the running task with a new ordered list of steps (1-15 items, 3-200 characters each). Use it when the original plan turned out wrong. Steps whose text is unchanged keep their done state, so revising the plan does not erase real progress.",
-      "required": [
-        "steps"
-      ],
-      "params": [
-        {
-          "name": "steps",
-          "type": "array",
-          "description": "Ordered steps, one action per item.",
-          "required": true,
           "enumValues": []
         }
       ]
@@ -2068,7 +2007,7 @@ export const GENERATED_CATALOG = {
     },
     {
       "name": "site_audit",
-      "description": "[READ_ONLY_HTTP] Audit a website read-only with a bounded same-origin HTTP crawl. Reports reachability, security headers, SEO and social metadata, broken links, static accessibility heuristics, and language route parity, each with severity and remediation. Read-only: no browser, no form submission, and no workflow state writes.",
+      "description": "Audit a website read-only with a bounded same-origin crawl: reachability, headers, SEO, links, accessibility and language parity, each with severity.",
       "required": [
         "url"
       ],
@@ -2076,82 +2015,50 @@ export const GENERATED_CATALOG = {
         {
           "name": "url",
           "type": "string",
-          "description": "Absolute http or https URL to audit. Credentials in the URL are refused.",
+          "description": "Absolute http or https URL.",
           "required": true,
           "enumValues": []
         },
         {
           "name": "checks",
           "type": "array",
-          "description": "Checks to run. Defaults to every check. \"perf\" is accepted as an alias for reachability.",
+          "description": "Checks to run; defaults to all.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "maxPages",
           "type": "integer",
-          "description": "Maximum same-origin pages to crawl (default 8).",
+          "description": "Max same-origin pages (default 8).",
           "required": false,
           "enumValues": []
         },
         {
           "name": "timeoutMs",
           "type": "integer",
-          "description": "Per-request timeout in milliseconds (default 15000).",
+          "description": "Per-request timeout in ms (default 15000).",
           "required": false,
           "enumValues": []
         },
         {
           "name": "includeExternal",
           "type": "boolean",
-          "description": "Also verify external links, capped at 20 (default false).",
+          "description": "Verify external links too, capped at 20.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "parityPrefix",
           "type": "string",
-          "description": "Language route prefix to pair, for example /id. Auto-detected from hreflang when omitted.",
+          "description": "Language route prefix to pair, e.g. /id.",
           "required": false,
           "enumValues": []
         }
       ]
     },
     {
-      "name": "skip_release",
-      "description": "Record that the release step was intentionally skipped (e.g., non-Node projects or documentation-only work). Requires a justification.",
-      "required": [
-        "reason"
-      ],
-      "params": [
-        {
-          "name": "reason",
-          "type": "string",
-          "description": "Why the release step is being skipped",
-          "required": true,
-          "enumValues": []
-        }
-      ]
-    },
-    {
-      "name": "skip_tests",
-      "description": "Record that tests were intentionally skipped, with a justification.",
-      "required": [
-        "reason"
-      ],
-      "params": [
-        {
-          "name": "reason",
-          "type": "string",
-          "description": "Why tests cannot be created or executed",
-          "required": true,
-          "enumValues": []
-        }
-      ]
-    },
-    {
       "name": "start_task",
-      "description": "Start a task before coding. Use English for new implementation artifacts. Automatically create or link the canonical Zettly Todo and track its progress.",
+      "description": "Start a task before coding: records the task contract and tracks it. Requires a description, type, ordered plan and definition of done.",
       "required": [
         "description",
         "type",
@@ -2162,35 +2069,35 @@ export const GENERATED_CATALOG = {
         {
           "name": "description",
           "type": "string",
-          "description": "Clear description of what you're going to code",
+          "description": "What you will implement, in English.",
           "required": true,
           "enumValues": []
         },
         {
           "name": "focusId",
           "type": "integer",
-          "description": "Target active Zettly focus ID to link this task to. Required when multiple active focuses exist and requireFocus is true.",
+          "description": "Active Zettly focus to attach.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "requireFocus",
           "type": "boolean",
-          "description": "Refuse task creation when no active focus exists or when multiple focuses are active without specifying focusId.",
+          "description": "Refuse when the focus is missing or ambiguous.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "expectedOwnerId",
           "type": "integer",
-          "description": "Expected Zettly owner; prevents linking a browser focus from another account.",
+          "description": "Expected Zettly owner id.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "classification",
           "type": "string",
-          "description": "Knowledge sensitivity. Defaults to INTERNAL. SECRET input is denied; supply a SecretReference instead.",
+          "description": "Knowledge sensitivity. Defaults to INTERNAL.",
           "required": false,
           "enumValues": [
             "PUBLIC",
@@ -2202,7 +2109,7 @@ export const GENERATED_CATALOG = {
         {
           "name": "type",
           "type": "string",
-          "description": "Type of task",
+          "description": "",
           "required": true,
           "enumValues": [
             "feature",
@@ -2214,77 +2121,77 @@ export const GENERATED_CATALOG = {
         {
           "name": "projectDir",
           "type": "string",
-          "description": "Absolute path to the repository this task works on (e.g. /path/to/repo). Pinned for the whole task; every git operation afterwards runs there. Pass it whenever the session directory is not itself a git repository, otherwise the server may fall back to WORKFLOW_PROJECT_DIR and commit to the wrong repo.",
+          "description": "Absolute repository path; pinned for every git operation.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "taskId",
           "type": "string",
-          "description": "Optional canonical workflow task ID for a continuation. Reuse the existing Todo ID when continuing work on another device.",
+          "description": "Existing task id to continue.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "zettlyTodoId",
           "type": "integer",
-          "description": "Link an existing Zettly Todo instead of creating another task. Its existing owner content is preserved.",
+          "description": "Existing Zettly Todo to link.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "source",
           "type": "object",
-          "description": "The true initial source. An auto-created tracking Todo never changes it.",
+          "description": "True initial source record.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "definitionOfDone",
           "type": "array",
-          "description": "REQUIRED. The concrete conditions that must be true before this task counts as done, one condition per item, for example ['build lulus', 'halaman login terverifikasi']. Each item must later be proven with 'mark_dod_item' (evidence required) or waived with 'waive_dod_item' (reason required). A task cannot be committed or closed while any item is open.",
+          "description": "Required. Conditions that must be proven before the task is done, one per item. Waive an inapplicable item with waive { gate: 'dod' }.",
           "required": true,
           "enumValues": []
         },
         {
           "name": "plan",
           "type": "array",
-          "description": "REQUIRED. The ordered steps you will actually take, 1-15 items of 3-200 characters, e.g. ['telusuri handler yang ada', 'tulis tes yang gagal', 'implementasi minimum', 'jalankan suite']. This is what lets a human watch progress while you work: every tool reply shows 'Rencana n/m - berikutnya: ...'. Mark steps with 'mark_plan_step'. It is not a gate - definitionOfDone decides when the task may close.",
+          "description": "Required. Ordered steps, 1-15 items of 3-200 characters. Not a gate.",
           "required": true,
           "enumValues": []
         },
         {
           "name": "force",
           "type": "boolean",
-          "description": "Start anyway when another live MCP process is working the same project. Only for the machine owner: two sessions on one working tree overwrite each other's files silently. Prefer closing the other session or using a git worktree.",
+          "description": "Start despite another live session on this repository. Owner only.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "forceClaim",
           "type": "boolean",
-          "description": "Override the duplicate task/issue claim guard when another live AI session on the monitor or local machine has already claimed the same source issue or Todo. Defaults to false.",
+          "description": "Override a duplicate task or issue claim.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "allowPreemptionOverride",
           "type": "boolean",
-          "description": "Emergency override for a configured Sentry preemption gate. Only for the machine owner: it records a written bypass of a deliberate priority decision. Defaults to false and has no effect when the gate is disabled.",
+          "description": "Record a written bypass of the preemption gate.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "allowErpPreemptionOverride",
           "type": "boolean",
-          "description": "Deprecated alias of allowPreemptionOverride. Kept for backward compatibility; its use is reported in the start_task response. New callers must use allowPreemptionOverride.",
+          "description": "Deprecated alias of allowPreemptionOverride.",
           "required": false,
           "enumValues": []
         },
         {
           "name": "mermaidFlow",
           "type": "string",
-          "description": "Optional initial Mermaid flowchart (flowchart TD / graph TD). If omitted, dev-workflow auto-generates an architecture flowchart from your task description and plan, and immediately creates a linked Zettly Draw Studio canvas.",
+          "description": "Optional Mermaid flowchart recorded as the task flow.",
           "required": false,
           "enumValues": []
         }
@@ -2306,7 +2213,7 @@ export const GENERATED_CATALOG = {
     },
     {
       "name": "take_over_task",
-      "description": "Request a cooperative takeover of a repository whose task is held by a LIVE but idle MCP process. A kernel mutex owned by a live process cannot be stolen safely, so this writes a confirmed request into the holder's lock directory; the holder's heartbeat then drops its own task through the normal terminal path, closing its Zettly Todo and releasing the mutex. Requires the owner PID, a reason, and explicit confirmation. Retry start_task after one heartbeat.",
+      "description": "Request a cooperative takeover of a repository whose task is held by a live but idle MCP process. Writes a confirmed request into the holder's lock directory; its heartbeat then releases the task through the normal path. Requires the owner PID, a reason and explicit confirmation. Retry start_task after one heartbeat.",
       "required": [
         "projectDir",
         "ownerPid",
@@ -2345,55 +2252,37 @@ export const GENERATED_CATALOG = {
       ]
     },
     {
-      "name": "view_history",
-      "description": "View workflow history of completed tasks.",
-      "required": [],
-      "params": [
-        {
-          "name": "limit",
-          "type": "number",
-          "description": "Number of recent tasks to show (default: 10)",
-          "required": false,
-          "enumValues": []
-        }
-      ]
-    },
-    {
-      "name": "waive_documentation",
-      "description": "Exclude the documentation gate for this task with a written reason. Use it when the change genuinely alters nothing the documentation describes. The reason is recorded in history, reported by 'commit_and_push', and shown again in the next session's recommendations - so waiving every task becomes visible rather than silent.",
+      "name": "waive",
+      "description": "Waive one gate with a written reason: gate 'tests' skips tests, 'release' skips release, 'documentation' excludes the docs gate, 'dod' excludes one DoD item (requires id).",
       "required": [
+        "gate",
         "reason"
       ],
       "params": [
         {
-          "name": "reason",
+          "name": "gate",
           "type": "string",
-          "description": "Why the documentation does not need updating, e.g. 'perubahan hanya refactor internal, perilaku publik tidak berubah'. Minimum 5 characters.",
+          "description": "",
           "required": true,
-          "enumValues": []
-        }
-      ]
-    },
-    {
-      "name": "waive_dod_item",
-      "description": "Exclude one definition-of-done item with a written reason, for work that turned out not to be needed for this task. The reason is required (5-500 characters) and is recorded in the state and in the history entry, so it must be readable by someone else. A proven item cannot be waived.",
-      "required": [
-        "id",
-        "reason"
-      ],
-      "params": [
-        {
-          "name": "id",
-          "type": "string",
-          "description": "Item id from start_task or get_workflow_status (for example 'dod-3').",
-          "required": true,
-          "enumValues": []
+          "enumValues": [
+            "tests",
+            "release",
+            "documentation",
+            "dod"
+          ]
         },
         {
           "name": "reason",
           "type": "string",
-          "description": "Why this condition does not apply to this task, 5-500 characters. Do not use it to avoid work that is actually required.",
+          "description": "",
           "required": true,
+          "enumValues": []
+        },
+        {
+          "name": "id",
+          "type": "string",
+          "description": "DoD item id, required for gate 'dod'.",
+          "required": false,
           "enumValues": []
         }
       ]
@@ -2444,6 +2333,10 @@ export const GENERATED_CATALOG = {
   },
   "changelogEntries": [
     {
+      "version": "Unreleased",
+      "date": "proposed 4.0.0"
+    },
+    {
       "version": "3.4.0",
       "date": ""
     },
@@ -2461,10 +2354,6 @@ export const GENERATED_CATALOG = {
     },
     {
       "version": "3.1.4",
-      "date": ""
-    },
-    {
-      "version": "3.1.3",
       "date": ""
     }
   ]

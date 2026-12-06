@@ -41,16 +41,18 @@ test("create_documentation menerima files sebagai bukti gerbang", () => {
   );
 });
 
-test("waive_documentation terdaftar dengan alasan wajib", () => {
-  const tool = toolByName("waive_documentation");
-  assert.deepEqual(tool.inputSchema.required, ["reason"]);
+test("waive is registered with a required gate and reason", () => {
+  const tool = toolByName("waive");
+  assert.deepEqual(tool.inputSchema.required, ["gate", "reason"]);
+  assert.deepEqual(tool.inputSchema.properties.gate.enum, ["tests", "release", "documentation", "dod"]);
   assert.equal(tool.inputSchema.properties.reason.type, "string");
 });
 
-test("next_steps terdaftar tanpa argumen", () => {
-  const tool = toolByName("next_steps");
+test("history is registered with a view selector", () => {
+  const tool = toolByName("history");
   assert.equal(tool.inputSchema.type, "object");
-  assert.deepEqual(Object.keys(tool.inputSchema.properties || {}), []);
+  assert.deepEqual(tool.inputSchema.required, ["view"]);
+  assert.deepEqual(tool.inputSchema.properties.view.enum, ["history", "next_steps", "summary"]);
 });
 
 test("complete_task menerima nextSteps maksimal 5 butir", () => {

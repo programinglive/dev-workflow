@@ -30,18 +30,22 @@ export { sessionKeyFromRequest };
  * the per-session workflow state.
  */
 export const NON_SESSION_SCOPED_TOOLS = new Set([
-  "get_current_focus",
-  "set_focus",
+  "focus",
+  "build",
+  "history",
   "list_active_sessions",
   "get_integration_status",
   "get_sentry_issue",
   "list_sentry_issues",
   "inventory_sentry_issues",
   "recommend_mcp_tools",
-  "build_report",
-  "project_summary",
   "security_audit",
   "search_project",
+  // Deprecated aliases of the tools above stay resolvable without a session id.
+  "get_current_focus",
+  "set_focus",
+  "build_report",
+  "project_summary",
   ...DEVWORKFLOW_V2_TOOL_NAMES,
 ]);
 

@@ -268,9 +268,9 @@ export function renderDocGateFailure({
     ` 1. Perbarui README/docs, lalu:\n` +
     `    create_documentation { documentationType: "README",\n` +
     `                           files: ["README.md"], summary: "..." }\n` +
-    (isToolAllowedInProfile("waive_documentation", profile)
+    (isToolAllowedInProfile("waive", profile)
       ? ` 2. Kalau perubahan ini memang tidak mengubah apa pun yang didokumentasikan:\n` +
-        `    waive_documentation { reason: "..." }   ← alasan masuk history, bukan hilang\n\n`
+        `    waive { gate: "documentation", reason: "..." }   ← the reason is recorded, not lost\n\n`
       : ` 2. A documentation waiver is not available in profile '${profile}'.\n` +
         `    Set DEVWF_TOOL_PROFILE=full (or update the documentation) and re-run this check.\n\n`) +
     `Tidak ada yang di-commit.`

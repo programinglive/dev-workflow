@@ -5,7 +5,7 @@
 /**
  * @zettly-code DWF-TOOL-DISPATCH-001
  * @purpose Central MCP tool dispatcher and post-call Zettly Todo / Draw / Sentry synchronization wrapper.
- * @invariant Route all 66 canonical MCP tools deterministically, pass integrationOptions to complete_task for automatic Sentry issue resolution, and sanitize all outputs.
+ * @invariant Route every registered MCP tool deterministically, pass integrationOptions to complete_task for automatic Sentry issue resolution, and sanitize all outputs.
  */
 import { textResponse, isReleaseSatisfied, isErrorResponse, loadDocGateInputs } from "./shared.js";
 import { evaluateDocGate, isGateSatisfied, formatRelativeAge, renderDocGateFailure, MIN_WAIVER_REASON } from "./docs.js";
@@ -14,6 +14,7 @@ import { safeLog, securityOutputFilter } from '../../security/sanitizer.js';
 import { withEnglishGuidance } from '../../workflow-guidance.js';
 import { getAllToolDefinitions } from '../definitions.js';
 import { isToolAllowedInProfile, unavailabilityMessage, getToolProfile } from '../../src/tool-profiles.js';
+import { applyAliasArguments, isHistoryViewAllowed, resolveDeprecatedAlias } from '../../src/tool-consolidation.js';
 import { formatTokenRange, getSessionUsage, profileTokenReport, recordToolResponse } from '../../src/token-meter.js';
 import { syncZettlyTask, flushZettlyOutbox } from '../../zettly-workflow.js';
 import { securityAudit } from '../../security/audit.js';
@@ -432,6 +433,48 @@ async function dispatchToolCall({
         return handleRefineWithAi(args, workflowState);
       case 'link_zettly_drawing':
         return handleIntegrationTool('link_zettly_drawing',args,workflowState,integrationOptions);
+      case "waive": {
+        const { gate, ...payload } = args;
+        if (gate === "tests") return handleSkipTests(payload, workflowState);
+        if (gate === "release") return handleSkipRelease(payload, workflowState);
+        if (gate === "documentation") return handleWaiveDocumentation(payload, workflowState);
+        if (gate === "dod") return handleWaiveDodItem(payload, workflowState);
+        return textResponse("⚠️ Provide 'gate': tests, release, documentation or dod.");
+      }
+      case "focus": {
+        const { action, ...payload } = args;
+        const target = {
+          list: "get_current_focus",
+          set: "set_focus",
+          link: "link_task_to_focus",
+          complete: "complete_focus",
+        }[action];
+        if (!target) return textResponse("⚠️ Provide 'action': list, set, link or complete.");
+        return handleFocusTool(target, payload, workflowState, {...integrationOptions,client:zettlyOptions?.client||integrationOptions?.zettly,env:zettlyOptions?.env||integrationOptions?.env||process.env});
+      }
+      case "build": {
+        const { action, ...payload } = args;
+        if (action === "status") return handleReportBuildStatus(payload, workflowState);
+        if (action === "report") return await handleBuildReport(payload, { workflowState });
+        if (action === "estimate") return await handleBuildEstimate(payload, { workflowState });
+        return textResponse("⚠️ Provide 'action': status, report or estimate.");
+      }
+      case "plan": {
+        const { action, ...payload } = args;
+        if (action === "set") return handleSetPlan(payload, workflowState);
+        if (action === "mark") return handleMarkPlanStep(payload, workflowState);
+        return textResponse("⚠️ Provide 'action': set or mark.");
+      }
+      case "history": {
+        const { view, ...payload } = args;
+        if (!isHistoryViewAllowed(view, getToolProfile())) {
+          return textResponse(unavailabilityMessage("history", getToolProfile()));
+        }
+        if (view === "history") return handleViewHistory(payload, workflowState);
+        if (view === "next_steps") return handleNextSteps(payload, workflowState);
+        if (view === "summary") return handleProjectSummary(workflowState, payload);
+        return textResponse("⚠️ Provide 'view': history, next_steps or summary.");
+      }
       case "set_definition_of_done":
         return handleSetDefinitionOfDone(args, workflowState);
       case "set_plan":
@@ -567,7 +610,7 @@ async function dispatchToolCall({
 }
 
 // The canonical catalog is static, so the name set is computed once instead of
-// rebuilding 66 schemas on every tool call.
+// rebuilding the whole catalog on every tool call.
 let registeredToolNames = null;
 function isRegisteredToolName(name) {
   if (!registeredToolNames) {
@@ -589,11 +632,36 @@ export async function handleToolCall(context) {
     if(!isToolAllowedInProfile(requestedTool)&&isRegisteredToolName(requestedTool)){
       return securityOutputFilter(textResponse(unavailabilityMessage(requestedTool)));
     }
-    assertSafeKnowledge({tool:context.request.params.name,args});
-    assertSafeToolCommand(context.request.params.name,args);
+    // Deprecated names stay callable but never appear in tools/list. They are
+    // routed to the replacement tool and the reply carries a warning; the
+    // replacement keeps the same profile gate, so an alias cannot widen a profile.
+    const aliasInfo=resolveDeprecatedAlias(requestedTool);
+    let effectiveTool=requestedTool;
+    let effectiveArgs=args;
+    if(aliasInfo){
+      if(!isToolAllowedInProfile(aliasInfo.tool)){
+        return securityOutputFilter(textResponse(unavailabilityMessage(aliasInfo.tool)));
+      }
+      effectiveTool=aliasInfo.tool;
+      effectiveArgs=applyAliasArguments(aliasInfo,args);
+    }
+    assertSafeKnowledge({tool:effectiveTool,args:effectiveArgs});
+    assertSafeToolCommand(effectiveTool,effectiveArgs);
     if (context.workflowState) context.workflowState.lastConflict = null;
-    let response=await dispatchToolCall({...context,request:{...context.request,params:{...context.request.params,arguments:args}}});
-    const name=context.request.params.name;
+    let response=await dispatchToolCall({...context,request:{...context.request,params:{...context.request.params,name:effectiveTool,arguments:effectiveArgs}}});
+    const name=effectiveTool;
+    if(aliasInfo){
+      const text=response?.content?.[0]?.text;
+      if(typeof text==="string"){
+        // A JSON payload must stay parseable. The warning becomes an extra
+        // content item instead of corrupting the first one.
+        if(/^\s*[[{]/.test(text)){
+          response={...response,content:[...response.content,{type:"text",text:aliasInfo.warning}]};
+        }else{
+          response={...response,content:[{...response.content[0],text:`${text}\n\n${aliasInfo.warning}`},...response.content.slice(1)]};
+        }
+      }
+    }
 
 
     // While the Zettly drawing is missing, every reply carries the reminder.
@@ -604,7 +672,7 @@ export async function handleToolCall(context) {
     if (context.workflowState && !response?.isError) {
       const st = context.workflowState.state || {};
       const drawingId = st.zettly?.externalLinks?.drawing?.id;
-      const skip = new Set(['create_feature_flow','get_workflow_status','get_current_focus','get_integration_status','start_task']);
+      const skip = new Set(['create_feature_flow','get_workflow_status','focus','get_integration_status','start_task']);
       if (st.currentPhase && st.currentPhase !== 'idle' && !drawingId && !skip.has(name)) {
         const text = response?.content?.[0]?.text;
         // Machine-readable payloads must stay parseable; the reminder would
@@ -616,7 +684,7 @@ export async function handleToolCall(context) {
         }
       }
     }
-    const syncTools=new Set(['start_task','refine_with_ai','set_plan','mark_plan_step','set_definition_of_done','mark_dod_item','waive_dod_item','mark_bug_fixed','create_tests','skip_tests','run_tests','create_documentation','waive_documentation','check_ready_to_commit','commit_and_push','perform_release','record_deployment','acquire_release_lock','release_release_lock','skip_release','get_workflow_status','continue_workflow','resume_session','link_sentry_issue','report_build_status','build_report','build_estimate']);
+    const syncTools=new Set(['start_task','refine_with_ai','plan','waive','set_definition_of_done','mark_dod_item','mark_bug_fixed','create_tests','run_tests','create_documentation','check_ready_to_commit','commit_and_push','perform_release','record_deployment','acquire_release_lock','release_release_lock','get_workflow_status','continue_workflow','resume_session','link_sentry_issue','build']);
 
     syncTools.add('link_zettly_drawing');
     // checkpoint_task already forces its own write; the post-dispatch sync is a

@@ -73,7 +73,14 @@ function mentionsTool(text, name) {
 }
 
 function assertNoUnavailableMentions(text, profile, label) {
-  const offenders = unavailableNames(profile).filter((name) => mentionsTool(text, name));
+  // Consolidated tools are ordinary English words (`build`, `plan`, `history`,
+  // `focus`, `waive`), so a prose scan cannot tell the tool name from the word.
+  // Identifier-style tools stay fully checked; profile filtering itself is
+  // verified by the exposedNames() assertions above.
+  const ambiguousProse = new Set(["build", "plan", "history", "focus", "waive"]);
+  const offenders = unavailableNames(profile)
+    .filter((name) => !ambiguousProse.has(name))
+    .filter((name) => mentionsTool(text, name));
   assert.deepEqual(
     offenders,
     [],
@@ -92,17 +99,18 @@ async function callTool(name, args, workflowState, git, exec) {
   });
 }
 
-test("default profile exposes all TOOL_COUNT tools", () => {
+test("default profile is core and exposes only the lifecycle tools", () => {
   withProfile(null, () => {
-    assert.equal(exposedNames().length, TOOL_COUNT);
-    assert.equal(getAllToolDefinitions().length, TOOL_COUNT);
+    assert.equal(getToolProfile(), "core");
+    assert.equal(exposedNames().length, CORE_TOOL_NAMES.length);
+    assert.deepEqual([...exposedNames()].sort(), [...CORE_TOOL_NAMES].sort());
   });
 });
 
-test("core profile exposes exactly the 18 lifecycle tools", () => {
+test("core profile exposes exactly the lifecycle tools", () => {
   withProfile("core", () => {
     assert.deepEqual([...exposedNames()].sort(), [...CORE_TOOL_NAMES].sort());
-    assert.equal(exposedNames().length, 18);
+    assert.equal(exposedNames().length, 17);
   });
 });
 
@@ -123,11 +131,28 @@ test("full profile exposes every registered tool", () => {
   });
 });
 
-test("unknown profile values fall back to full instead of hiding tools", () => {
-  assert.equal(resolveToolProfile("nonsense"), "full");
-  assert.equal(resolveToolProfile(""), "full");
+test("tool groups are eight data categories and every registered tool belongs to one", async () => {
+  const { TOOL_GROUPS, TOOL_GROUP_NAMES } = await import("../src/tool-profiles.js");
+  assert.equal(TOOL_GROUP_NAMES.length, 8);
+  const grouped = new Set(Object.values(TOOL_GROUPS).flat());
+  const ungrouped = ALL_TOOL_NAMES.filter((name) => !grouped.has(name));
+  assert.deepEqual(ungrouped, [], `ungrouped tools: ${ungrouped.join(", ")}`);
+});
+
+test("DEVWF_TOOL_GROUPS adds groups to the active preset", async () => {
+  const { TOOL_GROUPS, toolsForProfile } = await import("../src/tool-profiles.js");
+  const withSentry = toolsForProfile("core", { DEVWF_TOOL_GROUPS: "sentry" });
+  assert.equal(withSentry.size, CORE_TOOL_NAMES.length + TOOL_GROUPS.sentry.length);
+  for (const name of TOOL_GROUPS.sentry) assert.equal(withSentry.has(name), true);
+  // Unknown group names are ignored instead of emptying the profile.
+  assert.equal(toolsForProfile("core", { DEVWF_TOOL_GROUPS: "nope" }).size, CORE_TOOL_NAMES.length);
+});
+
+test("unknown profile values fall back to core instead of exposing more", () => {
+  assert.equal(resolveToolProfile("nonsense"), "core");
+  assert.equal(resolveToolProfile(""), "core");
   withProfile("nonsense", () => {
-    assert.equal(exposedNames().length, TOOL_COUNT);
+    assert.equal(exposedNames().length, CORE_TOOL_NAMES.length);
   });
 });
 
@@ -171,7 +196,7 @@ test("token estimate shrinks with the profile and is labelled as an estimate", (
   const standard = estimateToolCatalogCost("standard");
   const full = estimateToolCatalogCost("full");
 
-  assert.equal(core.tools, 18);
+  assert.equal(core.tools, 17);
   assert.equal(standard.tools, 30);
   assert.equal(full.tools, TOOL_COUNT);
   assert.ok(core.estimatedTokens < standard.estimatedTokens);
@@ -246,7 +271,7 @@ test("documentation gate in the core profile offers no waiver tool", () => {
       list: "   • M src/app.js",
       readmeLine: "README unchanged.",
     });
-    assert.doesNotMatch(text, /waive_documentation/);
+    assert.doesNotMatch(text, /waive \{/);
     assert.match(text, /DEVWF_TOOL_PROFILE=full/);
   });
 });
@@ -258,7 +283,7 @@ test("documentation gate in the full profile still offers the waiver", () => {
       list: "   • M src/app.js",
       readmeLine: "README unchanged.",
     });
-    assert.match(text, /waive_documentation/);
+    assert.match(text, /waive \{ gate: "documentation"/);
   });
 });
 

@@ -30,9 +30,9 @@ test('session recorder accumulates text safely and writes no files', () => {
   assert.equal(usage.byTool[0].chars, 10);
 });
 
-test('tool counts remain 18, 30 and 66', () => {
-  assert.equal(getAllToolDefinitions().length, 66);
-  assert.equal(getToolList().length, 66);
+test('tool counts remain 17, 30 and 55', () => {
+  assert.equal(getAllToolDefinitions().length, 55);
+  assert.equal(getToolList().length, 55);
 });
 
 test('devwf tools --tokens prints three measured profiles', () => {

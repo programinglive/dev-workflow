@@ -110,7 +110,7 @@ test("new status tool exists only in full and is rejected outside that profile",
   assert.ok(names.includes("set_sentry_issue_status"));
   const core = names.filter((name) => ["start_task", "complete_task"].includes(name));
   assert.ok(core.length === 2);
-  assert.equal(getToolList().length, 66);
+  assert.equal(getToolList().length, 55);
 });
 
 test("inventory and worktree descriptions tell the truth about writes", () => {
