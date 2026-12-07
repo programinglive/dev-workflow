@@ -37,6 +37,7 @@ import {
   createCommitMessageParts,
   determineReleaseTypeFromCommit,
   workingTreeSummary,
+  wrapCommitBodyLine,
 } from "../index.js";
 
 /**
@@ -615,6 +616,44 @@ test("createCommitMessageParts respects provided summary when present", () => {
 
   assert.equal(summary, provided);
   assert.equal(body.includes("- modified docs/guide.md"), true);
+});
+
+test("createCommitMessageParts never emits a body line over commitlint body-max-line-length", () => {
+  // Regression: a real commit was rejected after the quality gate passed,
+  // because "- modified <deep path>" was 121 characters and config-conventional
+  // caps body lines at 100.
+  const deepPath =
+    "src/app/(dashboard)/human-resources/employees/[employeeId]/components/EmployeePromotionHistoryTable.test.tsx";
+  const renamedTo =
+    "src/app/(dashboard)/human-resources/employees/[employeeId]/components/EmployeePromotionHistoryTable.v2.test.tsx";
+
+  const changes = [
+    { status: "M", path: deepPath },
+    { status: "A", path: deepPath },
+    { status: "R100", originalPath: deepPath, path: renamedTo },
+    { status: "M", path: "src/lib/errors.ts" },
+  ];
+
+  const { summary, body } = createCommitMessageParts(changes);
+  const lines = body.split("\n");
+
+  assert.equal(Math.max(...lines.map((line) => line.length)) <= 100, true);
+  assert.equal(summary.length <= 100, true);
+  // Nothing is lost: the hard-split path reassembles to the original once
+  // whitespace is removed.
+  assert.equal(body.replace(/\s/g, "").includes(deepPath), true);
+});
+
+test("wrapCommitBodyLine splits an unbroken token that cannot fit", () => {
+  const token = "a".repeat(260);
+  const lines = wrapCommitBodyLine(`- modified ${token}`);
+  assert.equal(Math.max(...lines.map((line) => line.length)) <= 100, true);
+  assert.equal(lines.join("").replace(/\s/g, "").includes(token), true);
+});
+
+test("createCommitMessageParts keeps short bodies unchanged", () => {
+  const { body } = createCommitMessageParts([{ status: "M", path: "src/lib/errors.ts" }]);
+  assert.equal(body, "- modified src/lib/errors.ts");
 });
 
 test("determineReleaseTypeFromCommit returns major for breaking change", () => {
