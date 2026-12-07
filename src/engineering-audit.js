@@ -2468,7 +2468,7 @@ export const DEVWORKFLOW_V2_TOOL_DEFINITIONS = [
   {
     name: "audit",
     description:
-      "[READ_ONLY_STATIC] Canonical engineering audit tool: evaluate code, Git/PR changes, full repository, specific categories (architecture, security, tests, api, database), standards registry, or MCP tool catalog with 4-dimension reliability verdicts and formatted_report.",
+      "[READ_ONLY_STATIC] Audit code, changes, repository, architecture, security, tests, api, database, standards or the tool catalog, with reliability verdicts and a formatted report.",
     inputSchema: {
       type: "object",
       properties: {
@@ -2493,17 +2493,17 @@ export const DEVWORKFLOW_V2_TOOL_DEFINITIONS = [
             "release_docs",
           ],
           description:
-            "Audit category or mode: 'code' (default for files/repo), 'changes' (Git working_tree/staged/commit_range/PR merge-base), 'repository' (full repository scan), 'architecture', 'security', 'tests', 'api', 'database', 'standards' (validate YAML standards registry), 'report' (code/PR audit with formatted_report), 'catalog' (audit MCP tool catalog), 'bugfix_knowledge' (verify mandatory @zettly-code bug-fix comments & graph freshness), or 'release_docs' (verify open-source README/CHANGELOG/website release synchronization).",
+            "Audit category or mode; defaults to 'code'. 'changes' reads Git diffs and 'release_docs' checks release synchronisation.",
         },
         scope: {
           type: "string",
           description:
-            "Optional scope label ('Selected Files', 'Pull Request', 'Full Repository'). Automatically selects PR diff discovery when set to 'Pull Request'.",
+            "Optional scope label; 'Pull Request' selects PR diff discovery.",
         },
         projectDir: { type: "string" },
         files: { type: "array", items: { type: "string" } },
-        taskType: { type: "string", description: "Optional task type for bugfix_knowledge gate (e.g. BUG_FIX, FEATURE)." },
-        bugId: { type: "string", description: "Optional bug identifier for bugfix_knowledge gate." },
+        taskType: { type: "string", description: "Optional task type for the bugfix knowledge gate." },
+        bugId: { type: "string", description: "Optional bug id for the bugfix knowledge gate." },
         problemDescription: { type: "string" },
         confirmedRootCause: { type: "string" },
         fixSummary: { type: "string" },
@@ -2511,9 +2511,9 @@ export const DEVWORKFLOW_V2_TOOL_DEFINITIONS = [
         gitCommit: { type: "string" },
         zettlyTodoId: { type: "number" },
         requireFreshGraph: { type: "boolean" },
-        repoName: { type: "string", description: "Optional repository name for release_docs gate." },
-        stage: { type: "string", enum: ["pre_publish", "post_publish", "both"], description: "Two-stage release gate mode: pre_publish (default), post_publish, or both." },
-        expectedVersion: { type: "string", description: "Optional expected release version for release_docs gate." },
+        repoName: { type: "string", description: "Optional repository name for the release docs gate." },
+        stage: { type: "string", enum: ["pre_publish", "post_publish", "both"], description: "Two-stage release mode; defaults to pre_publish." },
+        expectedVersion: { type: "string", description: "Optional expected release version." },
         expectedToolCount: { type: "number" },
         githubReleaseVersion: { type: "string" },
         npmPublishedVersion: { type: "string" },

@@ -82,7 +82,7 @@ test("build host is preserved within a build and cleared for a new target", () =
   assert.equal(next.buildHost, "");
   assert.equal(normalizeBuildState({status: "testing", target: "Android APK"}, started).buildHost, "");
   assert.match(formatBuildStatusBlock(started), /\*\*Build host\*\*: builder-vm/);
-  assert.ok(getToolList().find((tool) => tool.name === "report_build_status").inputSchema.properties.buildHost);
+  assert.ok(getToolList().find((tool) => tool.name === "build").inputSchema.properties.buildHost);
 });
 
 test("formatBuildStatusBlock renders active build progress bar, target, command, and stage", () => {
@@ -104,9 +104,9 @@ test("formatBuildStatusBlock renders active build progress bar, target, command,
   assert.match(block, /60%/);
 });
 
-test("report_build_status tool is registered and updates workflow state and get_workflow_status output", async () => {
-  const toolDef = getToolList().find((t) => t.name === "report_build_status");
-  assert.ok(toolDef, "report_build_status must be registered in tools/definitions.js");
+test("build tool is registered and updates workflow state and get_workflow_status output", async () => {
+  const toolDef = getToolList().find((t) => t.name === "build");
+  assert.ok(toolDef, "build must be registered in tools/definitions.js");
   assert.ok(toolDef.inputSchema.properties.status);
   assert.ok(toolDef.inputSchema.properties.target);
   assert.ok(toolDef.inputSchema.properties.command);
@@ -119,7 +119,7 @@ test("report_build_status tool is registered and updates workflow state and get_
         params: {
           name: "start_task",
           arguments: {
-            description: "Build and scan Clinic production image",
+            description: "Build and scan the production image",
             type: "feature",
             projectDir: dir,
             definitionOfDone: ["Docker image built", "Trivy scan passed"],
@@ -137,10 +137,11 @@ test("report_build_status tool is registered and updates workflow state and get_
     const buildResp = await handleToolCall({
       request: {
         params: {
-          name: "report_build_status",
+          name: "build",
           arguments: {
+            action: "status",
             status: "building",
-            target: "clinic-app:v0.2.11",
+            target: "app:v0.2.11",
             command: "/tmp/step4-image.sh",
             stage: "Building Docker layers & running Trivy scan",
             progress: 50,
@@ -156,11 +157,11 @@ test("report_build_status tool is registered and updates workflow state and get_
     });
 
     assert.match(buildResp.content[0].text, /🏗️ Active Build \/ Execution Monitor/);
-    assert.match(buildResp.content[0].text, /clinic-app:v0.2.11/);
+    assert.match(buildResp.content[0].text, /app:v0.2.11/);
 
     const snap = buildSnapshot({ state: state.state, sessionKey: "ses_build_1", projectPath: dir });
     assert.ok(snap.activeBuild);
-    assert.equal(snap.activeBuild.target, "clinic-app:v0.2.11");
+    assert.equal(snap.activeBuild.target, "app:v0.2.11");
     assert.equal(snap.activeBuild.status, "building");
 
     const statusResp = await handleToolCall({
@@ -178,7 +179,7 @@ test("report_build_status tool is registered and updates workflow state and get_
     });
 
     assert.match(statusResp.content[0].text, /🏗️ Active Build \/ Execution Monitor/);
-    assert.match(statusResp.content[0].text, /clinic-app:v0.2.11/);
+    assert.match(statusResp.content[0].text, /app:v0.2.11/);
     assert.match(statusResp.content[0].text, /Building Docker layers/);
   });
 });
@@ -201,7 +202,7 @@ test("extractActiveBuildFromEvents reconstructs live build state for dashboard s
     },
     {
       session_key: "ses_2",
-      machine: "HELLOWORLD",
+      machine: "builder-host",
       project_name: "todoapp",
       kind: "build_succeeded",
       detail: "Webpack bundle built in 12s",
@@ -238,7 +239,7 @@ test("parseEventDetail safely parses JSON build event details and plain text", (
   const buildPayload = {
     status: "building",
     target: "Personal Voice Input Android APK",
-    buildHost: "HELLOWORLD",
+    buildHost: "builder-host",
     command: "npm run tauri -- android build --apk",
     stage: "Compiling Tauri Android and whisper-rs",
     progress: 100,
@@ -249,7 +250,7 @@ test("parseEventDetail safely parses JSON build event details and plain text", (
   assert.ok(jsonParsed.data);
   assert.equal(jsonParsed.data.target, "Personal Voice Input Android APK");
   assert.equal(jsonParsed.data.status, "building");
-  assert.equal(jsonParsed.data.buildHost, "HELLOWORLD");
+  assert.equal(jsonParsed.data.buildHost, "builder-host");
   assert.equal(jsonParsed.data.progress, 100);
   assert.equal(jsonParsed.text, "Release binary compiled successfully in 5m 50s");
 
@@ -267,16 +268,16 @@ test("normalizeBuildState handles valid jobUrl, rejects invalid URLs, and preser
   const valid = normalizeBuildState({
     status: "building",
     target: "CI Test Suite",
-    jobUrl: "https://gitlab.com/beautyworld_repository/erp.beautyworld.co.id/-/jobs/12345",
+    jobUrl: "https://gitlab.com/example-org/example-project/-/jobs/12345",
   });
-  assert.equal(valid.jobUrl, "https://gitlab.com/beautyworld_repository/erp.beautyworld.co.id/-/jobs/12345");
+  assert.equal(valid.jobUrl, "https://gitlab.com/example-org/example-project/-/jobs/12345");
 
   // Preserved across status update of the same build
   const updated = normalizeBuildState({
     status: "testing",
     progress: 80,
   }, valid);
-  assert.equal(updated.jobUrl, "https://gitlab.com/beautyworld_repository/erp.beautyworld.co.id/-/jobs/12345");
+  assert.equal(updated.jobUrl, "https://gitlab.com/example-org/example-project/-/jobs/12345");
 
   // Rejects javascript: or invalid protocols
   const unsafe = normalizeBuildState({
@@ -328,7 +329,7 @@ test("dashboard.cjs renders clickable runner/build job link with valid URL and g
   assert.match(dash, /stopPropagation/, "clicking job link must not bubble to card modal");
 });
 
-test("report_build_status tool definition includes jobUrl parameter", () => {
-  const toolDef = getToolList().find((t) => t.name === "report_build_status");
-  assert.ok(toolDef.inputSchema.properties.jobUrl, "jobUrl must be in report_build_status inputSchema");
+test("build tool definition includes jobUrl parameter", () => {
+  const toolDef = getToolList().find((t) => t.name === "build");
+  assert.ok(toolDef.inputSchema.properties.jobUrl, "jobUrl must be in build inputSchema");
 });

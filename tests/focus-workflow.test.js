@@ -14,8 +14,10 @@ function fixture() {
 }
 const data=r=>JSON.parse(r.content[0].text);
 
-test('catalog exposes explicit focus lifecycle tools',()=>{
- for(const name of ['get_current_focus','set_focus','link_task_to_focus','complete_focus'])assert.ok(getToolList().some(t=>t.name===name));
+test('catalog exposes the consolidated focus tool instead of four names',()=>{
+ const names=getToolList().map(t=>t.name);
+ assert.ok(names.includes('focus'));
+ for(const old of ['get_current_focus','set_focus','link_task_to_focus','complete_focus'])assert.equal(names.includes(old),false);
 });
 
 test('current focus reports every active focus instead of refusing to choose',async()=>{

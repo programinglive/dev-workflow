@@ -4,18 +4,20 @@
  */
 /**
  * @zettly-code DWF-SENTRY-DEFS-001
- * @purpose Authoritative 66-tool canonical MCP tool definitions catalog for DevWorkflow.
- * @invariant Maintain radical simplification (exactly 66 canonical public tools, zero duplicate wrappers); extend link_sentry_issue with action ('link' | 'resolve' | 'unresolve' | 'ignore') instead of adding a duplicate tool.
+ * @purpose Authoritative canonical MCP tool definitions catalog for DevWorkflow.
+ * @invariant Maintain radical simplification (one canonical tool per capability, zero duplicate wrappers); extend link_sentry_issue with action ('link' | 'resolve' | 'unresolve' | 'ignore') instead of adding a duplicate tool.
  */
 import {focusToolDefinitions} from '../focus-workflow.js';
 import {DEVWORKFLOW_V2_TOOL_DEFINITIONS} from '../src/engineering-audit.js';
 import {filterToolsByProfile, isToolAllowedInProfile} from '../src/tool-profiles.js';
+import {CONSOLIDATED_TOOL_DEFINITIONS, REMOVED_TOOL_NAMES} from '../src/tool-consolidation.js';
 
 /**
  * Unfiltered catalog. Catalog tooling and profile-cost estimation must see every
  * registered tool regardless of the session profile.
  */
 export function getAllToolDefinitions() {
+  const removed = new Set(REMOVED_TOOL_NAMES);
   return [
     ...focusToolDefinitions,
     ...DEVWORKFLOW_V2_TOOL_DEFINITIONS,
@@ -66,20 +68,20 @@ export function getAllToolDefinitions() {
     },
     {
       name:'site_audit',
-      description:'[READ_ONLY_HTTP] Audit a website read-only with a bounded same-origin HTTP crawl. Reports reachability, security headers, SEO and social metadata, broken links, static accessibility heuristics, and language route parity, each with severity and remediation. Read-only: no browser, no form submission, and no workflow state writes.',
+      description:'Audit a website read-only with a bounded same-origin crawl: reachability, headers, SEO, links, accessibility and language parity, each with severity.',
       inputSchema:{
         type:'object',
         properties:{
-          url:{type:'string',minLength:1,maxLength:2000,description:'Absolute http or https URL to audit. Credentials in the URL are refused.'},
+          url:{type:'string',minLength:1,maxLength:2000,description:'Absolute http or https URL.'},
           checks:{
             type:'array',
             items:{type:'string',enum:['reachability','headers','seo','links','a11y','parity']},
-            description:'Checks to run. Defaults to every check. "perf" is accepted as an alias for reachability.',
+            description:'Checks to run; defaults to all.',
           },
-          maxPages:{type:'integer',minimum:1,maximum:25,description:'Maximum same-origin pages to crawl (default 8).'},
-          timeoutMs:{type:'integer',minimum:1000,maximum:60000,description:'Per-request timeout in milliseconds (default 15000).'},
-          includeExternal:{type:'boolean',description:'Also verify external links, capped at 20 (default false).'},
-          parityPrefix:{type:'string',maxLength:100,description:'Language route prefix to pair, for example /id. Auto-detected from hreflang when omitted.'},
+          maxPages:{type:'integer',minimum:1,maximum:25,description:'Max same-origin pages (default 8).'},
+          timeoutMs:{type:'integer',minimum:1000,maximum:60000,description:'Per-request timeout in ms (default 15000).'},
+          includeExternal:{type:'boolean',description:'Verify external links too, capped at 20.'},
+          parityPrefix:{type:'string',maxLength:100,description:'Language route prefix to pair, e.g. /id.'},
         },
         required:['url'],
         additionalProperties:false,
@@ -101,93 +103,69 @@ export function getAllToolDefinitions() {
     {
       name: "start_task",
       description:
-        "Start a task before coding. Use English for new implementation artifacts. Automatically create or link the canonical Zettly Todo and track its progress.",
+        "Start a task before coding: records the task contract and tracks it. Requires a description, type, ordered plan and definition of done.",
       inputSchema: {
         type: "object",
         properties: {
           description: {
             type: "string",
-            description: "Clear description of what you're going to code",
+            description: "What you will implement, in English.",
           },
-          focusId: {type:'integer',minimum:1,description:'Target active Zettly focus ID to link this task to. Required when multiple active focuses exist and requireFocus is true.'},
-          requireFocus: {type:'boolean',description:'Refuse task creation when no active focus exists or when multiple focuses are active without specifying focusId.'},
-          expectedOwnerId: {type:'integer',minimum:1,description:'Expected Zettly owner; prevents linking a browser focus from another account.'},
+          focusId: {type:'integer',minimum:1,description:'Active Zettly focus to attach.'},
+          requireFocus: {type:'boolean',description:'Refuse when the focus is missing or ambiguous.'},
+          expectedOwnerId: {type:'integer',minimum:1,description:'Expected Zettly owner id.'},
           classification: {
             type:'string',enum:['PUBLIC','INTERNAL','CONFIDENTIAL','SECRET'],
-            description:'Knowledge sensitivity. Defaults to INTERNAL. SECRET input is denied; supply a SecretReference instead.',
+            description:'Knowledge sensitivity. Defaults to INTERNAL.',
           },
           type: {
             type: "string",
             enum: ["feature", "bugfix", "refactor", "other"],
-            description: "Type of task",
           },
           projectDir: {
             type: "string",
-            description:
-              "Absolute path to the repository this task works on (e.g. D:\\code\\clinic). " +
-              "Pinned for the whole task; every git operation afterwards runs there. " +
-              "Pass it whenever the session directory is not itself a git repository, " +
-              "otherwise the server may fall back to WORKFLOW_PROJECT_DIR and commit to the wrong repo.",
+            description: "Absolute repository path; pinned for every git operation.",
           },
-          taskId: {type:'string',minLength:3,maxLength:128,pattern:'^[A-Za-z0-9][A-Za-z0-9._:-]+$',description:'Optional canonical workflow task ID for a continuation. Reuse the existing Todo ID when continuing work on another device.'},
-          zettlyTodoId: {type:'integer',minimum:1,description:'Link an existing Zettly Todo instead of creating another task. Its existing owner content is preserved.'},
-          source: {type:'object',properties:{system:{type:'string',enum:['manual','zettly','sentry']},id:{type:'string',description:'Existing source Todo or issue ID. Sentry sources are verified before the previous workflow is replaced.'}},required:['system'],additionalProperties:false,description:'The true initial source. An auto-created tracking Todo never changes it.'},
+          taskId: {type:'string',minLength:3,maxLength:128,pattern:'^[A-Za-z0-9][A-Za-z0-9._:-]+$',description:'Existing task id to continue.'},
+          zettlyTodoId: {type:'integer',minimum:1,description:'Existing Zettly Todo to link.'},
+          source: {type:'object',properties:{system:{type:'string',enum:['manual','zettly','sentry']},id:{type:'string',description:'Existing source id.'}},required:['system'],additionalProperties:false,description:'True initial source record.'},
           definitionOfDone: {
             type: "array",
             items: { type: "string" },
             minItems: 1,
             maxItems: 20,
             description:
-              "REQUIRED. The concrete conditions that must be true before this task counts as done, " +
-              "one condition per item, for example ['build lulus', 'halaman login terverifikasi']. " +
-              "Each item must later be proven with 'mark_dod_item' (evidence required)" +
-              (isToolAllowedInProfile("waive_dod_item")
-                ? " or waived with 'waive_dod_item' (reason required)"
-                : "") +
-              ". A task cannot be committed or closed while any item is open.",
+              "Required. Conditions that must be proven before the task is done, one per item." +
+              (isToolAllowedInProfile("waive")
+                ? " Waive an inapplicable item with waive { gate: 'dod' }."
+                : ""),
           },
           plan: {
             type: "array",
             items: { type: "string" },
             minItems: 1,
             maxItems: 15,
-            description:
-              "REQUIRED. The ordered steps you will actually take, 1-15 items of 3-200 characters, e.g. " +
-              "['telusuri handler yang ada', 'tulis tes yang gagal', 'implementasi minimum', 'jalankan suite']. " +
-              "This is what lets a human watch progress while you work: every tool reply shows " +
-              "'Rencana n/m - berikutnya: ...'. Mark steps with 'mark_plan_step'. " +
-              "It is not a gate - definitionOfDone decides when the task may close.",
+            description: "Required. Ordered steps, 1-15 items of 3-200 characters. Not a gate.",
           },
           force: {
             type: "boolean",
-            description:
-              "Start anyway when another live MCP process is working the same project. Only for the machine owner: " +
-              "two sessions on one working tree overwrite each other's files silently. Prefer closing the other " +
-              "session or using a git worktree.",
+            description: "Start despite another live session on this repository. Owner only.",
           },
           forceClaim: {
             type: "boolean",
-            description:
-              "Override the duplicate task/issue claim guard when another live AI session on the monitor or local machine " +
-              "has already claimed the same source issue or Todo. Defaults to false.",
+            description: "Override a duplicate task or issue claim.",
           },
           allowPreemptionOverride: {
             type: "boolean",
-            description:
-              "Emergency override for a configured Sentry preemption gate. Only for the machine owner: it records a " +
-              "written bypass of a deliberate priority decision. Defaults to false and has no effect when the gate is disabled.",
+            description: "Record a written bypass of the preemption gate.",
           },
           allowErpPreemptionOverride: {
             type: "boolean",
-            description:
-              "Deprecated alias of allowPreemptionOverride. Kept for backward compatibility; its use is reported in the " +
-              "start_task response. New callers must use allowPreemptionOverride.",
+            description: "Deprecated alias of allowPreemptionOverride.",
           },
           mermaidFlow: {
             type: "string",
-            description:
-              "Optional initial Mermaid flowchart (flowchart TD / graph TD). If omitted, dev-workflow auto-generates " +
-              "an architecture flowchart from your task description and plan, and immediately creates a linked Zettly Draw Studio canvas.",
+            description: "Optional Mermaid flowchart recorded as the task flow.",
           },
         },
         required: ["description", "type", "definitionOfDone", "plan"],
@@ -195,18 +173,18 @@ export function getAllToolDefinitions() {
     },
     {
       name: "refine_with_ai",
-      description: "Immediately after start_task and its required feature flow, use the AI agent to re-read prior task context and submit a complete revised description, ordered plan, and definition of done. Repeat when new evidence appears. Updates the same canonical task and Todo, retains earlier context and proven evidence; never creates a duplicate task.",
+      description: "Revise the current task contract when new evidence appears. Updates the same task and Todo and retains prior context and proven items.",
       inputSchema: {
         type: "object",
         properties: {
-          taskId: { type: "string", minLength: 3, description: "Current canonical workflow task ID, used to reject stale refinements." },
-          newContext: { type: "string", minLength: 10, maxLength: 4000, description: "New findings, decisions, or bug evidence to add to prior context; exclude secrets." },
-          description: { type: "string", minLength: 20, maxLength: 2000, description: "Complete AI-rewritten task description using previous and new context." },
-          plan: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 15, description: "Complete revised ordered plan, including still-relevant prior work." },
-          definitionOfDone: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 20, description: "Complete revised acceptance checklist; retain all proven or waived items verbatim." },
+          taskId: { type: "string", minLength: 3, description: "Current task id." },
+          newContext: { type: "string", minLength: 10, maxLength: 4000, description: "New findings; exclude secrets." },
+          description: { type: "string", minLength: 20, maxLength: 2000, description: "Complete revised description." },
+          plan: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 15, description: "Complete revised ordered plan." },
+          definitionOfDone: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 20, description: "Complete revised checklist; keep proven items verbatim." },
           bugContext: {
             type: "object",
-            description: "Required for bugfix tasks. Concrete investigation details that make the revised plan reproducible and measurable.",
+            description: "Required for bugfix tasks.",
             properties: {
               symptom: { type: "string", minLength: 10, maxLength: 1000 },
               reproduction: { type: "array", items: { type: "string", minLength: 5, maxLength: 300 }, minItems: 1, maxItems: 10 },
@@ -226,7 +204,7 @@ export function getAllToolDefinitions() {
     {
       name: "set_definition_of_done",
       description:
-        "Add or replace the definition-of-done checklist of the CURRENT task. Use it to fill the checklist of a task started before this feature existed, because a task cannot be committed or closed while any item is open. Replacing a list that already contains proven or waived items is refused unless 'append' is true. Items that are not proven must be waived with a written reason instead of quietly dropped.",
+        "Add or replace the definition-of-done checklist of the CURRENT task. Replacing a list that already contains proven or waived items is refused unless 'append' is true. Unproven items must be waived with a written reason, never dropped.",
       inputSchema: {
         type: "object",
         properties: {
@@ -254,7 +232,7 @@ export function getAllToolDefinitions() {
     {
       name: "mark_dod_item",
       description:
-        "Mark one definition-of-done item as proven, with the evidence that proves it. Evidence is required: 5-500 characters naming what was actually run or checked, for example 'npm test -> 482 pass'. Marking an already-proven item again is allowed and refreshes its evidence, which is how a stale item is re-confirmed after new changes. Waived items cannot be marked; reinstate them with set_definition_of_done { append: true }.",
+        "Mark one definition-of-done item as proven, with the evidence that proves it (5-500 characters naming what was run or checked). Marking a proven item again refreshes its evidence. Waived items cannot be marked; reinstate them with set_definition_of_done { append: true }.",
       inputSchema: {
         type: "object",
         properties: {
@@ -336,11 +314,7 @@ export function getAllToolDefinitions() {
     {
       name: "resume_session",
       description:
-        "Reconnect to a workflow state left behind by another session in THIS project. Called " +
-        "without arguments it lists what is resumable (task, phase, DoD and plan progress) and " +
-        "whether it is safe to take. With { adopt: \"<session-key>\" } it copies that state into " +
-        "this session and continues from there. Refuses tasks whose owner is still writing, " +
-        "refuses when this session already has a running task, and never deletes the source file.",
+        "Reconnect to a workflow state left behind by another session in THIS project. Without arguments it lists what is resumable and whether it is safe to take. With { adopt: \"<session-key>\" } it copies that state here. Refuses a live owner or an already-running task; never deletes the source.",
       inputSchema: {
         type: "object",
         properties: {
@@ -357,47 +331,29 @@ export function getAllToolDefinitions() {
     {
       name: "restart_handshake",
       description:
-        "Owner side of a cooperative restart. The session holds the worktree mutex, so an external " +
-        "controller cannot checkpoint or release it; this tool lets the owner do its half. " +
-        "action=status reports the current handshake state and readiness. " +
-        "action=checkpoint writes and verifies a checkpoint through the Zettly read-back and records " +
-        "OWNER_ACKNOWLEDGED then CHECKPOINT_CONFIRMED; an unconfirmed write aborts the restart. " +
-        "action=release records QUIESCED, releases the owned worktree mutex through the official path, " +
-        "and records OWNER_RELEASED only when the lock mechanism confirms it. " +
-        "action=cancel stops the restart before the process is touched. " +
-        "action=claim takes over a handover after the controller verified the old process exited; " +
-        "action=recover_claim retires a claim whose successor died before adopting, using the observed " +
-        "generation and proof that the claimant process is gone, so the task is never stranded. " +
-        "The owner can never record the controller's steps (process exit, relaunch, recovery).",
+        "Owner side of a cooperative restart: status, checkpoint, release, cancel, claim, verify_exit or recover_claim. The owner never records the controller's steps.",
       inputSchema: {
         type: "object",
         properties: {
           action: {
             type: "string",
             enum: ["status", "checkpoint", "release", "cancel", "claim", "verify_exit", "recover_claim"],
-            description: "Which owner-side handshake step to perform.",
           },
           summary: {
             type: "string",
-            description: "Optional checkpoint summary recorded with the task.",
+            description: "Optional checkpoint summary.",
           },
           handover: {
             type: "string",
-            description:
-              "For action=claim: absolute path to the previous owner's handover record (the restart sidecar " +
-              "of its state file). Required, because a fresh successor has no state file of its own to read.",
+            description: "Handover record path, required for claim.",
           },
           pid: {
             type: "number",
-            description:
-              "For action=verify_exit or recover_claim: the recorded owner/claimant process ID. The handler " +
-              "checks the OS itself and refuses while that process is still alive.",
+            description: "Owner or claimant pid to verify.",
           },
           generation: {
             type: "number",
-            description:
-              "For action=recover_claim: the claim generation the caller observed. Recovery is refused when it " +
-              "does not match, so two recoverers cannot both retire the same claim.",
+            description: "Observed claim generation, for recover_claim.",
           },
         },
         required: ["action"],
@@ -406,27 +362,23 @@ export function getAllToolDefinitions() {
     {
       name: "checkpoint_task",
       description:
-        "Write an authoritative checkpoint of the current task into its Zettly Todo and prove the " +
-        "write landed by reading the Todo back. Records which machine owns the task, the summary of " +
-        "what is done, the base commit, and every commit this session made since the base. Use it at " +
-        "phase transitions and before handing a task to another machine, or whenever the owner asks " +
-        "for a checkpoint. The result reports confirmed=true only after the read-back matched; " +
-        "confirmed=false means the checkpoint may exist but could not be verified, and another " +
-        "machine must not rely on it. Refuses when no task has been started.",
+        "Write an authoritative checkpoint of the current task into its Zettly Todo and verify it by " +
+        "reading the Todo back. Records owner machine, summary, base commit and every commit made since. " +
+        "confirmed=true only after the read-back matched; confirmed=false must not be relied on. " +
+        "Refuses when no task has been started.",
       inputSchema: {
         type: "object",
         properties: {
           summary: {
             type: "string",
             description:
-              "One or two sentences on what is done and what remains. Recorded in the checkpoint " +
-              "and visible to the machine that picks the task up.",
+              "One or two sentences on what is done and what remains.",
           },
           showRevertPlan: {
             type: "boolean",
             description:
-              "Also produce the bounded, read-only revert record: which of this session's commits " +
-              "could be unwound, which are refused and why, and the dirty files. Recorded, never executed.",
+              "Also produce the bounded, read-only revert record: unwound commits, refused commits " +
+              "and dirty files. Recorded, never executed.",
           },
         },
         required: [],
@@ -435,18 +387,16 @@ export function getAllToolDefinitions() {
     {
       name: "handoff_task",
       description:
-        "Record that the current task is handed from this machine to another one. Requires a target " +
-        "machine different from the current one and a non-empty reason: the receiving machine must " +
-        "know why it is taking over. Writing the marker also writes and confirms a checkpoint, so " +
-        "the target can read the marker even if this process dies. After this call, this machine's " +
-        "start_task refuses the task until acknowledge_handover is called on the machine that takes " +
-        "it back.",
+        "Hand the current task from this machine to another one. Requires a different target machine " +
+        "and a non-empty reason. Also writes and confirms a checkpoint, so the target can read the " +
+        "marker even if this process dies. start_task refuses the task here until acknowledge_handover " +
+        "runs on the machine that takes it back.",
       inputSchema: {
         type: "object",
         properties: {
           to: {
             type: "string",
-            description: "Name of the target machine, exactly as recorded in that machine's state (e.g. 'MMCH').",
+            description: "Target machine name, exactly as recorded in its state.",
           },
           reason: {
             type: "string",
@@ -472,7 +422,10 @@ export function getAllToolDefinitions() {
     {
       name: "take_over_task",
       description:
-        "Request a cooperative takeover of a repository whose task is held by a LIVE but idle MCP process. A kernel mutex owned by a live process cannot be stolen safely, so this writes a confirmed request into the holder's lock directory; the holder's heartbeat then drops its own task through the normal terminal path, closing its Zettly Todo and releasing the mutex. Requires the owner PID, a reason, and explicit confirmation. Retry start_task after one heartbeat.",
+        "Request a cooperative takeover of a repository whose task is held by a live but idle MCP " +
+        "process. Writes a confirmed request into the holder's lock directory; its heartbeat then " +
+        "releases the task through the normal path. Requires the owner PID, a reason and explicit " +
+        "confirmation. Retry start_task after one heartbeat.",
       inputSchema: {
         type: "object",
         properties: {
@@ -500,11 +453,9 @@ export function getAllToolDefinitions() {
       name: "fetch_task",
       description:
         "Take a task over from another machine by refreshing that machine's checkpoint over SSH and " +
-        "adopting it into this session. With no 'from' (or 'from' equal to this machine) it is a " +
-        "plain local checkpoint. With 'from' naming another machine, a 'reason' is required: it " +
-        "becomes the handover marker the source machine will read and must stop working from. If the " +
-        "remote refresh fails, the last readable Zettly checkpoint is adopted instead and the result " +
-        "is flagged confirmed:false. An unresolvable machine name is refused, never guessed.",
+        "adopting it here. Without 'from' it is a local checkpoint. With 'from' naming another machine, " +
+        "'reason' is required and becomes the handover marker. An unreadable remote falls back to the " +
+        "last Zettly checkpoint with confirmed:false; an unknown machine is refused.",
       inputSchema: {
         type: "object",
         properties: {
@@ -870,15 +821,14 @@ export function getAllToolDefinitions() {
     {
       name: "complete_task",
       description:
-        "Mark the task as complete after successful commit & push. Resets workflow for next task. " +
-        "Reports what to do next, built from facts this session produced (waived DoD items, skipped " +
-        "tests, new TODOs in the diff, files left uncommitted) plus the 'nextSteps' you supply. " +
-        (isToolAllowedInProfile("next_steps")
-          ? "The recommendations are stored in history and readable later with 'next_steps'."
-          : "The recommendations are stored in history for the next session.") +
+        "Complete the task after a successful commit and push, then reset the workflow. Reports next " +
+        "actions from facts this session produced plus the 'nextSteps' you supply. " +
+        (isToolAllowedInProfile("history")
+          ? "Recommendations stay readable with history { view: 'next_steps' }."
+          : "Recommendations are stored for the next session.") +
         (isToolAllowedInProfile("set_sentry_issue_status")
-          ? " A linked Sentry issue is reported explicitly; it is mutated only when 'resolveSentry' is true or DEVWF_SENTRY_AUTORESOLVE=1 (default off)."
-          : " A linked Sentry issue is reported explicitly and is not mutated by this profile."),
+          ? " A linked Sentry issue is mutated only when 'resolveSentry' is true or DEVWF_SENTRY_AUTORESOLVE=1."
+          : " A linked Sentry issue is reported and never mutated by this profile."),
       inputSchema: {
         type: "object",
         properties: {
@@ -1006,95 +956,85 @@ export function getAllToolDefinitions() {
     {
       name: "run_full_workflow",
       description:
-        "Execute every workflow step in sequence using the provided arguments (mark fixed → tests → run tests → docs → ready check → commit → release → complete).",
+        "Run every workflow step in sequence: mark fixed, tests, run tests, docs, ready check, commit, release, complete.",
       inputSchema: {
         type: "object",
         properties: {
           summary: {
             type: "string",
-            description: "Brief summary recorded when marking the bug/feature as fixed",
+            description: "Summary for mark_bug_fixed.",
           },
           testsPassed: {
             type: "boolean",
-            description: "Whether tests passed (defaults to true)",
+            description: "Whether tests passed. Defaults to true.",
           },
           testCommand: {
             type: "string",
-            description: "Command used to run tests",
+            description: "Command used to run tests.",
           },
           testDetails: {
             type: "string",
-            description: "Additional test output or notes",
+            description: "Optional test output notes.",
           },
           documentationType: {
             type: "string",
             enum: ["PRD", "README", "RELEASE_NOTES", "inline-comments", "API-docs", "changelog", "other"],
-            description: "Type of documentation created",
+            description: "Documentation type.",
           },
           documentationSummary: {
             type: "string",
-            description: "Summary of documentation updates",
+            description: "Summary of documentation updates.",
           },
           documentationFiles: {
             type: "array",
             items: { type: "string" },
             maxItems: 20,
-            description:
-              "Documentation files that actually changed, e.g. ['README.md']. Verified against the working tree. " +
-              "Required whenever source code changed and no documentation file changed: the workflow refuses to run " +
-              "at all rather than stop halfway through at the ready check.",
+            description: "Documentation files that actually changed; verified against the working tree.",
           },
           documentationWaiverReason: {
             type: "string",
             minLength: 5,
             maxLength: 500,
-            description:
-              "Why the documentation does not need updating. The alternative to 'documentationFiles' when the change " +
-              "genuinely alters nothing the documentation describes. Recorded just before the ready check, so it " +
-              "describes code that has already been written.",
+            description: "Why documentation does not need changes, instead of documentationFiles.",
           },
           commitMessage: {
             type: "string",
-            description: "Commit message used for commit_and_push and complete_task",
+            description: "Commit message for commit_and_push and complete_task.",
           },
           branch: {
             type: "string",
-            description: "Optional branch name to push to",
+            description: "Optional branch to push to.",
           },
           releaseCommand: {
             type: "string",
-            description: "Release command executed during perform_release",
+            description: "Release command for perform_release.",
           },
           releaseNotes: {
             type: "string",
-            description: "Optional release notes to record",
+            description: "Optional release notes.",
           },
           dodEvidence: {
             type: "object",
             additionalProperties: { type: "string" },
             description:
-              "Evidence for each open definition-of-done item, keyed by item id and applied just before the ready check, " +
-              "for example { \"dod-1\": \"npm test -> 533 pass\" }. Required whenever an item is still open: the workflow " +
-              "refuses to run at all rather than stop halfway through, because it cannot invent proof. Each value must be " +
-              "at least 5 characters. Items that do not apply must be " +
-              (isToolAllowedInProfile("waive_dod_item")
-                ? "waived with 'waive_dod_item' first."
-                : "excluded with a recorded waiver, which the active profile does not provide."),
+              "Evidence per open DoD item id, at least 5 characters each, applied before the ready check. " +
+              (isToolAllowedInProfile("waive")
+                ? "Items that do not apply must be waived with waive { gate: 'dod' } first."
+                : "Items that do not apply must be waived first, which the active profile does not provide."),
           },
           releaseType: {
             type: "string",
-            description: "Optional release type override (major/minor/patch)",
+            description: "Optional release type: major, minor or patch.",
           },
           preset: {
             type: "string",
-            description: "Optional preset argument for perform_release",
+            description: "Optional preset argument for perform_release.",
           },
           nextSteps: {
             type: "array",
             items: { type: "string" },
             maxItems: 5,
-            description:
-              "Optional follow-ups for the next session, 10-200 characters each, stored with the completed task.",
+            description: "Optional follow-ups for the next session, 10-200 characters each.",
           },
         },
         required: [
@@ -1157,11 +1097,11 @@ export function getAllToolDefinitions() {
           },
           project: {
             type: "string",
-            description: "Optional project name filter, e.g. 'clinic'.",
+            description: "Optional project name filter, e.g. 'demo-app'.",
           },
           host: {
             type: "string",
-            description: "Optional build host filter, e.g. 'mmch'.",
+            description: "Optional build host filter, e.g. 'builder-1'.",
           },
         },
       },
@@ -1175,7 +1115,7 @@ export function getAllToolDefinitions() {
         properties: {
           project: {
             type: "string",
-            description: "Project whose build history is the baseline, e.g. 'clinic'.",
+            description: "Project whose build history is the baseline, e.g. 'demo-app'.",
           },
           target: {
             type: "string",
@@ -1203,19 +1143,19 @@ export function getAllToolDefinitions() {
     {
       name: "recommend_mcp_tools",
       description:
-        "Act as the central discovery index and smart recommender for all MCP servers and tools in our ecosystem (central-gateway, pocketbase, infra-knowledge, notify, zettly, clinic-helper, playwright, gcp, cloudflare, netlify, mermaid). Pass a 'query' or 'projectDir' (or omit to use the active task context) to get ranked MCP server and tool recommendations, or pass 'includeAll: true' to browse the complete ecosystem catalog.",
+        "Discover and rank the MCP servers and tools available to this session. Pass 'query' or 'projectDir' for ranked recommendations, omit both to use the active task, or pass 'includeAll: true' for the complete catalog.",
       inputSchema: {
         type: "object",
         properties: {
           query: {
             type: "string",
             description:
-              "Optional topic, task description, or question to match against the MCP ecosystem index (e.g. 'send Pusher notification and query PocketBase', 'deploy systemd service via SSH', 'run Clinic Paratest'). Defaults to the active task context when omitted.",
+              "Optional topic, task description, or question to match against the MCP ecosystem index (e.g. 'send a notification over the gateway', 'deploy a service via SSH', 'run the full test suite'). Defaults to the active task context when omitted.",
           },
           projectDir: {
             type: "string",
             description:
-              "Optional project directory path to boost project-specific MCP tools (e.g. 'D:/code/clinic'). Defaults to the active session projectDir.",
+              "Optional project directory path to boost project-specific MCP tools (e.g. '/work/example-project'). Defaults to the active session projectDir.",
           },
           limit: {
             type: "number",
@@ -1244,7 +1184,7 @@ export function getAllToolDefinitions() {
           target: {
             type: "string",
             description:
-              "What is being built or executed (e.g. 'Clinic Docker Image v0.2.11 + Trivy Scan', 'Frontend Vite Bundle', 'Paratest Suite').",
+              "What is being built or executed (e.g. 'App Docker Image + Security Scan', 'Frontend Vite Bundle', 'Paratest Suite').",
           },
           buildHost: {
             type: "string",
@@ -1306,7 +1246,7 @@ export function getAllToolDefinitions() {
         additionalProperties: false,
       },
     },
-  ];
+  ].filter((tool) => !removed.has(tool.name)).concat(CONSOLIDATED_TOOL_DEFINITIONS);
 }
 
 /**

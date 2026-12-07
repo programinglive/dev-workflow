@@ -5,7 +5,7 @@
 import { getToolProfile, isToolAllowedInProfile } from "./src/tool-profiles.js";
 
 export const ENGLISH_IMPLEMENTATION_RULE = 'English implementation rule: write new identifiers, comments, docstrings, test descriptions, developer documentation and commit messages in English. User conversation and explicitly localized product text may use the requested language; preserve existing localization.';
-export const FOCUS_WORKFLOW_RULE = 'Focus-first workflow: call get_current_focus and verify the Zettly owner and active focuses before work. Multiple focuses can be active concurrently. If multiple focuses exist, pass the target focusId to start_task; set a new focus with set_focus if needed. Keep tasks within their chosen focus and link the canonical Todo with link_task_to_focus. After complete_task finishes, check whether the linked focus now has 0 open tasks; if all planned work for that focus is done, you MUST call complete_focus with concrete evidence before reporting everything as finished so completed focuses do not linger on the Today dashboard with "Needs Next Action". Never silently merge accounts or attach work to the wrong focus.';
+export const FOCUS_WORKFLOW_RULE = 'Focus-first workflow: call focus { action: "list" } and verify the Zettly owner and active focuses before work. Multiple focuses can be active concurrently. If multiple focuses exist, pass the target focusId to start_task; create a new focus with focus { action: "set" } if needed. Keep tasks within their chosen focus and link the canonical Todo with focus { action: "link" }. After complete_task finishes, check whether the linked focus now has 0 open tasks; if all planned work for that focus is done, you MUST call focus { action: "complete" } with concrete evidence before reporting everything as finished so completed focuses do not linger on the Today dashboard with "Needs Next Action". Never silently merge accounts or attach work to the wrong focus.';
 export const MANDATORY_FLOW_RULE = 'Mandatory Mermaid Flow Design Gate (Token & Scope Lock): Every task MUST define an architecture / logic Mermaid flowchart (flowchart TD / graph TD) representing data or state flow. Supply it directly via mermaidFlow in start_task, or refine it with create_feature_flow before coding. Never write code before the flow is recorded, preventing token waste.';
 export const CLI_FIRST_RULE = 'CLI-First & Headless Architecture: Build business features with headless domain logic first and expose an executable CLI command interface (e.g. Artisan, Commander, Typer, or CLI bin) before or alongside UI components. Presentation layers (web/mobile) must act as thin adapters over CLI/domain capabilities. Include CLI execution verification in your Definition of Done for new features.';
 export const MOBILE_FIRST_WEB_RULE = 'Mobile-First Web Architecture: every web feature MUST be designed and verified for a narrow phone viewport before desktop. Layout and interaction start from a 360-390px viewport; larger breakpoints are progressive enhancements, never the baseline. Touch targets must be at least 44x44px, content must work with one thumb, no horizontal scrolling, and primary actions must be reachable without zooming. Include a phone-viewport verification step in the Definition of Done for web work and record the evidence before claiming completion.';
@@ -32,7 +32,7 @@ const GUIDANCE_RULES = Object.freeze([
   { id: 'english', requires: [], text: ENGLISH_IMPLEMENTATION_RULE },
   {
     id: 'focus-first',
-    requires: ['get_current_focus', 'set_focus', 'link_task_to_focus', 'complete_focus'],
+    requires: ['focus'],
     text: FOCUS_WORKFLOW_RULE,
   },
   { id: 'mermaid-flow', requires: ['start_task', 'create_feature_flow'], text: MANDATORY_FLOW_RULE },
@@ -54,12 +54,12 @@ const OPERATIONAL_SEGMENTS = Object.freeze([
   {
     id: 'mcp-index',
     requires: ['recommend_mcp_tools'],
-    text: "dev-workflow is the central MCP ecosystem index: inspect its automatic 'Recommended MCP Tools' section or call recommend_mcp_tools to discover relevant MCP servers (central-gateway, pocketbase, infra-knowledge, notify, zettly, clinic-helper, playwright, gcp, cloudflare, netlify, mermaid).",
+    text: "dev-workflow is the central MCP ecosystem index: inspect its automatic 'Recommended MCP Tools' section or call recommend_mcp_tools to discover relevant MCP servers and tools.",
   },
   {
     id: 'build-status',
-    requires: ['report_build_status'],
-    text: 'Whenever running a build, test suite, image build, or deployment, call report_build_status so the live monitor displays what is currently being built and on which builder VM/host.',
+    requires: ['build'],
+    text: 'Whenever running a build, test suite, image build, or deployment, call build { action: "status" } so the live monitor displays what is currently being built and on which builder host.',
   },
   {
     id: 'zettly-tracking',

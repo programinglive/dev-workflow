@@ -86,7 +86,7 @@ monitor: it would consume the main session context every tick.
 1. Stop submitting new jobs to `zettly-coding-agent-1`.
 2. Create a Zettly note tagged `status:needs-handover` with the job id and reason.
 3. Remove `assigned:vm` from the Todo, add `assigned:local`, and let
-   Mac/HELLOWORLD/MMCH pick it up.
+   another fleet workstation pick it up.
 4. Release the job lease by clearing its token hash and expiry timestamp before
    local work starts.
 

@@ -2,6 +2,54 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## Unreleased (proposed 4.0.0)
+
+**BREAKING for the default tool profile:** a session without
+`DEVWF_TOOL_PROFILE` and without a recorded profile now starts in `core`
+instead of `full`. Nothing about the gates changes; the smaller profile simply
+does not advertise the optional escape hatches.
+
+### Migration
+
+* **Restore the previous surface:** set `DEVWF_TOOL_PROFILE=full`, or run
+  `devwf setup --profile full`. An unrecognised value now falls back to `core`,
+  so a typo can only expose less than intended.
+* **Add only what you need:** `DEVWF_TOOL_GROUPS=sentry` (or any comma-separated
+  group list) adds groups to the active preset for one shell. Groups are
+  `lifecycle`, `audit`, `code-memory`, `release`, `handoff`, `monitor`,
+  `zettly` and `sentry`; `core`, `standard` and `full` are preset compositions.
+* **Rename mapping:** the old single-purpose names still work in `tools/call`
+  but are hidden from `tools/list` and print a deprecation warning:
+
+  | Removed from `tools/list` | Replace with |
+  |---|---|
+  | `skip_tests`, `skip_release`, `waive_documentation`, `waive_dod_item` | `waive { gate: "tests" \| "release" \| "documentation" \| "dod" }` |
+  | `get_current_focus`, `set_focus`, `link_task_to_focus`, `complete_focus` | `focus { action: "list" \| "set" \| "link" \| "complete" }` |
+  | `report_build_status`, `build_report`, `build_estimate` | `build { action: "status" \| "report" \| "estimate" }` |
+  | `set_plan`, `mark_plan_step` | `plan { action: "set" \| "mark" }` |
+  | `view_history`, `next_steps`, `project_summary` | `history { view: "history" \| "next_steps" \| "summary" }` |
+
+  Each replacement preserves the original preconditions: `waive` keeps the
+  per-gate checks, `history` keeps the old per-view profile ranking.
+
+### Changes
+
+* **Tool catalog:** 66 registered tools became 55. `core` exposes 17, `standard`
+  30 and `full` 55. The lifecycle from `start_task` to `complete_task` is
+  unchanged in `core`.
+* **Schema size:** parameter descriptions and long enums were shortened on
+  `start_task`, `audit`, `run_full_workflow`, `refine_with_ai`,
+  `restart_handshake` and `site_audit`; long behaviour notes moved to
+  `docs/reference/tool-schemas.md`. Names and parameter semantics are unchanged.
+  The full catalog dropped from 55,376 to 41,654 characters.
+* **README:** "Key Benefits" is five claims without version numbers or tool
+  names; monitor authentication and enforcement scope moved into their own
+  section; the release badge follows the latest tag; counts come from
+  `scripts/sync-readme-counts.mjs`, which also guards version drift across
+  `package.json`, `server.json`, `index.js` and the generated web catalog.
+* **Doctor:** marks the active profile `(default)` when neither the environment
+  variable nor the profile file set it, and prints how to switch.
+
 ## [3.4.0](https://github.com/programinglive/dev-workflow/compare/v3.3.0...v3.4.0) (2026-12-02)
 
 **BREAKING for the monitor:** mobile routes require a device token, challenge

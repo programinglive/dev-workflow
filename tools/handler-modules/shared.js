@@ -168,15 +168,15 @@ export function getContinueGuidance(status, profile = getToolProfile()) {
     case "release":
       return (
         "Commit recorded. Execute 'perform_release' with the release command you ran to publish changes" +
-        (isToolAllowedInProfile("skip_release", profile)
-          ? ", or call 'skip_release' with a justification if no release is required."
+        (isToolAllowedInProfile("waive", profile)
+          ? ", or call 'waive' with { gate: \"release\", reason } if no release is required."
           : ".")
       );
     case "ready_to_complete":
       return (
         "Release recorded. Prepare 'nextSteps' (1-5 items, 10-200 characters) when calling 'complete_task' - what should be done next - then close with 'complete_task'." +
-        (isToolAllowedInProfile("next_steps", profile)
-          ? " 'next_steps' shows the stored recommendations in a later session."
+        (isToolAllowedInProfile("history", profile)
+          ? " 'history' with { view: \"next_steps\" } shows the stored recommendations in a later session."
           : "")
       );
     default:
