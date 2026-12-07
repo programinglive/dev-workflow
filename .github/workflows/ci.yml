@@ -60,9 +60,11 @@ jobs:
       web-dir: web
 
   test-macos:
-    # macOS leg on the self-hosted Mac runner (devwf-mac), registered 2026-12-03.
+    # macOS leg. It used to target the self-hosted Mac (devwf-mac), which is a
+    # laptop that sleeps, so runs queued or died mid-job. It now runs on a hosted
+    # macOS image, which keeps the leg deterministic.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, macOS, devwf-mac]
+    runs-on: macos-latest
     timeout-minutes: 45
     env:
       TMPDIR: /tmp
