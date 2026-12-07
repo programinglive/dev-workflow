@@ -43,7 +43,7 @@ import { handleDropTask } from "./tools/handler-modules/commit-handlers.js";
 import { setToolchain } from "./monitor.js";
 import { toolchainOnce, createToolchainProbe } from "./toolchain.js";
 
-export { createCommitMessageParts, determineReleaseTypeFromCommit } from "./commit-helpers.js";
+export { createCommitMessageParts, determineReleaseTypeFromCommit, wrapCommitBodyLine } from "./commit-helpers.js";
 export { containsTestFilesInStatus, workingTreeSummary } from "./git-helpers.js";
 export { createGitFacade } from "./git-facade.js";
 export { WorkflowState } from "./workflow-state.js";

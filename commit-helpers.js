@@ -108,7 +108,7 @@ export function createCommitMessageParts(changes, providedSummary = "") {
   const summaryPaths = changes
     .map((change) => change.path || change.originalPath)
     .filter(Boolean);
-  const generatedSummary = `${commitType}: update ${formatFileList(summaryPaths)}`;
+  const generatedSummary = clampLine(`${commitType}: update ${formatFileList(summaryPaths)}`, COMMIT_MAX_LINE);
   const summary = summaryInput || generatedSummary;
 
   const detailLines = changes
@@ -116,10 +116,70 @@ export function createCommitMessageParts(changes, providedSummary = "") {
     .filter((line) => line && line.trim().length > 0)
     .map((line) => `- ${line}`);
 
+  // Deep repository paths easily exceed commitlint's body-max-line-length (100
+  // for config-conventional). Wrapping here keeps the gate green instead of
+  // turning a long path into a rejected commit after the quality gate passed.
+  const body = detailLines.flatMap((line) => wrapCommitBodyLine(line)).join("\n");
+
   return {
     summary,
-    body: detailLines.join("\n"),
+    body,
   };
+}
+
+// commitlint config-conventional: body-max-line-length = 100, footer-max = 100.
+const COMMIT_MAX_LINE = 100;
+const BODY_CONTINUATION_INDENT = "  ";
+
+/**
+ * Truncate one line to `max` characters, marking the cut with an ellipsis.
+ */
+function clampLine(line, max) {
+  if (line.length <= max) {
+    return line;
+  }
+  return `${line.slice(0, Math.max(0, max - 3))}...`;
+}
+
+/**
+ * Wrap one "- action path" body line so no emitted line exceeds the commitlint
+ * body limit. Continuation lines are indented (which markdown and commitlint
+ * both accept) and long unbroken tokens, such as a very deep path, are split
+ * as a last resort rather than emitted over the limit.
+ */
+export function wrapCommitBodyLine(line, max = COMMIT_MAX_LINE) {
+  if (line.length <= max) {
+    return [line];
+  }
+
+  const words = line.split(" ");
+  const out = [];
+  let current = words[0];
+
+  for (const word of words.slice(1)) {
+    if (current.length + 1 + word.length <= max) {
+      current = `${current} ${word}`;
+      continue;
+    }
+
+    if (current.trim().length > 0) {
+      out.push(current);
+    }
+
+    // A single token that cannot fit after the indent is hard-split.
+    let remainder = word;
+    while (BODY_CONTINUATION_INDENT.length + remainder.length > max) {
+      const room = max - BODY_CONTINUATION_INDENT.length;
+      out.push(`${BODY_CONTINUATION_INDENT}${remainder.slice(0, room)}`);
+      remainder = remainder.slice(room);
+    }
+    current = `${BODY_CONTINUATION_INDENT}${remainder}`;
+  }
+
+  if (current.trim().length > 0) {
+    out.push(current);
+  }
+  return out;
 }
 
 function normalizeCommitHeader(message) {
