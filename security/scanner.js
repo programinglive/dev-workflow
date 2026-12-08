@@ -104,6 +104,14 @@ export function redactText(text) {
   return out+text.slice(cursor);
 }
 
+/**
+ * @zettly-code ZC-DW-SCHEMA-KEY-002
+ * @purpose Scan persisted knowledge for credentials without refusing schema vocabulary.
+ * @bug-fix State writes failed when a repository key such as `root` matched a short runtime value.
+ * @root-cause Property names were scanned with the generic runtime value list, so any common word could look like a credential.
+ * @fix Property names are checked for token shapes only; runtime values match only when at least eight characters long.
+ * @tests tests/security.test.js
+ */
 export function scanSecrets(value) {
   prepareRuntimeSecretScan();
   const findings=[],seen=new WeakSet();

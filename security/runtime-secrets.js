@@ -17,6 +17,14 @@ export function prepareRuntimeSecretScan() {
   }
   scanValues=[...new Set(values)].sort((a,b)=>b.length-a.length);
 }
+/**
+ * @zettly-code ZC-DW-RUNTIME-SECRET-001
+ * @purpose Match runtime credential values inside persisted knowledge.
+ * @bug-fix State objects whose property names are ordinary words were refused with SECRET_CONTENT_DENIED.
+ * @root-cause A hosted Windows image exports a four-character PGPASSWORD, and every occurrence of that value counted as a credential.
+ * @fix Only values of at least eight characters are matched as opaque runtime credentials.
+ * @tests tests/security.test.js
+ */
 export function runtimeSecretSpans(text) {
   const spans=[];
   if(!scanValues)prepareRuntimeSecretScan();
