@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
-## Unreleased (proposed 4.0.0)
+## 4.0.0 (2026-12-08)
 
 **BREAKING for the default tool profile:** a session without
 `DEVWF_TOOL_PROFILE` and without a recorded profile now starts in `core`
