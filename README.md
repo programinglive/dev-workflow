@@ -7,7 +7,7 @@
 > **Let agents write code. Make every change accountable.**  
 > **Local-first, MIT-licensed, zero external accounts required.**
 
-Current release: <!-- VERSION -->3.4.0<!-- /VERSION -->. Per-release details live in the [CHANGELOG](CHANGELOG.md).
+- **Version**: 3.4.0 (tag `v3.4.0`) — current release. Per-release details live in the [CHANGELOG](CHANGELOG.md).
 
 ---
 
