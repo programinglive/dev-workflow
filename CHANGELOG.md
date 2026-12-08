@@ -50,6 +50,20 @@ does not advertise the optional escape hatches.
 * **Doctor:** marks the active profile `(default)` when neither the environment
   variable nor the profile file set it, and prints how to switch.
 
+### Bug Fixes
+
+* **Windows project discovery:** the home directory is now a boundary. A stray
+  `package.json` in `%USERPROFILE%` made every temporary work directory under
+  home resolve to one shared project bucket, so unrelated tasks shared a state
+  file and their locks collided.
+* **Secret scanner false positive:** runtime values shorter than eight
+  characters are no longer matched as opaque credentials, and schema property
+  names are checked only for token shapes. A hosted Windows image exports a
+  four-character database password, which made every state object containing a
+  property named `root` fail with `SECRET_CONTENT_DENIED`.
+* **Windows CI:** the leg runs on a hosted `windows-latest` image as a real gate
+  again after the suite became Windows-green.
+
 ## [3.4.0](https://github.com/programinglive/dev-workflow/compare/v3.3.0...v3.4.0) (2026-12-02)
 
 **BREAKING for the monitor:** mobile routes require a device token, challenge

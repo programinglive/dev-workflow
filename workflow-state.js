@@ -545,22 +545,60 @@ function isRootPath(candidate) {
   return path.parse(resolved).root === resolved;
 }
 
-function findProjectRoot(startDir) {
+/**
+ * Whether two paths resolve to the same filesystem location.
+ *
+ * Uses the same canonicalization as the project identity code so a home
+ * directory reached through a junction, a short 8.3 name (`RUNNER~1`) or a
+ * different drive-letter case still compares equal on Windows.
+ */
+function sameFilesystemPath(a, b) {
+  const canonicalA = canonicalProjectPath(a);
+  const canonicalB = canonicalProjectPath(b);
+  if (!canonicalA || !canonicalB) {
+    return false;
+  }
+  return process.platform === "win32" || process.platform === "darwin"
+    ? canonicalA.toLowerCase() === canonicalB.toLowerCase()
+    : canonicalA === canonicalB;
+}
+
+/**
+ * Nearest ancestor that looks like a project checkout.
+ *
+ * The user's home directory is a BOUNDARY, not a project container: on Windows
+ * `os.tmpdir()` lives under `%USERPROFILE%`, and a stray `package.json` in the
+ * profile (global tooling) made every temporary directory under home resolve to
+ * one shared project bucket. Two unrelated work directories then shared a state
+ * file and locks collided. A directory marker is only honored at or below the
+ * home boundary; when the walk reaches home without finding a project below it,
+ * the caller falls back to the working directory itself.
+ *
+ * `homeDir` is injectable so tests can prove the boundary without depending on
+ * the machine's real profile contents.
+ */
+export function findProjectRoot(startDir, { homeDir = os.homedir() } = {}) {
   if (!startDir) {
     return null;
   }
 
-  let current = path.resolve(startDir);
+  const start = path.resolve(startDir);
+  const home = homeDir ? path.resolve(homeDir) : null;
+  let current = start;
   const { root } = path.parse(current);
 
   while (true) {
-    const hasPackageJson = existsSync(path.join(current, "package.json"));
-    const hasGitDir = existsSync(path.join(current, ".git"));
-    if (hasPackageJson || hasGitDir) {
-      return current;
+    const atHome = home ? sameFilesystemPath(current, home) : false;
+    const startedAtHome = atHome && sameFilesystemPath(start, home);
+    if (!atHome || startedAtHome) {
+      const hasPackageJson = existsSync(path.join(current, "package.json"));
+      const hasGitDir = existsSync(path.join(current, ".git"));
+      if (hasPackageJson || hasGitDir) {
+        return current;
+      }
     }
 
-    if (current === root) {
+    if (current === root || atHome) {
       return null;
     }
 

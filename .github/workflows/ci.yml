@@ -96,19 +96,14 @@ jobs:
         run: npm run ci:build
 
   test-windows:
-    # Windows leg. It used to target the self-hosted MMCH runner (devwf-windows),
-    # which is offline and must not be used for builds, so every run stayed queued
-    # forever. A hosted Windows run shows the suite is not Windows-green yet:
-    # dozens of Windows-only failures (path separators, junctions, mutexes,
-    # project identity). A permanently queued or permanently red leg is not a
-    # gate, so it is skipped until that work lands.
-    #
-    # To re-enable: fix the Windows failures, then delete this `if: false` line.
-    # The job is kept with `runs-on: windows-latest` so enabling it needs no
-    # runner provisioning.
-    if: false
+    # Windows leg on a hosted image. It used to target the self-hosted MMCH
+    # runner (devwf-windows), which is offline and must not be used for builds,
+    # so every run stayed queued forever. The suite is Windows-green now:
+    # project discovery stops at the home directory instead of collapsing
+    # temporary work directories into one bucket, and the secret scanner no
+    # longer treats a short runtime value as matching ordinary schema keys.
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
