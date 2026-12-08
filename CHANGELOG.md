@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## 4.0.1 (2026-12-08)
+
+### Fixes
+
+* **ci:** align the GitHub Release documentation gate with the 55-tool registry shipped in 4.0.0, so tag builds publish the package and create the GitHub release without a false tool-count drift.
+
 ## 4.0.0 (2026-12-08)
 
 **BREAKING for the default tool profile:** a session without
