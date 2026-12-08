@@ -566,6 +566,13 @@ function sameFilesystemPath(a, b) {
 /**
  * Nearest ancestor that looks like a project checkout.
  *
+ * @zettly-code ZC-DW-PROJECT-ROOT-001
+ * @purpose Resolve the project root that selects the state file and the lock.
+ * @bug-fix Unrelated temporary work directories under the profile shared one project bucket and collided.
+ * @root-cause The upward walk treated a stray package.json in the home directory as a project marker.
+ * @fix Stop the walk at the home boundary unless the caller starts there; homeDir is injectable for tests.
+ * @tests tests/project-root-home-boundary.test.js
+ *
  * The user's home directory is a BOUNDARY, not a project container: on Windows
  * `os.tmpdir()` lives under `%USERPROFILE%`, and a stray `package.json` in the
  * profile (global tooling) made every temporary directory under home resolve to
