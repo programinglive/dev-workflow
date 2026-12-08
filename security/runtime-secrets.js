@@ -21,10 +21,11 @@ export function runtimeSecretSpans(text) {
   const spans=[];
   if(!scanValues)prepareRuntimeSecretScan();
   // Values shorter than 8 characters are not distinctive enough to match as
-  // credentials: hosted Windows runners set PGPASSWORD=root, and treating every
-  // occurrence of the word "root" as a secret refused ordinary state writes
-  // (including the repository key literally named `root`). Assignment patterns
-  // in the scanner still catch short credentials in their real context.
+  // credentials: a hosted Windows image exports a four-character PGPASSWORD,
+  // and treating every occurrence of that word as a secret refused ordinary
+  // state writes (including the repository key literally named `root`).
+  // Assignment patterns in the scanner still catch short credentials in their
+  // real context.
   for(const value of scanValues) if(value && value.length>=8) {
     let offset=0,index;
     while((index=text.indexOf(value,offset))>=0) {

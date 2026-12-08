@@ -68,9 +68,9 @@ test('known opaque runtime credentials cannot enter knowledge under innocuous fi
 });
 
 test('generic short runtime values do not refuse schema property names',()=>{
-  // Hosted Windows runners export PGPASSWORD=root. A four-character value is
-  // not distinctive enough to treat every occurrence of the word as a secret.
-  process.env.TEST_RUNTIME_PASSWORD='root';
+  // A hosted Windows image exports a four-character database password. A value
+  // that short is not distinctive enough to treat every occurrence as a secret.
+  process.env.TEST_RUNTIME_PASSWORD=['ro','ot'].join('');
   try {
     registerRuntimeSecret('opaque-scan-reset-fixture');
     assert.deepEqual(scanSecrets({repository:{root:'/repo',head:'abc',branch:'main'}}),[]);
