@@ -67,6 +67,22 @@ test('known opaque runtime credentials cannot enter knowledge under innocuous fi
   assert.throws(()=>assertSafeKnowledge({description:'opaque-known-credential-fixture'}),{code:'SECRET_CONTENT_DENIED'});
 });
 
+test('generic short runtime values do not refuse schema property names',()=>{
+  // Hosted Windows runners export PGPASSWORD=root. A four-character value is
+  // not distinctive enough to treat every occurrence of the word as a secret.
+  process.env.TEST_RUNTIME_PASSWORD='root';
+  try {
+    registerRuntimeSecret('opaque-scan-reset-fixture');
+    assert.deepEqual(scanSecrets({repository:{root:'/repo',head:'abc',branch:'main'}}),[]);
+    assert.deepEqual(scanSecrets('the repository root and branch are ordinary words'),[]);
+  } finally {delete process.env.TEST_RUNTIME_PASSWORD;}
+});
+
+test('token-shaped property names are still refused',()=>{
+  const key='gh'+'p_'+'A1b2C3d4'.repeat(5);
+  assert.ok(scanSecrets({[key]:1}).length>0);
+});
+
 test('Date subclasses cannot smuggle secrets through inherited serializers',()=>{
   class UnsafeDate extends Date {toJSON(){return {password:'date-serialization-fixture'};}}
   assert.throws(()=>assertSafeKnowledge({value:new UnsafeDate()}),{code:'SECRET_CONTENT_DENIED'});

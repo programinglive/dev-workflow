@@ -62,10 +62,10 @@ export function entropy(value) {
   return Object.values(counts).reduce((sum,n)=>sum-(n/value.length)*Math.log2(n/value.length),0);
 }
 
-export function secretSpans(text) {
+export function secretSpans(text, { runtime = true } = {}) {
   if(isSecretReference(text)) return [];
   const references=[...text.matchAll(/\b[a-z-]+:\/\/[^\s,"'<>]+/g)].filter(m=>isSecretReference(m[0])).map(m=>[m.index,m.index+m[0].length]);
-  const found=runtimeSecretSpans(text);
+  const found=runtime ? runtimeSecretSpans(text) : [];
   for (const [type,re,group] of patterns) {
     re.lastIndex=0;
     for(const match of text.matchAll(re)) {
@@ -108,15 +108,15 @@ export function scanSecrets(value) {
   prepareRuntimeSecretScan();
   const findings=[],seen=new WeakSet();
   const add=(type,location,severity='high')=>findings.push({type,location:redactText(location),severity,sanitized_preview:REDACTED,suggested_secret_ref:'env://REQUIRED_CREDENTIAL'});
-  function visit(item,location='$',depth=0) {
+  function visit(item,location='$',depth=0,{scanRuntime=true}={}) {
     if(depth>64) { add('inspection_limit',location); return; }
     if(typeof item==='function' || typeof item==='symbol') {add('executable_knowledge',location);return;}
     if(typeof item==='string') {
       const trimmed=item.trim();
       if(trimmed.startsWith('{')||trimmed.startsWith('[')) {
-        try {visit(JSON.parse(item),location,depth+1);return;} catch { /* scan text */ }
+        try {visit(JSON.parse(item),location,depth+1,{scanRuntime});return;} catch { /* scan text */ }
       }
-      for(const span of secretSpans(item)) add(span.type,`${location}:line ${item.slice(0,span.start).split('\n').length}`,span.severity);
+      for(const span of secretSpans(item,{runtime:scanRuntime})) add(span.type,`${location}:line ${item.slice(0,span.start).split('\n').length}`,span.severity);
     } else if(item && typeof item==='object') {
       if(seen.has(item)) return; seen.add(item);
       const prototype=Object.getPrototypeOf(item);
@@ -124,7 +124,11 @@ export function scanSecrets(value) {
       if(item instanceof Error) visit(item.message,`${location}.message`,depth+1);
       for(const [key,descriptor] of Object.entries(Object.getOwnPropertyDescriptors(item))) {
         const childLocation=`${location}.${redactText(key)}`;
-        visit(key,`${location}.[key]`,depth+1);
+        // Property names are schema vocabulary (`root`, `head`, `branch`), not
+        // user content. Generic runtime env values such as PGPASSWORD=root would
+        // otherwise refuse every state object that uses those names. Real
+        // credential shapes in a key are still caught by the pattern scanner.
+        visit(key,`${location}.[key]`,depth+1,{scanRuntime:false});
         if(!('value' in descriptor)) {add('uninspectable_property',childLocation);continue;}
         const child=descriptor.value;
         if(isSensitiveKey(key) && !isSafeValue(child) && !isWorkflowSessionField(key,child)) add('sensitive_field',childLocation);

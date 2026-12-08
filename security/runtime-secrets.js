@@ -20,11 +20,15 @@ export function prepareRuntimeSecretScan() {
 export function runtimeSecretSpans(text) {
   const spans=[];
   if(!scanValues)prepareRuntimeSecretScan();
-  for(const value of scanValues) if(value) {
+  // Values shorter than 8 characters are not distinctive enough to match as
+  // credentials: hosted Windows runners set PGPASSWORD=root, and treating every
+  // occurrence of the word "root" as a secret refused ordinary state writes
+  // (including the repository key literally named `root`). Assignment patterns
+  // in the scanner still catch short credentials in their real context.
+  for(const value of scanValues) if(value && value.length>=8) {
     let offset=0,index;
     while((index=text.indexOf(value,offset))>=0) {
-      const before=text[index-1]||'',after=text[index+value.length]||'';
-      if(value.length>=8 || (!/[A-Za-z0-9_]/.test(before) && !/[A-Za-z0-9_]/.test(after))) spans.push({start:index,end:index+value.length,type:'known_runtime_credential',severity:'high'});
+      spans.push({start:index,end:index+value.length,type:'known_runtime_credential',severity:'high'});
       offset=index+value.length;
     }
   }
