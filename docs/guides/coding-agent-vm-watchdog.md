@@ -1,6 +1,8 @@
 # Coding-Agent VM Watchdog and Local Monitor
 
-Fail-fast detection for the Zettly outbound coding-agent worker on
+> **Retired / Paused since 2026-12-10.** The GCE pilot VM `zettly-coding-agent-1` and all its supporting GCP resources in `phrasal-ground-377312` (`zettly-agent-vpc`, `zettly-agent-subnet`, `zettly-agent-nat`, `zettly-agent-router`, `zettly-agent-allow-iap-ssh`, WIF pool `zettly-agent-github`, custom role `zettlyAgentReleaseDeployer`, service accounts, and `zettly-agent-*` secrets) were **permanently deleted** on 2026-12-10 while the owner redesigns the automated-development concept. Do not run `npm run agent-monitor` or SSH to `zettly-coding-agent-1`. This guide and `scripts/zettly-agent-monitor.mjs` remain for historical reference until a new worker host is provisioned.
+
+Fail-fast detection for the former Zettly outbound coding-agent worker on
 `zettly-coding-agent-1` (GCP project `phrasal-ground-377312`).
 
 ## Why
