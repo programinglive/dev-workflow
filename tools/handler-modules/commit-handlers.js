@@ -29,6 +29,22 @@ import { inspectFocusCompletionStatus, formatFocusClosureGuidance } from "../../
 import { autoResolveLinkedSentryIssue } from "./integration-handlers.js";
 
 /**
+ * @zettly-code ZC-DW-GOV-POSTPUSH-001
+ * @purpose Resolve the git base ref for governance diff collection so files already committed during the task are included alongside working-tree status.
+ * @bug-fix complete_task failed with DOCUMENTATION_EVIDENCE_INVALID after commit_and_push whenever unrelated untracked/dirty files remained in the working tree.
+ * @root-cause commit-handlers.js called collectGitContext(projectDir) without a baseRef, so changedPaths only read git status --porcelain and missed documentation files already committed by the task.
+ * @fix Pass state.checkpoint.baseSha (or `${state.lastCommitSha}^` fallback) as baseRef to collectGitContext in complete_task and force_complete_task.
+ * @tests tests/governance-policies.test.js
+ */
+function resolveGovernanceBaseRef(state) {
+  const baseSha = typeof state?.checkpoint?.baseSha === "string" ? state.checkpoint.baseSha.trim() : "";
+  if (baseSha) return baseSha;
+  const lastCommitSha = typeof state?.lastCommitSha === "string" ? state.lastCommitSha.trim() : "";
+  if (lastCommitSha) return `${lastCommitSha}^`;
+  return "";
+}
+
+/**
  * Release the canonical worktree mutex when a task reaches a terminal state.
  *
  * start_task acquires the mutex and binds it to WorkflowState, but the terminal
@@ -790,7 +806,10 @@ export async function handleCompleteTask(args, workflowState, context = {}) {
 
   // Central governance gate: enforce CLI-First and Documentation-as-Code policies.
   if (dodState.governance && !context?.skipGovernanceGate) {
-    const govInput = context?.governanceInput || (deploymentGateProjectDir ? collectGitContext(deploymentGateProjectDir) : {});
+    const govBaseRef = resolveGovernanceBaseRef(dodState);
+    const govInput =
+      context?.governanceInput ||
+      (deploymentGateProjectDir ? collectGitContext(deploymentGateProjectDir, govBaseRef) : {});
     const govCheck = evaluateGovernanceGate({
       state: dodState,
       changedPaths: govInput.changedPaths || [],
@@ -956,7 +975,9 @@ export async function handleForceCompleteTask(args, workflowState, context = {})
   let approvalTicket = "";
   if (workflowState.state.governance && !context?.skipGovernanceGate) {
     const projectDir = workflowState.state.projectDir || getActiveProjectDir() || "";
-    const govInput = context?.governanceInput || (projectDir ? collectGitContext(projectDir) : {});
+    const govBaseRef = resolveGovernanceBaseRef(workflowState.state);
+    const govInput =
+      context?.governanceInput || (projectDir ? collectGitContext(projectDir, govBaseRef) : {});
     const govCheck = evaluateGovernanceGate({
       state: workflowState.state,
       changedPaths: govInput.changedPaths || [],

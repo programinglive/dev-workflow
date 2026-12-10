@@ -733,3 +733,88 @@ test("Security regressions: governanceMode cannot downgrade, deleted docs fail, 
   assert.equal(ciPass.exitCode, 0);
   assert.equal(ciPass.gateResult, "PASS");
 });
+
+test("Regression: complete_task includes committed task docs in governance diff when unrelated untracked files exist", async () => {
+  const prevGovMode = process.env.DEVWF_GOVERNANCE_MODE;
+  process.env.DEVWF_GOVERNANCE_MODE = "enforce";
+  try {
+  const repo = makeTempGitRepo();
+  const baseSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).trim();
+  const ws = makeWorkflowState(repo);
+
+  await handleStartTask(
+    {
+      description: "Fix post-push governance diff check when unrelated untracked files exist",
+      type: "bugfix",
+      projectDir: repo,
+      definitionOfDone: ["Guide updated and committed cleanly"],
+      plan: ["Update guide", "Commit and close task"],
+    },
+    ws,
+    { skipZettlySync: true }
+  );
+
+  // Leave an unrelated foreign untracked file in the working tree (simulating another session).
+  mkdirSync(path.join(repo, "docs/operations"), { recursive: true });
+  writeFileSync(path.join(repo, "docs/operations/foreign-untracked.md"), "# Old note\n\nUnrelated session note.\n");
+
+  // Create our task's documentation file, register it, then commit it so it leaves git status.
+  mkdirSync(path.join(repo, "docs/guides"), { recursive: true });
+  writeFileSync(path.join(repo, "docs/guides/task-doc.md"), validDocBody());
+
+  ws.state.featureFlowCreated = true;
+  ws.state.bugFixed = true;
+  ws.state.testsCreated = true;
+  ws.state.testsPassed = true;
+  await ws.save();
+
+  const docRes = await handleCreateDocumentation(
+    {
+      documentationType: "other",
+      summary: "Documented the post-push governance fix.",
+      files: ["docs/guides/task-doc.md"],
+    },
+    ws,
+    {
+      skipZettlySync: true,
+      git: {
+        getStatusOutput: async () => "?? docs/guides/task-doc.md\n?? docs/operations/foreign-untracked.md\n",
+      },
+    }
+  );
+  assert.ok(docRes.content[0].text.startsWith("✅"), docRes.content[0].text);
+
+  await handleMarkDodItem(
+    { id: "dod-1", evidence: "docs/guides/task-doc.md updated and committed cleanly." },
+    ws,
+    { skipZettlySync: true }
+  );
+
+  execFileSync("git", ["add", "docs/guides/task-doc.md"], { cwd: repo });
+  execFileSync("git", ["commit", "-q", "-m", "docs: add task guide"], { cwd: repo });
+  const headSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).trim();
+
+  // Simulate post-commit_and_push state: committed docs are no longer in git status,
+  // while docs/operations/foreign-untracked.md remains untracked.
+  ws.state.phase = "released";
+  ws.state.committedAndPushed = true;
+  ws.state.released = true;
+  ws.state.releaseSkipped = true;
+  ws.state.releaseSkipReason = "Docs-only task";
+  ws.state.lastCommitSha = headSha;
+  ws.state.checkpoint = { ...(ws.state.checkpoint || {}), baseSha };
+  await ws.save();
+
+  const res = await handleCompleteTask(
+    { commitMessage: "docs: add task guide" },
+    ws,
+    { skipZettlySync: true }
+  );
+  const text = res.content[0].text;
+  assert.doesNotMatch(text, /DOCUMENTATION_EVIDENCE_INVALID/);
+  assert.match(text, /Task completed/);
+  } finally {
+    if (prevGovMode === undefined) delete process.env.DEVWF_GOVERNANCE_MODE;
+    else process.env.DEVWF_GOVERNANCE_MODE = prevGovMode;
+  }
+});
