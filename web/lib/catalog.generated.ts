@@ -2333,6 +2333,10 @@ export const GENERATED_CATALOG = {
   },
   "changelogEntries": [
     {
+      "version": "4.0.2",
+      "date": "2026-12-11"
+    },
+    {
       "version": "4.0.1",
       "date": "2026-12-08"
     },
@@ -2350,10 +2354,6 @@ export const GENERATED_CATALOG = {
     },
     {
       "version": "3.2.0",
-      "date": ""
-    },
-    {
-      "version": "3.1.5",
       "date": ""
     }
   ]
