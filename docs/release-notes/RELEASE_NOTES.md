@@ -1,3 +1,7 @@
+## 4.0.2 - 2026-12-11
+
+**Governance and test isolation.** The documentation gate now evaluates only the task's own changed paths, so another session's commits or pre-existing dirty files no longer demand documentation on a clean tree. The test suite also runs against a throwaway project repository, so `npm test` passes while a live MCP session holds the worktree mutex on Windows.
+
 ## 4.0.1 - 2026-12-08
 
 **Release tooling.** The GitHub Release documentation gate now expects the 55-tool registry shipped in 4.0.0. Tag builds publish the npm package and create the GitHub release without a false tool-count drift.

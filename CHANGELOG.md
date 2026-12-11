@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## 4.0.2 (2026-12-11)
+
+### Fixes
+
+* **governance:** scope the documentation gate to task-owned paths, so sibling-session commits and pre-existing dirty files no longer trigger DOCUMENTATION_EVIDENCE_INVALID on a clean task tree.
+* **tests:** isolate the suite project from the live worktree mutex, so `npm test` passes next to an active MCP session on Windows.
+
 ## 4.0.1 (2026-12-08)
 
 ### Fixes
