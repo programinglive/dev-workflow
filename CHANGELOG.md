@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [4.0.3](https://github.com/programinglive/dev-workflow/compare/v4.0.2...v4.0.3) (2026-12-11)
+
+
+### ✨ Features
+
+* **release:** sync every versioned artifact on bump ([218305b](https://github.com/programinglive/dev-workflow/commit/218305bf02c88afaa2c8d958110e21c0317a9255))
+
 ## 4.0.2 (2026-12-11)
 
 ### Fixes

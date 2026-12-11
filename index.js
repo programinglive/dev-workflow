@@ -57,7 +57,7 @@ const __filename = fileURLToPath(import.meta.url);
 export const server = new Server(
   {
     name: "@programinglive/dev-workflow",
-    version: "4.0.2",
+    version: "4.0.3",
   },
   {
     capabilities: {
