@@ -35,6 +35,7 @@ const originalOpencodeSession = process.env.OPENCODE_SESSION_ID;
 const originalStateFile = process.env.DEV_WORKFLOW_STATE_FILE;
 const originalUserId = process.env.DEV_WORKFLOW_USER_ID;
 const originalDbPath = process.env.DEV_WORKFLOW_DB_PATH;
+const originalProjectDir = process.env.WORKFLOW_PROJECT_DIR;
 
 async function withProject(callback) {
   const projectRoot = await mkdtemp(path.join(tmpdir(), "session-meta-"));
@@ -48,6 +49,7 @@ async function withProject(callback) {
     process.env.DEV_WORKFLOW_DB_PATH = path.join(tmpdir(), `session-meta-tests-${process.pid}.db`);
   }
   delete process.env.DEV_WORKFLOW_STATE_FILE;
+  delete process.env.WORKFLOW_PROJECT_DIR;
   delete process.env.OPENCODE_SESSION_ID;
   delete process.env.DEV_WORKFLOW_SESSION_ID;
   process.env.DEV_WORKFLOW_USER_ID = "user-test";
@@ -63,6 +65,7 @@ async function withProject(callback) {
       ["OPENCODE_SESSION_ID", originalOpencodeSession],
       ["DEV_WORKFLOW_STATE_FILE", originalStateFile],
       ["DEV_WORKFLOW_DB_PATH", originalDbPath],
+      ["WORKFLOW_PROJECT_DIR", originalProjectDir],
     ]) {
       if (value === undefined) delete process.env[name];
       else process.env[name] = value;
