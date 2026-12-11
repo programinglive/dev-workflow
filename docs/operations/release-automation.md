@@ -54,3 +54,7 @@ node scripts/sync-release-metadata.mjs           # write missing updates
 `--check` is the cheap pre-flight for CI or a manual review. It does not run the
 web generators; it verifies the version values that the generators derive from
 `package.json`.
+
+## First automated release
+
+v4.0.3 (2026-12-11, commit `58c8c92`) is the first release produced by this flow. Its release commit already contained `server.json`, `index.js`, the web catalog and version files, the README marker and the release notes at 4.0.3, and `npm run release:patch` finished with `Release v4.0.3 complete`.
