@@ -815,6 +815,8 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
 
         workflowState.state.currentPhase = "coding";
         workflowState.state.taskStartedAt = new Date().toISOString();
+        workflowState.state.taskCommittedPaths = [];
+        workflowState.state.lastCommitSha = "";
         workflowState.state.classification = classify(args);
         workflowState.state.taskDescription = args.description;
         workflowState.state.machine = String(

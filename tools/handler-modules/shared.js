@@ -9,6 +9,7 @@ import { fileURLToPath } from "url";
 import { sanitize } from '../../security/sanitizer.js';
 import { parseStatusEntries as defaultParseStatusEntries } from "../../git-helpers.js";
 import { getToolProfile, isToolAllowedInProfile } from "../../src/tool-profiles.js";
+import { isDocumentationPath, pathKey } from "./docs.js";
 
 export const PROJECT_SUMMARY_FILENAME = "project-summary.json";
 
@@ -275,31 +276,54 @@ export async function loadDocGateInputs({ workflowState, git } = {}) {
     changedPaths = [];
   }
 
-  // Include files already committed during this task (e.g., when a release script
-  // or prior commit already committed CHANGELOG.md / RELEASE_NOTES.md / README.md).
-  if (state.taskStartedAt && typeof git.getCommittedFilesSince === "function") {
-    try {
-      const committedSinceStart = await git.getCommittedFilesSince(state.taskStartedAt);
-      if (Array.isArray(committedSinceStart) && committedSinceStart.length > 0) {
-        changedPaths = Array.from(new Set([...changedPaths, ...committedSinceStart.filter(Boolean)]));
-      }
-    } catch {
-      // Ignore committed-files lookup failure
+  // Only paths recorded by commit_and_push belong to this task. A time-based
+  // `getCommittedFilesSince(taskStartedAt)` scan is unsafe on a shared branch:
+  // another session's commit lands in the same window and the documentation
+  // gate starts reporting files this task never touched.
+  const taskCommittedPaths = Array.isArray(state.taskCommittedPaths)
+    ? state.taskCommittedPaths
+    : [];
+  if (taskCommittedPaths.length > 0) {
+    changedPaths = Array.from(
+      new Set([...changedPaths, ...taskCommittedPaths.map((p) => String(p ?? "").trim()).filter(Boolean)]),
+    );
+  }
+
+  // Declared documentation is explicit evidence. Count it unless it was already
+  // dirty before the task started; create_documentation has already verified it.
+  const dirtyKeys = new Set(
+    dirtyAtStart.map((entry) => pathKey(entry?.path ?? entry)).filter(Boolean),
+  );
+  for (const file of declaredFiles) {
+    const candidate = String(file ?? "").trim();
+    if (candidate && isDocumentationPath(candidate) && !dirtyKeys.has(pathKey(candidate))) {
+      changedPaths.push(candidate);
     }
   }
 
-  // If working tree is clean and no task-window commits were found, fall back to
-  // files changed in HEAD so post-commit documentation recording does not deadlock.
-  if (changedPaths.length === 0 && typeof git.getHeadChangedFiles === "function") {
+  // A clean tree after a successful commit can still describe the task through
+  // HEAD, but only when HEAD is the commit this task actually pushed. If another
+  // session committed after us, HEAD is unrelated and must be ignored.
+  if (
+    changedPaths.length === 0 &&
+    state.lastCommitSha &&
+    typeof git.getHeadSha === "function" &&
+    typeof git.getHeadChangedFiles === "function"
+  ) {
     try {
-      const headFiles = await git.getHeadChangedFiles();
-      if (Array.isArray(headFiles) && headFiles.length > 0) {
-        changedPaths = Array.from(new Set(headFiles.filter(Boolean)));
+      const head = String((await git.getHeadSha()) || "").trim();
+      if (head && head === String(state.lastCommitSha).trim()) {
+        const headFiles = await git.getHeadChangedFiles();
+        if (Array.isArray(headFiles) && headFiles.length > 0) {
+          changedPaths = Array.from(new Set(headFiles.filter(Boolean)));
+        }
       }
     } catch {
       // Ignore HEAD changed-files lookup failure
     }
   }
+
+  changedPaths = Array.from(new Set(changedPaths.filter(Boolean)));
 
   let toplevel = "";
   try {
@@ -311,4 +335,39 @@ export async function loadDocGateInputs({ workflowState, git } = {}) {
   const { hasDocumentation, readmePath } = detectDocumentation(toplevel);
 
   return { changedPaths, dirtyAtStart, declaredFiles, hasDocumentation, readmePath, available: true };
+}
+
+/**
+ * Governance input restricted to the work this task actually owns.
+ *
+ * `collectGitContext` reads the whole working tree, including files another
+ * session left dirty. complete_task must not demand documentation for those.
+ */
+export function taskOwnedGovernanceInput(state, govInput = {}, committedCtx = null) {
+  const dirty = new Set(
+    (Array.isArray(state?.dirtyAtStart) ? state.dirtyAtStart : [])
+      .map((entry) => pathKey(entry?.path ?? entry))
+      .filter(Boolean),
+  );
+  const taskPaths = Array.isArray(state?.taskCommittedPaths) ? state.taskCommittedPaths : [];
+  const docs = Array.isArray(state?.documentationFiles) ? state.documentationFiles : [];
+  const workingPaths = (Array.isArray(govInput.changedPaths) ? govInput.changedPaths : []).filter(
+    (entry) => !dirty.has(pathKey(entry)),
+  );
+  // The baseRef diff is useful for documentation committed during the task, but
+  // it also contains other sessions' source commits. Keep only its docs.
+  const committedDocs = (Array.isArray(committedCtx?.changedPaths) ? committedCtx.changedPaths : [])
+    .filter((entry) => isDocumentationPath(entry));
+  const changedPaths = Array.from(
+    new Set(
+      [...workingPaths, ...committedDocs, ...taskPaths, ...docs]
+        .map((entry) => String(entry ?? "").trim())
+        .filter(Boolean),
+    ),
+  );
+  const docContents = {
+    ...(committedCtx?.docContents || {}),
+    ...(govInput.docContents || {}),
+  };
+  return { ...govInput, changedPaths, docContents };
 }

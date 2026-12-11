@@ -7,7 +7,7 @@
  * @purpose Handle commit_and_push, complete_task, force_complete_task, and drop_task lifecycle transitions including automatic Sentry issue resolution on task completion.
  * @invariant Enforce DoD, deployment, and governance gates before completing a task; auto-resolve any linked Sentry issue before closing the Zettly Todo and resetting state.
  */
-import { textResponse, isReleaseSatisfied, formatChecklist } from "./shared.js";
+import { textResponse, isReleaseSatisfied, formatChecklist, taskOwnedGovernanceInput } from "./shared.js";
 import { handleReadyCheck } from "./status-handlers.js";
 import { openItems, renderChecklist, renderOutstanding, summarize } from "./dod.js";
 import { containsTestFilesInStatus, parseStatusEntries } from "../../git-helpers.js";
@@ -633,6 +633,17 @@ export async function handleCommitAndPush(args, context) {
     );
   }
 
+  // Exact paths this invocation staged. The documentation gate must use these
+  // task-owned paths, not every commit that landed after start_task.
+  const foreignPathsForCommit = new Set(foreignDirty.map((entry) => entry.path));
+  const committedPaths = args.includeForeign === true
+    ? parseStatusEntries(statusOutput).map((entry) => entry.path).filter(Boolean)
+    : stagePaths.length > 0
+      ? stagePaths.slice()
+      : parseStatusEntries(statusOutput)
+          .map((entry) => entry.path)
+          .filter((entryPath) => !foreignPathsForCommit.has(entryPath));
+
   const stagedChanges = await git.getStagedChanges();
   const { summary: generatedSummary, body: commitBody } = utils.createCommitMessageParts(
     stagedChanges,
@@ -690,6 +701,12 @@ export async function handleCommitAndPush(args, context) {
   // membaca HEAD - yang setelah perform_release adalah commit versi, bukan
   // commit task, sehingga sinyal TODO dan ukuran diff menunjuk hal yang salah.
   workflowState.state.lastCommitSha = pushed.head;
+  workflowState.state.taskCommittedPaths = Array.from(
+    new Set([
+      ...(Array.isArray(workflowState.state.taskCommittedPaths) ? workflowState.state.taskCommittedPaths : []),
+      ...committedPaths,
+    ]),
+  );
   workflowState.state.currentPhase = isReleaseSatisfied(workflowState.state) ? "ready_to_complete" : "release";
   await workflowState.save();
 
@@ -807,9 +824,14 @@ export async function handleCompleteTask(args, workflowState, context = {}) {
   // Central governance gate: enforce CLI-First and Documentation-as-Code policies.
   if (dodState.governance && !context?.skipGovernanceGate) {
     const govBaseRef = resolveGovernanceBaseRef(dodState);
-    const govInput =
+    const govInput = taskOwnedGovernanceInput(
+      dodState,
       context?.governanceInput ||
-      (deploymentGateProjectDir ? collectGitContext(deploymentGateProjectDir, govBaseRef) : {});
+        (deploymentGateProjectDir ? collectGitContext(deploymentGateProjectDir) : {}),
+      !context?.governanceInput && deploymentGateProjectDir
+        ? collectGitContext(deploymentGateProjectDir, govBaseRef)
+        : null,
+    );
     const govCheck = evaluateGovernanceGate({
       state: dodState,
       changedPaths: govInput.changedPaths || [],
@@ -976,8 +998,11 @@ export async function handleForceCompleteTask(args, workflowState, context = {})
   if (workflowState.state.governance && !context?.skipGovernanceGate) {
     const projectDir = workflowState.state.projectDir || getActiveProjectDir() || "";
     const govBaseRef = resolveGovernanceBaseRef(workflowState.state);
-    const govInput =
-      context?.governanceInput || (projectDir ? collectGitContext(projectDir, govBaseRef) : {});
+    const govInput = taskOwnedGovernanceInput(
+      workflowState.state,
+      context?.governanceInput || (projectDir ? collectGitContext(projectDir) : {}),
+      !context?.governanceInput && projectDir ? collectGitContext(projectDir, govBaseRef) : null,
+    );
     const govCheck = evaluateGovernanceGate({
       state: workflowState.state,
       changedPaths: govInput.changedPaths || [],
