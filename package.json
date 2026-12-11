@@ -74,7 +74,7 @@
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",
     "@commitlint/config-conventional": "^21.2.4",
-    "@programinglive/commiter": "^1.5.1",
+    "@programinglive/commiter": "^1.6.2",
     "@types/node": "^26.6.6",
     "autoprefixer": "^10.6.2",
     "cross-env": "^10.1.0",
@@ -87,6 +87,9 @@
   },
   "standard-version": {
     "releaseCommitMessageFormat": "chore(release): {{currentTag}} 🚀",
+    "scripts": {
+      "postbump": "node scripts/sync-release-metadata.mjs"
+    },
     "types": [
       {
         "type": "feat",
@@ -136,7 +139,14 @@
   },
   "commiter": {
     "release": {
-      "branch": "main"
+      "branch": "main",
+      "additionalFiles": [
+        "server.json",
+        "index.js",
+        "web/lib/catalog.generated.ts",
+        "web/lib/version.generated.ts",
+        "web/lib/how-to-use-data.ts"
+      ]
     }
   }
 }
