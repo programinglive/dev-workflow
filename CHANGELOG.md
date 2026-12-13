@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [4.0.5](https://github.com/programinglive/dev-workflow/compare/v4.0.4...v4.0.5) (2026-12-13)
+
+
+### 🐛 Bug Fixes
+
+* **release:** isolate release command from device config ([a1a5c2a](https://github.com/programinglive/dev-workflow/commit/a1a5c2a0bb905c4d8d9698d8aadb4681bbe42f0a))
+
 ### [4.0.4](https://github.com/programinglive/dev-workflow/compare/v4.0.3...v4.0.4) (2026-12-13)
 
 
