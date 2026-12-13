@@ -12,6 +12,21 @@ import { acquireReleaseLock, releaseReleaseLock, readReleaseLock } from "../rele
 import { checkActivePipelinesBeforeRelease } from "../pipeline-guard.js";
 
 /**
+ * @zettly-code DWF-RELEASE-ENV-001
+ * @purpose Keep device-level optional config out of the release command, so the internal test run uses repository defaults.
+ * @bug-fix perform_release inherited device-level DEVWF config into npm test, so release verification depended on the operator's machine.
+ * @root-cause exec(finalCommand) ran without an env override, and the MCP process carries DEVWF_MCP_INDEX_CONFIG from the client configuration.
+ * @fix Pass releaseEnvironmentForVerification() to exec so optional device config is stripped while unrelated variables remain.
+ */
+export function releaseEnvironmentForVerification(env = process.env) {
+  const sanitized = { ...env };
+  for (const key of ["DEVWF_MCP_INDEX_CONFIG", "DEVWF_REPO_SLUG_MAP", "DWF_TEST_CONFIG"]) {
+    delete sanitized[key];
+  }
+  return sanitized;
+}
+
+/**
  * Label repo yang dipakai, untuk ditampilkan di laporan.
  *
  * Sama seperti di commit-handlers: laporan harus menyebut repo yang benar-benar
@@ -881,7 +896,7 @@ export async function handlePerformRelease(args, context) {
   const tagBefore = await safeExecStdout(exec, "git describe --tags --abbrev=0");
 
   try {
-    await exec(finalCommand);
+    await exec(finalCommand, { env: releaseEnvironmentForVerification() });
   } catch (error) {
     return textResponse(
       `❌ Release command failed:\n\n${error.stderr || error.stdout || error.message}`

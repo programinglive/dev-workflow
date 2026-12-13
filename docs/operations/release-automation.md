@@ -55,6 +55,19 @@ node scripts/sync-release-metadata.mjs           # write missing updates
 web generators; it verifies the version values that the generators derive from
 `package.json`.
 
+## Release environment
+
+`perform_release` runs the release command with a sanitized environment. It
+removes optional device-level config — `DEVWF_MCP_INDEX_CONFIG`,
+`DEVWF_REPO_SLUG_MAP` and `DWF_TEST_CONFIG` — while preserving unrelated
+variables. The internal `npm test` therefore uses the repository defaults
+instead of the operator's client config.
+
+Without this, a machine whose MCP index contains extra servers fails
+`tests/config-driven-330.test.js` during release even though the same suite
+passes from a clean shell, because the test sees the device index through the
+inherited environment.
+
 ## First automated release
 
 v4.0.3 (2026-12-11, commit `58c8c92`) is the first release produced by this flow. Its release commit already contained `server.json`, `index.js`, the web catalog and version files, the README marker and the release notes at 4.0.3, and `npm run release:patch` finished with `Release v4.0.3 complete`.
