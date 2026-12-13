@@ -15,6 +15,7 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 4.0.4 | 2026-12-13 | **release:** record the first automated release (b333fca) |
 | 4.0.3 | 2026-12-11 | **release:** sync every versioned artifact on bump (218305b) |
 | 3.3.0 | 2026-11-26 | **config/refine/tokens:** organisation data moved to optional external configuration, `refine_with_ai` accepts the Zettly Todo number, and measured token-cost estimates are shown per profile. |
 | 3.2.0 | 2026-11-26 | **breaking:** Sentry preemption gate off by default, auto-resolve opt-in, new confirmed `set_sentry_issue_status` tool (66 in full). |
@@ -88,6 +89,15 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 
 
+
+
+## 4.0.4
+
+Released on **2026-12-13**.
+
+- **release:** record the first automated release (b333fca)
+- **dod:** defer release-only conditions until deployment (7249e90)
+- **release:** sync every versioned artifact on bump (218305b)
 
 ## 4.0.3
 

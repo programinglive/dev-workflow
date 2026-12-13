@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [4.0.4](https://github.com/programinglive/dev-workflow/compare/v4.0.3...v4.0.4) (2026-12-13)
+
+
+### 📝 Documentation
+
+* **release:** record the first automated release ([b333fca](https://github.com/programinglive/dev-workflow/commit/b333fcaba10df6069e98398d2e0f2345c8e0c8d4))
+
+
+### ✨ Features
+
+* **dod:** defer release-only conditions until deployment ([7249e90](https://github.com/programinglive/dev-workflow/commit/7249e90e43029acfd182f78c0ae091750aefc03c))
+
 ### [4.0.3](https://github.com/programinglive/dev-workflow/compare/v4.0.2...v4.0.3) (2026-12-11)
 
 
