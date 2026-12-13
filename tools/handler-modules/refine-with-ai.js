@@ -4,7 +4,7 @@
  */
 import { textResponse } from './shared.js';
 import { validatePlanSteps, normalizePlan, createPlan } from './plan.js';
-import { validateItemTexts, nextItemId } from './dod.js';
+import { normalizeDodEntries, nextItemId } from './dod.js';
 
 const MAX_CONTEXT = 8000;
 
@@ -40,7 +40,7 @@ export async function handleRefineWithAi(args, workflowState) {
   const description = typeof args.description === 'string' ? args.description.trim() : '';
   const newContext = typeof args.newContext === 'string' ? args.newContext.trim() : '';
   const plan = validatePlanSteps(args.plan);
-  const dod = validateItemTexts(args.definitionOfDone);
+  const dod = normalizeDodEntries(args.definitionOfDone);
   if (description.length < 20 || description.length > 2000 || newContext.length < 10 || newContext.length > 4000 || !plan.ok || !dod.ok) {
     return { ...textResponse(`Provide a complete revised description, new context, plan, and definition of done. ${plan.error || dod.error || ''}`), isError: true };
   }
@@ -60,22 +60,32 @@ export async function handleRefineWithAi(args, workflowState) {
   const sameContext = previous.lastContext === newContext;
   if (sameContext && state.taskDescription === description &&
       oldPlan.map(item => item.text).join('\n') === plan.items.join('\n') &&
-      oldDod.map(item => item.text).join('\n') === dod.items.join('\n') &&
+      oldDod.map(item => item.text).join('\n') === dod.entries.map((entry) => entry.text).join('\n') &&
       JSON.stringify(previous.bugContext || null) === JSON.stringify(bugContext)) {
     return textResponse(`Refinement revision ${previous.revision} is already saved for canonical task ${state.workflowTaskId}.`);
   }
   const byText = new Map(oldDod.map(item => [item.text.toLowerCase(), item]));
+  const dodTexts = dod.entries.map((entry) => entry.text);
   const proven = oldDod.filter(item => item.status === 'done' || item.status === 'waived');
-  if (proven.some(item => !dod.items.some(text => text.toLowerCase() === item.text.toLowerCase()))) {
+  if (proven.some(item => !dodTexts.some((text) => text.toLowerCase() === item.text.toLowerCase()))) {
     return { ...textResponse('The revised definition of done must retain every proven or waived item and its evidence.'), isError: true };
   }
   const revisedDod = [];
-  for (const itemText of dod.items) {
-    const old = byText.get(itemText.toLowerCase());
-    revisedDod.push(old || {
-      id: nextItemId([...oldDod, ...revisedDod]), text: itemText, status: 'open', evidence: '',
-      waivedReason: '', revision: Number(state.dodRevision) || 0, updatedAt: new Date().toISOString(),
-    });
+  for (const entry of dod.entries) {
+    const old = byText.get(entry.text.toLowerCase());
+    if (!old) {
+      revisedDod.push({
+        id: nextItemId([...oldDod, ...revisedDod]), text: entry.text, status: 'open', evidence: '',
+        waivedReason: '', deferredUntil: entry.deferredUntil, revision: Number(state.dodRevision) || 0,
+        updatedAt: new Date().toISOString(),
+      });
+      continue;
+    }
+    if (old.status === 'open' && old.deferredUntil !== entry.deferredUntil) {
+      revisedDod.push({ ...old, deferredUntil: entry.deferredUntil, updatedAt: new Date().toISOString() });
+      continue;
+    }
+    revisedDod.push(old);
   }
   const context = [previous.context, sameContext ? '' : newContext].filter(Boolean).join('\n');
   if (context.length > MAX_CONTEXT) {

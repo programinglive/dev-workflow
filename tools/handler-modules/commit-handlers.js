@@ -9,7 +9,7 @@
  */
 import { textResponse, isReleaseSatisfied, formatChecklist, taskOwnedGovernanceInput } from "./shared.js";
 import { handleReadyCheck } from "./status-handlers.js";
-import { openItems, renderChecklist, renderOutstanding, summarize } from "./dod.js";
+import { openItems, openDeferredItems, openItemsBeforeCommit, renderChecklist, renderOutstanding, summarize } from "./dod.js";
 import { containsTestFilesInStatus, parseStatusEntries } from "../../git-helpers.js";
 import { reportEventSafe } from "../../monitor.js";
 import { validateAiSuggestions, collectSignals, buildRecommendations, renderRecommendations } from "./next-steps.js";
@@ -385,7 +385,7 @@ export async function handleCommitAndPush(args, context) {
   const dodItems = Array.isArray(workflowState.state.definitionOfDone)
     ? workflowState.state.definitionOfDone
     : [];
-  const outstanding = openItems(dodItems, workflowState.state.dodRevision);
+  const outstanding = openItemsBeforeCommit(dodItems, workflowState.state.dodRevision);
   if (outstanding.length > 0) {
     return textResponse(
       `⚠️ Refused: ${outstanding.length} Definition of Done item(s) are still open.\n\n` +
@@ -782,6 +782,7 @@ export async function handleCompleteTask(args, workflowState, context = {}) {
 
   if (dod.open > 0) {
     const outstanding = openItems(dodItems, dodState.dodRevision);
+    const deferredOpen = openDeferredItems(dodItems, dodState.dodRevision);
     return textResponse(
       `⚠️ ${dod.open} item Definition of Done masih terbuka:\n\n` +
         `${renderOutstanding(dodItems, dodState.dodRevision)}\n\n` +
@@ -789,7 +790,11 @@ export async function handleCompleteTask(args, workflowState, context = {}) {
           ? `Prove it with 'mark_dod_item' { id, evidence }, or exclude it with ` +
             `'waive_dod_item' { id, reason }.`
           : `Prove it with 'mark_dod_item' { id, evidence }. DoD waivers are not available in the active profile; ` +
-            `set DEVWF_TOOL_PROFILE=full if this item is genuinely irrelevant.`)
+            `set DEVWF_TOOL_PROFILE=full if this item is genuinely irrelevant.`) +
+        (deferredOpen.length > 0
+          ? `\n\nRelease-deferred items are proven by 'record_deployment' once the tag is actually live, ` +
+            `not by local evidence: ${deferredOpen.map((item) => item.id).join(", ")}.`
+          : "")
     );
   }
 

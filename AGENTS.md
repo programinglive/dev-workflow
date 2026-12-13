@@ -44,6 +44,7 @@ Before taking any action or answering user requests regarding code changes, chec
 
 `start_task` **requires** `definitionOfDone`: 1-20 items, each 3-300 characters, no duplicates. The workflow will not let you commit or close a task while an item is still open.
 
+- An item may be `{ "text": "...", "deferredUntil": "release" }` when it can only be proven after deployment. Pre-commit gates ignore it; `record_deployment` marks it done once the tag is live. `complete_task` still refuses until that record exists. See `docs/RELEASE-DEFERRED-DOD.md`.
 - `mark_dod_item { id, evidence }` proves an item. Re-marking a proven item refreshes its evidence.
 - `waive_dod_item { id, reason }` excludes an item with a written reason. A proven item cannot be waived.
 - `set_definition_of_done { items, append }` fills the checklist of a task started before this rule existed. Replacing a list that already has proven items is refused unless `append: true`.

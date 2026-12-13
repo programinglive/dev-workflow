@@ -13,7 +13,10 @@ catalog stays small enough to fit in a session budget.
 - `definitionOfDone` is a required list of concrete conditions. Each item must
   later be proven with `mark_dod_item`, or excluded with
   `waive { gate: "dod", id, reason }`. A task cannot be committed or closed while
-  an item is open.
+  an item is open. An item may be an object with `deferredUntil: "release"` when
+  it can only be proven after deployment: pre-commit gates ignore it, and
+  `record_deployment` marks it done with the live tag. `complete_task` still
+  requires that deployment record.
 - `plan` is the ordered step list a human watches while the agent works. It is
   not a gate; `definitionOfDone` decides when the task may close.
 - `projectDir` is pinned for the whole task. Every later git operation runs

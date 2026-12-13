@@ -5,7 +5,7 @@
 import { textResponse, formatChecklist, isReleaseSatisfied, getContinueGuidance, resetToCommitIfWorkingChanges, loadDocGateInputs } from "./shared.js";
 import { resolveInitialGovernance } from "../../governance/engine.js";
 import { handleCommitAndPush } from "./commit-handlers.js";
-import { openItems, renderChecklist, renderOutstanding, summarize } from "./dod.js";
+import { openItems, openDeferredItems, openItemsBeforeCommit, renderChecklist, renderOutstanding, summarize } from "./dod.js";
 import { evaluateDocGate, isGateSatisfied, formatRelativeAge, renderDocGateFailure } from "./docs.js";
 import { getToolProfile, isToolAllowedInProfile } from "../../src/tool-profiles.js";
 import { existsSync, readFileSync } from "node:fs";
@@ -407,9 +407,12 @@ export async function handleReadyCheck(workflowState, context = {}) {
   // Definition of Done adalah prasyarat, bukan langkah baru: ia tidak pernah
   // memindahkan `currentPhase` sendiri. Ia hanya memutuskan lolos atau tidak.
   const dodItems = Array.isArray(status.definitionOfDone) ? status.definitionOfDone : [];
-  const dod = summarize(dodItems, status.dodRevision);
   const dodRecorded = dodItems.length > 0;
-  const dodSatisfied = dodRecorded && dod.open === 0;
+  // Items whose stage is after the release cannot be proven before the commit
+  // that creates the tag. This gate only requires what can be proven here;
+  // complete_task still requires every item.
+  const deferredOpen = openDeferredItems(dodItems, status.dodRevision);
+  const dodSatisfied = dodRecorded && openItemsBeforeCommit(dodItems, status.dodRevision).length === 0;
 
   // Gerbang dokumentasi membaca working tree, bukan label. Inilah satu-satunya
   // alasan `documentationType: "inline-comments"` tidak lagi cukup untuk
@@ -458,8 +461,13 @@ export async function handleReadyCheck(workflowState, context = {}) {
   await workflowState.save();
 
   if (allDone) {
+    const deferredNote = deferredOpen.length > 0
+      ? `\n\n⏳ Deferred to release (does not block commit): ${deferredOpen
+          .map((item) => `${item.id} (${item.text})`)
+          .join(", ")}.\nProve them with 'record_deployment' after the release tag is live; 'complete_task' stays locked until then.`
+      : "";
     return textResponse(
-      `🎉 ALL CHECKS PASSED!\n\n${checkList}\n\n✅ Next actions:\n1. Run 'commit_and_push' (commits and pushes your changes)\n2. Run 'perform_release' (handles versioning, tags, and final push)\n3. Finish with 'complete_task'\n\nTip: Provide the optional 'branch' argument to 'commit_and_push' to push to a non-default branch.\n\nTask: ${status.taskDescription}`
+      `🎉 ALL CHECKS PASSED!\n\n${checkList}${deferredNote}\n\n✅ Next actions:\n1. Run 'commit_and_push' (commits and pushes your changes)\n2. Run 'perform_release' (handles versioning, tags, and final push)\n3. Finish with 'complete_task'\n\nTip: Provide the optional 'branch' argument to 'commit_and_push' to push to a non-default branch.\n\nTask: ${status.taskDescription}`
     );
   }
 

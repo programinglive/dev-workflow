@@ -10,6 +10,7 @@ import { sanitize } from '../../security/sanitizer.js';
 import { parseStatusEntries as defaultParseStatusEntries } from "../../git-helpers.js";
 import { getToolProfile, isToolAllowedInProfile } from "../../src/tool-profiles.js";
 import { isDocumentationPath, pathKey } from "./docs.js";
+import { isDeferred } from "./dod.js";
 
 export const PROJECT_SUMMARY_FILENAME = "project-summary.json";
 
@@ -132,7 +133,7 @@ export function getContinueGuidance(status, profile = getToolProfile()) {
       // Item DoD yang masih terbuka disebut di sini karena agen sering berhenti
       // di "implementasi selesai" dan lupa bahwa task-nya masih terkunci.
       const open = (status.definitionOfDone || []).filter(
-        (item) => item && item.status !== "waived" && !(item.status === "done" && item.revision === status.dodRevision),
+        (item) => item && !isDeferred(item) && item.status !== "waived" && !(item.status === "done" && item.revision === status.dodRevision),
       );
       const dodHint =
         open.length > 0

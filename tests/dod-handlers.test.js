@@ -69,7 +69,7 @@ test("start_task tanpa definitionOfDone ditolak dan menyebut field-nya", async (
     const out = text(response);
 
     assert.match(out, /definitionOfDone/);
-    assert.match(out, /build lulus/, "pesan harus memberi contoh konkret");
+    assert.match(out, /build passes/, "pesan harus memberi contoh konkret");
     assert.equal(state.state.taskDescription, "", "task tidak boleh mulai");
     assert.equal(state.state.currentPhase, "idle");
   });

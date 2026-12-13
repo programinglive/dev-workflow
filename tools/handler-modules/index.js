@@ -37,7 +37,7 @@ import { handleCheckpointTask, handleHandoffTask, handleAcknowledgeHandover } fr
 import { handleTakeOverTask } from "./takeover-handlers.js";
 import { handleFetchTask } from "./remote-checkpoint.js";
 import { renderPlanShort } from "./plan.js";
-import { openItems, MIN_EVIDENCE } from "./dod.js";
+import { openItems, openItemsBeforeCommit, MIN_EVIDENCE } from "./dod.js";
 import { handleSearchProject } from "./search-handlers.js";
 import {handleIntegrationTool,prepareTaskSource,checkSentryPreemption} from './integration-handlers.js';
 import {handleRefineWithAi} from './refine-with-ai.js';
@@ -100,7 +100,10 @@ async function handleRunFullWorkflow(args, { workflowState, exec, git, utils }) 
     ? workflowState.state.definitionOfDone
     : [];
   const dodRevisionBefore = Number(workflowState.state.dodRevision) || 0;
-  const outstandingBefore = openItems(dodItemsBefore, dodRevisionBefore);
+  // Release-deferred items cannot be proven before the commit, so demanding
+  // their evidence here would make run_full_workflow unusable for shipped tasks.
+  // complete_task still refuses until record_deployment proves them.
+  const outstandingBefore = openItemsBeforeCommit(dodItemsBefore, dodRevisionBefore);
 
   const missingEvidence = outstandingBefore.filter((item) => {
     const value = dodEvidence[item.id];

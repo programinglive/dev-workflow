@@ -8,7 +8,7 @@ import { sanitize } from '../../security/sanitizer.js';
 import { resolveInitialGovernance, loadPolicies, normalizeRepoSlug } from "../../governance/engine.js";
 import { textResponse, isReleaseSatisfied, isErrorResponse, ensurePrdExists, loadDocGateInputs } from "./shared.js";
 import { getToolProfile, isToolAllowedInProfile } from "../../src/tool-profiles.js";
-import { validateItemTexts } from "./dod.js";
+import { normalizeDodEntries } from "./dod.js";
 import { resolveBaseSha } from "./git-base-sha.js";
 import {
   validatePlanSteps,
@@ -302,12 +302,12 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
   // Validate the DoD BEFORE touching any state. A rejected task must not
   // replace the running task, and must not leave a half-finished
   // state that makes `get_workflow_status` confusing.
-  const dodCheck = validateItemTexts(args.definitionOfDone);
+  const dodCheck = normalizeDodEntries(args.definitionOfDone);
   if (!dodCheck.ok) {
     return textResponse(
       `⚠️ ${dodCheck.error}\n\n` +
         `Contoh pemakaian:\n` +
-        `  definitionOfDone: ["build passes", "login page verified"]\n\n` +
+        `  definitionOfDone: ["build passes", { "text": "release tag is live", "deferredUntil": "release" }]\n\n` +
         `Task NOT started; the previous workflow was not changed.`
     );
   }
@@ -831,14 +831,15 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
         };
         workflowState.state.taskType = args.type;
         workflowState.state.plan = planDerived
-          ? createPlan(dodCheck.items.map((text) => `Complete: ${text}`))
+          ? createPlan(dodCheck.entries.map((entry) => `Complete: ${entry.text}`))
           : createPlan(planCheck.items);
-        workflowState.state.definitionOfDone = dodCheck.items.map((text, index) => ({
+        workflowState.state.definitionOfDone = dodCheck.entries.map((entry, index) => ({
           id: `dod-${index + 1}`,
-          text,
+          text: entry.text,
           status: "open",
           evidence: "",
           waivedReason: "",
+          deferredUntil: entry.deferredUntil,
           revision: 0,
           updatedAt: new Date().toISOString(),
         }));

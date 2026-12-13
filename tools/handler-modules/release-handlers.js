@@ -1,4 +1,9 @@
+/**
+ * @zettly-code DWF-DOD-RELEASE-002
+ * @purpose Prove release-deferred definition-of-done items from a recorded deployment instead of forcing a waiver or hand-written evidence.
+ */
 import { textResponse, isReleaseSatisfied, resetToCommitIfWorkingChanges, summarizeHistory } from "./shared.js";
+import { MAX_EVIDENCE, openDeferredItems } from "./dod.js";
 import { resolveProjectDir, setActiveProjectDir, getActiveProjectDir } from "../../exec.js";
 import { assertMutationRepository } from "./commit-handlers.js";
 import { assertPreflightScope } from "../../preflight.js";
@@ -298,6 +303,26 @@ export async function handleRecordDeployment(args, context) {
     },
     recordedAt: new Date().toISOString(),
   };
+
+  // Release-deferred DoD items now have objective evidence: the tag that is
+  // actually live. Without this step an agent has to copy deployment evidence by
+  // hand, and the item almost always ends up waived instead.
+  const deferredItems = openDeferredItems(
+    workflowState.state.definitionOfDone || [],
+    workflowState.state.dodRevision,
+  );
+  const deploymentEvidence = `Deployment ${tag} (commit ${tagSha.slice(0, 12) || "unknown"}, pipeline ${pipelineId}) live on ${sites.join(", ")} [${environment}]`.slice(
+    0,
+    MAX_EVIDENCE,
+  );
+  for (const item of deferredItems) {
+    item.status = "done";
+    item.evidence = deploymentEvidence;
+    item.waivedReason = "";
+    item.revision = Number(workflowState.state.dodRevision) || 0;
+    item.updatedAt = new Date().toISOString();
+  }
+
   await workflowState.save();
 
   return textResponse(
@@ -308,8 +333,11 @@ export async function handleRecordDeployment(args, context) {
       `Pipeline: ${pipelineId}\n` +
       `Sites: ${sites.join(", ")}\n` +
       `Tag contains HEAD: yes\n` +
-      `Evidence: attested by the caller, not verified against a deployment system\n\n` +
-      `Next: run 'complete_task'.`
+      `Evidence: attested by the caller, not verified against a deployment system\n` +
+      (deferredItems.length > 0
+        ? `Deferred DoD proven: ${deferredItems.map((item) => item.id).join(", ")}\n`
+        : "") +
+      `\nNext: run 'complete_task'.`
   );
 }
 

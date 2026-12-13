@@ -1624,7 +1624,7 @@ export const GENERATED_CATALOG = {
         {
           "name": "definitionOfDone",
           "type": "array",
-          "description": "Complete revised checklist; keep proven items verbatim.",
+          "description": "Complete revised checklist; keep proven items verbatim. Items with deferredUntil: 'release' are proven after deployment.",
           "required": true,
           "enumValues": []
         },
@@ -1941,7 +1941,7 @@ export const GENERATED_CATALOG = {
         {
           "name": "items",
           "type": "array",
-          "description": "Conditions that must be true before the task is done, 3-300 characters each, for example ['build lulus', 'halaman login terverifikasi'].",
+          "description": "Conditions that must be true before the task is done, 3-300 characters each, for example ['build lulus', { text: 'tag produksi live', deferredUntil: 'release' }]. Deferred items are proven by record_deployment after the release.",
           "required": true,
           "enumValues": []
         },
@@ -2149,7 +2149,7 @@ export const GENERATED_CATALOG = {
         {
           "name": "definitionOfDone",
           "type": "array",
-          "description": "Required. Conditions that must be proven before the task is done, one per item. Waive an inapplicable item with waive { gate: 'dod' }.",
+          "description": "Required. Conditions that must be proven before the task is done, one per item. Use an object with deferredUntil: 'release' for conditions that can only be proven after deployment. Waive an inapplicable item with waive { gate: 'dod' }.",
           "required": true,
           "enumValues": []
         },

@@ -131,11 +131,29 @@ export function getAllToolDefinitions() {
           source: {type:'object',properties:{system:{type:'string',enum:['manual','zettly','sentry']},id:{type:'string',description:'Existing source id.'}},required:['system'],additionalProperties:false,description:'True initial source record.'},
           definitionOfDone: {
             type: "array",
-            items: { type: "string" },
+            items: {
+              anyOf: [
+                { type: "string" },
+                {
+                  type: "object",
+                  properties: {
+                    text: { type: "string", minLength: 3, maxLength: 300 },
+                    deferredUntil: {
+                      type: "string",
+                      enum: ["release"],
+                      description:
+                        "Prove this item after the release instead of before commit. record_deployment satisfies it with the deployed tag.",
+                    },
+                  },
+                  required: ["text"],
+                  additionalProperties: false,
+                },
+              ],
+            },
             minItems: 1,
             maxItems: 20,
             description:
-              "Required. Conditions that must be proven before the task is done, one per item." +
+              "Required. Conditions that must be proven before the task is done, one per item. Use an object with deferredUntil: 'release' for conditions that can only be proven after deployment." +
               (isToolAllowedInProfile("waive")
                 ? " Waive an inapplicable item with waive { gate: 'dod' }."
                 : ""),
@@ -181,7 +199,26 @@ export function getAllToolDefinitions() {
           newContext: { type: "string", minLength: 10, maxLength: 4000, description: "New findings; exclude secrets." },
           description: { type: "string", minLength: 20, maxLength: 2000, description: "Complete revised description." },
           plan: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 15, description: "Complete revised ordered plan." },
-          definitionOfDone: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 20, description: "Complete revised checklist; keep proven items verbatim." },
+          definitionOfDone: {
+            type: "array",
+            items: {
+              anyOf: [
+                { type: "string" },
+                {
+                  type: "object",
+                  properties: {
+                    text: { type: "string", minLength: 3, maxLength: 300 },
+                    deferredUntil: { type: "string", enum: ["release"] },
+                  },
+                  required: ["text"],
+                  additionalProperties: false,
+                },
+              ],
+            },
+            minItems: 1,
+            maxItems: 20,
+            description: "Complete revised checklist; keep proven items verbatim. Items with deferredUntil: 'release' are proven after deployment.",
+          },
           bugContext: {
             type: "object",
             description: "Required for bugfix tasks.",
@@ -210,11 +247,24 @@ export function getAllToolDefinitions() {
         properties: {
           items: {
             type: "array",
-            items: { type: "string" },
+            items: {
+              anyOf: [
+                { type: "string" },
+                {
+                  type: "object",
+                  properties: {
+                    text: { type: "string", minLength: 3, maxLength: 300 },
+                    deferredUntil: { type: "string", enum: ["release"] },
+                  },
+                  required: ["text"],
+                  additionalProperties: false,
+                },
+              ],
+            },
             minItems: 1,
             maxItems: 20,
             description:
-              "Conditions that must be true before the task is done, 3-300 characters each, for example ['build lulus', 'halaman login terverifikasi'].",
+              "Conditions that must be true before the task is done, 3-300 characters each, for example ['build lulus', { text: 'tag produksi live', deferredUntil: 'release' }]. Deferred items are proven by record_deployment after the release.",
           },
           append: {
             type: "boolean",
