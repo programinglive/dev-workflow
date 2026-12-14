@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [4.1.5](https://github.com/programinglive/dev-workflow/compare/v4.1.4...v4.1.5) (2026-12-14)
+
+
+### 📝 Documentation
+
+* **rules:** runner fleet overflow semantics (Mac + MMCH bw-tools overflow runners) ([f31d2d4](https://github.com/programinglive/dev-workflow/commit/f31d2d473f74d8c72d1e76e32fa849b745778072))
+
 ### [4.1.4](https://github.com/programinglive/dev-workflow/compare/v4.1.3...v4.1.4) (2026-12-14)
 
 
