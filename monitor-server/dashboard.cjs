@@ -1223,9 +1223,16 @@ function parseClientEventDetail(detail) {
     const sum = document.getElementById('kerja-summary');
     const list = document.getElementById('kerja-list');
     if (!list) return;
-    const live = (sessions || []).filter(function (s) {
+    // "Bekerja" means a working phase on a live session; idle sessions are
+    // reported separately so the running count stays honest.
+    const isIdle = function (s) {
+      return String(s.phase || '').toLowerCase() === 'idle';
+    };
+    const notEnded = (sessions || []).filter(function (s) {
       return String(s.state || 'live') !== 'ended';
     });
+    const live = notEnded.filter(function (s) { return !isIdle(s); });
+    const idle = notEnded.filter(isIdle);
     if (sum) {
       const mesin = [];
       live.forEach(function (s) {
@@ -1236,13 +1243,14 @@ function parseClientEventDetail(detail) {
       }).length;
       sum.textContent =
         live.length + ' pekerjaan berjalan di ' + mesin.length + ' mesin · ' +
-        perluPerhatian + ' butuh perhatian';
+        idle.length + ' idle · ' + perluPerhatian + ' butuh perhatian';
     }
-    if (!live.length) {
+    const cards = live.concat(idle);
+    if (!cards.length) {
       list.innerHTML = '<div class="empty">tidak ada pekerjaan yang sedang berjalan</div>';
       return;
     }
-    list.innerHTML = live.map(function (s) {
+    list.innerHTML = cards.map(function (s) {
       const planTotal = s.plan_total || 0;
       const planDone = s.plan_done || 0;
       const planPct = kerjaPercent(planDone, planTotal);
