@@ -284,6 +284,7 @@ devwf zettly disconnect --confirm
 - Governance: `force_complete_task` authorizes with a distinct owner ticket alone; `DEVWF_GOVERNANCE_OVERRIDE_TOKEN` becomes an additional check when configured, and `ownerApprovalRef` is accepted as an `approvalTicket` alias.
 - After a host restart kills the kernel mutex, the next tool call re-acquires the worktree capability once (bounded 5s race) before falling back to the manual recovery hint.
 - A task replaced by a newer `start_task` cancels its Zettly todo, so orphaned todos never block focus closure.
+- Duplicate `start_task` registrations: a different description while a task is working starts a new task and cancels the replaced task's Zettly todo (the old todo never stays open); an identical description in the same project reuses the existing task id. `release_claim` skips the caller's own live claim unless `includeOwn: true` is passed.
 - The documentation waiver satisfies the governance `DOCUMENTATION_REQUIRED` policy: waiving once satisfies both `check_ready_to_commit` and `complete_task`.
 - The CLI (`node index.js call <tool>`) resolves the same platform state root as the MCP server, so `release_claim` and friends see the server's claims without extra environment.
 - `managed/restart-devices.cjs` falls back to fresh local claims when the monitor shows no live session, and `managed/rollout.cjs` retries flapping SSH/SCP targets with bounded backoff instead of skipping a device on one failure.

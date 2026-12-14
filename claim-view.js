@@ -275,7 +275,7 @@ function scanLocalSessionClaimFiles(stateFile) {
  * working phase. releaseLocalClaim matches one such file by sessionKey, task
  * id, or todo id, sets its phase to "closed", and stamps claimReleasedAt.
  */
-export function releaseLocalClaim({ stateFile = "", sessionKey = "", taskId = "", todoId = 0 } = {}) {
+export function releaseLocalClaim({ stateFile = "", sessionKey = "", taskId = "", todoId = 0, ownSessionKey = "", allowOwn = false } = {}) {
   const wantSession = String(sessionKey || "").trim();
   const wantTask = String(taskId || "").trim();
   const wantTodo = Number(todoId) || 0;
@@ -295,6 +295,10 @@ export function releaseLocalClaim({ stateFile = "", sessionKey = "", taskId = ""
     }
     const m = /^workflow-state\.(.+)\.json$/.exec(path.basename(file));
     const fileSessionKey = m ? m[1] : "";
+    // The caller's own live claim is work in progress, not an orphan: skip it
+    // unless the caller explicitly allows owning release (the 14 December CLI
+    // drain flipped this session's own state file phase by accident).
+    if (!allowOwn && ownSessionKey && fileSessionKey === ownSessionKey) continue;
     const phase = String(disk.currentPhase || disk.phase || "").toLowerCase();
     if (!phase || PHASES_WITHOUT_WORK.has(phase)) continue;
 

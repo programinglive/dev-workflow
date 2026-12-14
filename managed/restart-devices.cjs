@@ -78,7 +78,14 @@ function activeMachinesFromMonitor(payload, now = Date.now(), freshnessMs = FRES
   const sessions = Array.isArray(payload?.sessions) ? payload.sessions : [];
   const live = new Set();
   for (const session of sessions) {
-    if (String(session?.reaper_state || '').toUpperCase() !== 'ACTIVE') continue;
+    const reaper = String(session?.reaper_state || '').toUpperCase();
+    const state = String(session?.state || '').toLowerCase();
+    // A session counts as live when its reaper lease is ACTIVE or its fresh
+    // heartbeat row is marked live. Requiring reaper ACTIVE alone skipped the
+    // busy machine on 14 December 2026: its row carried reaper IDLE while
+    // state was live (the reaper classifies "no active child job", not "no
+    // working session").
+    if (reaper !== 'ACTIVE' && state !== 'live') continue;
     const stamp = Date.parse(session?.updated_at || session?.last_seen || '');
     if (!Number.isFinite(stamp) || now - stamp > freshnessMs) continue;
     if (typeof session?.machine === 'string') live.add(session.machine);

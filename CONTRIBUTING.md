@@ -44,6 +44,11 @@ npm test
 
 - Follow [conventional commits](https://www.conventionalcommits.org/en/v1.0.0/).
 - Example: `feat: enforce documentation reminder before commit`.
+- The husky `commit-msg` hook runs commitlint (config-conventional) with two
+  length limits that reject the commit before anything else: the **header must
+  stay ≤ 100 characters** and **every body line must stay ≤ 100 characters**.
+  Wrap body lines manually; the hook does not reflow them. This is the most
+  common first-commit failure on this repository.
 
 ## Reporting Issues
 
