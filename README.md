@@ -277,6 +277,7 @@ devwf zettly disconnect --confirm
 - `get_workflow_status` ends with an instructions line: the preflight fingerprint, whether it is acknowledged, and when to re-ack.
 - `complete_focus` treats linked todos that are archived-but-incomplete as closed, so archived superseded work no longer blocks focus closure.
 - Read-only audits (descriptions containing audit, analysis, assessment, evaluation, rank, survey, or inventory with no changed paths) classify as read-only, so the CLI-first and documentation applicability gates stand down.
+- Every `complete_task` also writes a compact Markdown handoff pack to `.dev-workflow/chat-packs/` and publishes it as a Zettly Note (`[AI Chat Pack] <title>`) for copy-paste into other assistants.
 
 ---
 
