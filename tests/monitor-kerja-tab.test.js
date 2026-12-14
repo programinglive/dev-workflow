@@ -52,3 +52,25 @@ test("Android app: kerja cards carry what/where/blocker/percent", () => {
   assert.match(app, /mesin tidak melapor/);
   assert.match(app, /sesi yatim/);
 });
+
+// ---- Batch 6: schema exposure, deploy automation, running vs idle ----
+
+test("release_claim schema exposes includeOwn", () => {
+  const defs = readFileSync(path.join(ROOT, "tools", "definitions.js"), "utf8");
+  const claim = defs.slice(defs.indexOf('name: "release_claim"'));
+  assert.match(claim.slice(0, 1200), /includeOwn/);
+});
+
+test("deploy-monitor script and its CONTRIBUTING section exist", () => {
+  const script = path.join(ROOT, "scripts", "deploy-monitor.cjs");
+  assert.ok(readFileSync(script, "utf8").includes("monitor.cjs"), "the rename step lives in the script");
+  const contributing = readFileSync(path.join(ROOT, "CONTRIBUTING.md"), "utf8");
+  assert.match(contributing, /Deploying the monitor/);
+  assert.match(contributing, /deploy-monitor\.cjs/);
+});
+
+test("kerja tab separates running work from idle sessions", () => {
+  assert.match(dashboard, /idle\.length \+ ' idle/);
+  assert.match(app, /idleSesi\.length\} idle/);
+  assert.match(dashboard, /const isIdle = function/);
+});

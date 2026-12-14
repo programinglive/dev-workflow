@@ -156,6 +156,44 @@ export function planProgress(plan) {
 }
 
 /**
+ * Gate-to-plan keyword map for best-effort step checkoff.
+ *
+ * The plan is a visibility tool, not a gate (see the header), and agents
+ * forget to check steps off — the monitor then shows a stale "next step"
+ * line (the 15 December Kerja-tab friction). When a gate succeeds, steps
+ * whose text matches that gate's keywords are checked off. Best effort and
+ * never a failure: a miss simply leaves the step open for a human or a later
+ * gate. `complete` checks everything remaining.
+ */
+const GATE_PLAN_KEYWORDS = Object.freeze({
+  flow: ["flow", "mermaid", "canvas", "draw"],
+  bugfix: ["implement", "fix", "write", "add", "migrate", "refactor", "build", "create the", "ship the"],
+  tests: ["test", "suite", "green", "regression", "spec", "vitest", "pest"],
+  docs: ["doc", "readme", "contributing", "changelog", "document"],
+  commit: ["commit", "push", "pull request", "merge", "branch", "pr #"],
+  release: ["release", "rollout", "tag", "deploy", "promote"],
+  complete: null,
+});
+
+export function advancePlanStepsForGate(workflowState, gate) {
+  const state = workflowState?.state;
+  const plan = Array.isArray(state?.plan) ? state.plan : [];
+  const keywords = GATE_PLAN_KEYWORDS[gate];
+  if (keywords === undefined || !plan.length) return 0;
+  let marked = 0;
+  for (const step of plan) {
+    if (step.status === "done") continue;
+    const text = String(step.text || "").toLowerCase();
+    if (keywords === null || keywords.some((keyword) => text.includes(keyword))) {
+      step.status = "done";
+      step.updatedAt = new Date().toISOString();
+      marked += 1;
+    }
+  }
+  return marked;
+}
+
+/**
  * Satu baris progres untuk ditempel di setiap respons tool.
  *
  * Ringkas dengan sengaja: blok ini muncul di SETIAP panggilan, jadi ia harus

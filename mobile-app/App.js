@@ -574,11 +574,33 @@ export default function App() {
           {tab === "kerja" && (
             <View>
               <Text style={gaya.meta}>
-                {sesi.length
-                  ? `${sesi.length} pekerjaan berjalan · tap kartu untuk detail`
-                  : "Tidak ada pekerjaan yang sedang berjalan"}
+                {(() => {
+                  const berjalan = sesi.filter(
+                    (s) =>
+                      String(s.state || "live") !== "ended" &&
+                      String(s.phase || "").toLowerCase() !== "idle",
+                  );
+                  const idleSesi = sesi.filter(
+                    (s) =>
+                      String(s.state || "live") !== "ended" &&
+                      String(s.phase || "").toLowerCase() === "idle",
+                  );
+                  return sesi.length
+                    ? `${berjalan.length} pekerjaan berjalan · ${idleSesi.length} idle · tap kartu untuk detail`
+                    : "Tidak ada pekerjaan yang sedang berjalan";
+                })()}
               </Text>
-              {sesi.map((s) => {
+              {sesi
+                .filter(
+                  (s) =>
+                    String(s.state || "live") !== "ended",
+                )
+                .sort((a, b) => {
+                  const idleA = String(a.phase || "").toLowerCase() === "idle" ? 1 : 0;
+                  const idleB = String(b.phase || "").toLowerCase() === "idle" ? 1 : 0;
+                  return idleA - idleB;
+                })
+                .map((s) => {
                 const planTotal = s.plan_total || 0;
                 const planDone = s.plan_done || 0;
                 const planPct = planTotal ? Math.min(100, Math.round((planDone / planTotal) * 100)) : 0;

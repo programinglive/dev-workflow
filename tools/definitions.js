@@ -983,6 +983,10 @@ export function getAllToolDefinitions() {
             type: "number",
             description: "Zettly todo id whose claim should be released",
           },
+          includeOwn: {
+            type: "boolean",
+            description: "Also release this session's own live claim (default: own claims are kept)",
+          },
         },
       },
     },

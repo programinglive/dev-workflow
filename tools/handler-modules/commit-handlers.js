@@ -11,6 +11,7 @@ import { textResponse, isReleaseSatisfied, formatChecklist, taskOwnedGovernanceI
 import { handleReadyCheck } from "./status-handlers.js";
 import { openItems, openDeferredItems, openItemsBeforeCommit, renderChecklist, renderOutstanding, summarize } from "./dod.js";
 import { containsTestFilesInStatus, isDocsOnlyStatus, parseStatusEntries } from "../../git-helpers.js";
+import { advancePlanStepsForGate } from "./plan.js";
 import { reportEventSafe } from "../../monitor.js";
 import { validateAiSuggestions, collectSignals, buildRecommendations, renderRecommendations } from "./next-steps.js";
 import { resolveProjectDir, setActiveProjectDir, getActiveProjectDir } from "../../exec.js";
@@ -499,6 +500,7 @@ export async function handleCommitAndPush(args, context) {
     }
 
     workflowState.state.commitAndPushCompleted = true;
+    advancePlanStepsForGate(workflowState, "commit");
     // Pesan commit lama tidak boleh terhapus oleh bacaan kosong: tanpa ini,
     // kegagalan `git log` membuat riwayat kehilangan pesan commit sesungguhnya.
     workflowState.state.lastCommitMessage = effectiveCommitMessage || workflowState.state.lastCommitMessage || "";
@@ -924,6 +926,7 @@ export async function handleCompleteTask(args, workflowState, context = {}) {
   };
 
   workflowState.addToHistory(entry);
+  advancePlanStepsForGate(workflowState, "complete");
   await reportEventSafe(
     { taskDescription: "", projectDir: workflowState.state.projectDir || "" },
     "task_done",
