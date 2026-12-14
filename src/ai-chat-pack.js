@@ -82,7 +82,7 @@ export function buildAiChatPackMarkdown({
     "## 6. Ready-to-Paste Prompt (Claude / ChatGPT / Gemini)",
     "```text",
     `Based on the verified context pack above for project "${projectName}" (${title}), please help me review/extend the next step concisely without asking for the full codebase:`,
-    "[Tulis pertanyaan atau instruksi lanjutan Anda di sini]",
+    "[Write your follow-up question or instruction here]",
     "```",
     ""
   );

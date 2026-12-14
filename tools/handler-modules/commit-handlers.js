@@ -764,6 +764,10 @@ function isDeployableProject(projectDir) {
   }
 }
 
+/**
+ * @zettly-code ZC-DW-COMPLETE-001
+ * @purpose Finalize a verified task, record history/recommendations, sync Zettly & Sentry, generate the AI Chat Pack, and clean up merged branches.
+ */
 export async function handleCompleteTask(args, workflowState, context = {}) {
   // Sampai 31 Oktober 2026 fungsi ini tidak memeriksa apa pun: task bisa
   // ditutup dengan DoD kosong atau masih penuh item terbuka. Sekarang tidak.

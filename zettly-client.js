@@ -100,8 +100,16 @@ export async function resolveZettlyConfig(env=process.env,{platform=process.plat
   return fallback&&verifiedFallback?{...fallback,source:'local-config',expectedUserId}:null;
 }
 
+/**
+ * @zettly-code ZC-ZETTLY-CLIENT-001
+ * @purpose Create an allowlisted Zettly API client supporting todos, notes, priority, drawings, focus, and journal routes.
+ */
 export function createZettlyClient(config,{fetchImpl=fetch,timeoutMs=8000}={}) {
   let ownerCheck;
+  /**
+   * @zettly-code ZC-ZETTLY-CLIENT-002
+   * @purpose Validate relative Zettly API paths (including /notes) and execute authenticated requests with bounded response size.
+   */
   async function request(method,route,body) {
     if(!/^\/(?:user|tags(?:\/[1-9]\d*)?|todos(?:\/\d+(?:\/queue-state)?)?|notes(?:\/[1-9]\d*)?|priority\/(?:main-work|plan(?:\/items(?:\/\d+)?)?|queue)|drawings(?:\/[1-9]\d*)?|focus(?:\/(?:current|[1-9]\d*(?:\/(?:complete|board))?))?|journal\/entries)(?:\?[^#]*)?$/.test(route)) throw new Error('Use a supported relative Zettly API path');
     let response;
