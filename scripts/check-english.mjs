@@ -63,6 +63,11 @@ const EXEMPT_PATH = [
   /\.(?:id|id-ID)\.(?:json|js|mjs|cjs|ts|tsx)$/i,
   // The checker necessarily contains the Indonesian word list it searches for.
   /(^|[\\/])scripts[\\/]check-english\.mjs$/i,
+  // The monitor surfaces are Indonesian product UI by design (owner-facing
+  // dashboard and Android companion); their strings are product text.
+  /(^|[\\/])monitor-server[\\/]dashboard\.cjs$/i,
+  /(^|[\\/])mobile-app[\\/]App\.js$/i,
+  /(^|[\\/])tests[\\/]monitor-[^\\/]*\.test\.js$/i,
 ];
 
 const ALLOW_DIRECTIVE = /language-allow\s*:\s*\S/;
