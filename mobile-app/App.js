@@ -222,7 +222,7 @@ export default function App() {
   const [memuat, setMemuat] = useState(true);
   const [menyegarkan, setMenyegarkan] = useState(false);
   const [dipilih, setDipilih] = useState(null);
-  const [tab, setTab] = useState("aktif");
+  const [tab, setTab] = useState("kerja");
   const [filter, setFilter] = useState("semua");
   const [cockpitMode, setCockpitMode] = useState("cockpit");
   const [focusZoom, setFocusZoom] = useState(1);
@@ -571,6 +571,66 @@ export default function App() {
             <RefreshControl refreshing={menyegarkan} onRefresh={tarik} tintColor={WARNA.biru} />
           }
         >
+          {tab === "kerja" && (
+            <View>
+              <Text style={gaya.meta}>
+                {sesi.length
+                  ? `${sesi.length} pekerjaan berjalan · tap kartu untuk detail`
+                  : "Tidak ada pekerjaan yang sedang berjalan"}
+              </Text>
+              {sesi.map((s) => {
+                const planTotal = s.plan_total || 0;
+                const planDone = s.plan_done || 0;
+                const planPct = planTotal ? Math.min(100, Math.round((planDone / planTotal) * 100)) : 0;
+                const dodTotal = s.dod_total || 0;
+                const dodDone = s.dod_done || 0;
+                const dodPct = dodTotal ? Math.min(100, Math.round((dodDone / dodTotal) * 100)) : 0;
+                const rencana = Array.isArray(s.plan_json) ? s.plan_json : [];
+                const nextStep = rencana.find((p) => p.status !== "done");
+                const reaper = String(s.reaper_state || "").toUpperCase();
+                const blocker =
+                  s.state === "possibly_stuck"
+                    ? "mungkin macet — tidak ada kabar"
+                    : reaper === "UNREACHABLE"
+                      ? "mesin tidak melapor"
+                      : reaper === "CONFIRMED_ORPHAN"
+                        ? "sesi yatim (proses mati) — menunggu recovery"
+                        : s.state === "ended"
+                          ? "berakhir tanpa penutupan"
+                          : "— tidak ada blocker tercatat";
+                return (
+                  <Pressable
+                    key={s.session_key}
+                    onPress={() => setDipilih(s)}
+                    android_ripple={{ color: "#ffffff14" }}
+                    style={gaya.kartu}
+                  >
+                    <Text style={gaya.task} numberOfLines={2}>
+                      {s.task || s.session_title || "(tanpa task)"}
+                    </Text>
+                    <Text style={gaya.meta}>
+                      🖥 {(s.machine || "unknown") + (s.project_name ? " · " + s.project_name : "")}
+                    </Text>
+                    <Text style={gaya.meta}>🧱 blocker: {blocker}</Text>
+                    <Text style={gaya.meta}>
+                      📈 rencana {planDone}/{planTotal} ({planPct}%) · DoD {dodDone}/{dodTotal} ({dodPct}%)
+                    </Text>
+                    {nextStep ? (
+                      <Text style={gaya.meta} numberOfLines={2}>
+                        ⏭ {nextStep.text}
+                      </Text>
+                    ) : null}
+                    {s.session_title ? (
+                      <Text style={gaya.judulSesi} numberOfLines={1}>
+                        💬 {s.session_title}
+                      </Text>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+
           {tab === "aktif" && (
             <>
               <View style={gaya.kpiStrip}>
@@ -1008,6 +1068,7 @@ export default function App() {
 
       <View style={gaya.tabBar}>
         {[
+          { id: "kerja", ikon: "⚡", label: "Kerja" },
           { id: "aktif", ikon: "▦", label: "Aktif" },
           { id: "build", ikon: "⬡", label: "Build" },
           { id: "riwayat", ikon: "☰", label: "Riwayat" },

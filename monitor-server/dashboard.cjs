@@ -561,8 +561,14 @@ const PAGE = `<!doctype html>
 
 <div id="kpi-strip" class="kpi-strip"></div>
 
+<!-- TAB 0: KERJA — live work, the owner's default view -->
+<div id="tab-kerja" class="tab-pane active">
+  <div id="kerja-summary" class="meta" style="margin:4px 0 12px"></div>
+  <div id="kerja-list"><div class="empty">memuat…</div></div>
+</div>
+
 <!-- TAB 1: AKTIF -->
-<div id="tab-aktif" class="tab-pane active">
+<div id="tab-aktif" class="tab-pane">
   <div id="warn"></div>
   <div id="alerts"></div>
   <div id="build-monitor"></div>
@@ -641,7 +647,8 @@ const PAGE = `<!doctype html>
 
 <!-- BOTTOM NAVIGATION BAR -->
 <nav class="tabbar">
-  <button class="tab-btn active" data-tab="aktif"><span class="tab-icon">▦</span><span class="tab-lbl">Aktif</span></button>
+  <button class="tab-btn active" data-tab="kerja"><span class="tab-icon">⚡</span><span class="tab-lbl">Kerja</span></button>
+  <button class="tab-btn" data-tab="aktif"><span class="tab-icon">▦</span><span class="tab-lbl">Aktif</span></button>
   <button class="tab-btn" data-tab="riwayat"><span class="tab-icon">☰</span><span class="tab-lbl">Riwayat</span></button>
   <button class="tab-btn" data-tab="rekap"><span class="tab-icon">Σ</span><span class="tab-lbl">Rekap</span></button>
   <button class="tab-btn" data-tab="mesin"><span class="tab-icon">▣</span><span class="tab-lbl">Mesin</span></button>
@@ -1150,7 +1157,7 @@ function renderBuildMonitor(activeSessions, jNow) {
 let lastData = null;
 let lastSessions = [];
 let lastNow = Date.now();
-let currentTab = 'aktif';
+let currentTab = 'kerja';
 let currentFilter = 'semua';
 let activeDetailKey = null;
 let eventFilter = 'all';
@@ -1195,7 +1202,79 @@ function parseClientEventDetail(detail) {
   return { isBuild: false, data: null, text: str };
 }
 
-function renderEventCard(e, jNow) {
+  // ---- TAB KERJA: apa / di mana / blocker / persen, readable by humans ----
+  function kerjaBlocker(s, jNow) {
+    const st = s.state || 'live';
+    if (st === 'possibly_stuck') return 'mungkin macet — tidak ada kabar ' + ago(s.updated_at, jNow);
+    const reaper = String(s.reaper_state || '').toUpperCase();
+    if (reaper === 'UNREACHABLE') return 'mesin tidak melapor';
+    if (reaper === 'CONFIRMED_ORPHAN') return 'sesi yatim (proses mati) — menunggu recovery';
+    if (st === 'ended') return 'berakhir tanpa penutupan ' + ago(s.updated_at, jNow);
+    const ab = s.active_build && String(s.active_build.status || '').toLowerCase();
+    if (ab === 'failed' || ab === 'error') return 'build gagal — lihat kartu build';
+    return '— tidak ada blocker tercatat';
+  }
+
+  function kerjaPercent(done, total) {
+    return total ? Math.round((done / total) * 100) : 0;
+  }
+
+  function renderKerjaTab(sessions, jNow, data) {
+    const sum = document.getElementById('kerja-summary');
+    const list = document.getElementById('kerja-list');
+    if (!list) return;
+    const live = (sessions || []).filter(function (s) {
+      return String(s.state || 'live') !== 'ended';
+    });
+    if (sum) {
+      const mesin = [];
+      live.forEach(function (s) {
+        if (s.machine && mesin.indexOf(s.machine) === -1) mesin.push(s.machine);
+      });
+      const perluPerhatian = live.filter(function (s) {
+        return kerjaBlocker(s, jNow) !== '— tidak ada blocker tercatat';
+      }).length;
+      sum.textContent =
+        live.length + ' pekerjaan berjalan di ' + mesin.length + ' mesin · ' +
+        perluPerhatian + ' butuh perhatian';
+    }
+    if (!live.length) {
+      list.innerHTML = '<div class="empty">tidak ada pekerjaan yang sedang berjalan</div>';
+      return;
+    }
+    list.innerHTML = live.map(function (s) {
+      const planTotal = s.plan_total || 0;
+      const planDone = s.plan_done || 0;
+      const planPct = kerjaPercent(planDone, planTotal);
+      const dodTotal = s.dod_total || 0;
+      const dodDone = s.dod_done || 0;
+      const dodPct = kerjaPercent(dodDone, dodTotal);
+      const rencana = Array.isArray(s.plan_json) ? s.plan_json : [];
+      const nextStep = rencana.find(function (p) { return p.status !== 'done'; });
+      const ab = s.active_build || null;
+      const where = (s.machine || 'unknown') +
+        (s.project_name ? ' · ' + s.project_name : '') +
+        (ab && ab.target ? ' · build: ' + ab.target : '');
+      const dur = durasi(s.started_at, jNow);
+      return '<div class="card clickable-card" data-session-key="' + esc(s.session_key) + '">' +
+        '<div class="row"><span class="phase">' + esc(s.state_label || s.state || 'live') + '</span>' +
+        (s.project_name ? '<span class="proj-pill">' + esc(s.project_name) + '</span>' : '') +
+        (dur ? '<span class="meta" style="margin-left:auto;color:#79c0ff">⏱ ' + esc(dur) + '</span>' : '') +
+        '</div>' +
+        '<div class="task" style="margin-top:6px">' + esc(s.task || s.session_title || '(tanpa task)') + '</div>' +
+        '<div class="meta" style="margin-top:4px">🖥 <b>' + esc(where) + '</b></div>' +
+        '<div class="meta" style="margin-top:2px">🧱 blocker: ' + esc(kerjaBlocker(s, jNow)) + '</div>' +
+        '<div class="meta" style="margin-top:6px">📈 rencana ' + planDone + '/' + planTotal + ' (' + planPct + '%)' +
+        ' · DoD ' + dodDone + '/' + dodTotal + ' (' + dodPct + '%)</div>' +
+        '<div style="background:#21262d;border-radius:999px;height:6px;margin-top:4px;overflow:hidden">' +
+        '<div style="width:' + planPct + '%;height:6px;background:#58a6ff"></div></div>' +
+        (nextStep ? '<div class="meta" style="margin-top:6px">⏭ langkah berikutnya: ' + esc(nextStep.text) + '</div>' : '') +
+        (s.session_title ? '<div class="meta" style="margin-top:2px;color:#79c0ff">💬 ' + esc(s.session_title) + '</div>' : '') +
+        '</div>';
+    }).join('');
+  }
+
+  function renderEventCard(e, jNow) {
   const parsed = parseClientEventDetail(e.detail);
   const timeStr = e.at ? ago(e.at, jNow) : '';
   const proj = esc(e.project_name || 'proyek');
@@ -1704,6 +1783,7 @@ function render(data) {
   }
 
   renderBuildMonitor(activeSessions, jNow);
+  renderKerjaTab(activeSessions, jNow, data);
 
   if (!activeSessions.length) {
     list.innerHTML = '<div class="empty">belum ada task aktif; koneksi device tercatat di tab Mesin</div>';
