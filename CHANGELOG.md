@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [4.1.3](https://github.com/programinglive/dev-workflow/compare/v4.1.2...v4.1.3) (2026-12-14)
+
+
+### 📝 Documentation
+
+* **readme:** document agent-support ergonomics (v4.1.x) ([f503c9c](https://github.com/programinglive/dev-workflow/commit/f503c9c0cd2f3c44c91b7b80438735796d128aef))
+* **readme:** document the completion chat pack ([e508851](https://github.com/programinglive/dev-workflow/commit/e5088517d2f9ecbafc80423dbcd28d6f6781b575))
+
+
+### 🐛 Bug Fixes
+
+* **agent:** sync catalogs and counts for release_claim, policy markers ([c826b66](https://github.com/programinglive/dev-workflow/commit/c826b66335d72372939b06354a557f775d4a7f24))
+
+
+### ✨ Features
+
+* **agent:** batch 2 hardening - ownership re-acquire, ticket-only governance override ([00377ab](https://github.com/programinglive/dev-workflow/commit/00377ab49efb8a85f35f84bb5d3880f3970ef424))
+* **agent:** batch 3 hardening - release_claim tool, docs-only test waiver, monitor grouping ([ccd7e61](https://github.com/programinglive/dev-workflow/commit/ccd7e61306aa239916d63af7695d1b82eccfe35d))
+
+
+### 🧹 Chores
+
+* **code:** sidecar records for release-bump index.js and server.json ([eb8431a](https://github.com/programinglive/dev-workflow/commit/eb8431a852e2cbd5fd3d646f3434da31e46b0a2f))
+
 ### [4.1.2](https://github.com/programinglive/dev-workflow/compare/v4.1.1...v4.1.2) (2026-12-14)
 
 

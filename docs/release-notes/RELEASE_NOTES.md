@@ -15,6 +15,7 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 4.1.3 | 2026-12-14 | **readme:** document agent-support ergonomics (v4.1.x) (f503c9c) |
 | 4.1.2 | 2026-12-14 | **code:** add zettly-code annotations for hardening batch 1 functions (d410976) |
 | 4.1.1 | 2026-12-14 | **workflow:** agent-support hardening batch 1 (748c368) |
 | 4.1.0 | 2026-12-14 | **operations:** record how the MCP reaches Sentry (#164) (e97430d) |
@@ -98,6 +99,20 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 
 
+
+
+## 4.1.3
+
+Released on **2026-12-14**.
+
+- **readme:** document agent-support ergonomics (v4.1.x) (f503c9c)
+- **readme:** document the completion chat pack (e508851)
+- **agent:** sync catalogs and counts for release_claim, policy markers (c826b66)
+- **agent:** batch 2 hardening - ownership re-acquire, ticket-only governance override (00377ab)
+- **agent:** batch 3 hardening - release_claim tool, docs-only test waiver, monitor grouping (ccd7e61)
+- **code:** sidecar records for release-bump index.js and server.json (eb8431a)
+- **code:** add zettly-code annotations for hardening batch 1 functions (d410976)
+- **workflow:** agent-support hardening batch 1 (748c368)
 
 ## 4.1.2
 
