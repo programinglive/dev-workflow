@@ -283,6 +283,10 @@ devwf zettly disconnect --confirm
 - Tool profile: `DEVWF_TOOL_PROFILE` selects the catalog (core/standard/full); a full-profile session pays the catalog tax in exchange for waiver, force-complete, handoff, focus, and Sentry tools — device configs here run `full` intentionally.
 - Governance: `force_complete_task` authorizes with a distinct owner ticket alone; `DEVWF_GOVERNANCE_OVERRIDE_TOKEN` becomes an additional check when configured, and `ownerApprovalRef` is accepted as an `approvalTicket` alias.
 - After a host restart kills the kernel mutex, the next tool call re-acquires the worktree capability once (bounded 5s race) before falling back to the manual recovery hint.
+- A task replaced by a newer `start_task` cancels its Zettly todo, so orphaned todos never block focus closure.
+- The documentation waiver satisfies the governance `DOCUMENTATION_REQUIRED` policy: waiving once satisfies both `check_ready_to_commit` and `complete_task`.
+- The CLI (`node index.js call <tool>`) resolves the same platform state root as the MCP server, so `release_claim` and friends see the server's claims without extra environment.
+- `managed/restart-devices.cjs` falls back to fresh local claims when the monitor shows no live session, and `managed/rollout.cjs` retries flapping SSH/SCP targets with bounded backoff instead of skipping a device on one failure.
 
 ---
 

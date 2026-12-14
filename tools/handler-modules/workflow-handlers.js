@@ -62,7 +62,7 @@ import {
 } from "../../repository-identity.js";
 import { runPreflight } from "../../preflight.js";
 import path from "node:path";
-import { assignWorkflowIdentity, validateZettlyTaskArguments } from '../../zettly-workflow.js';
+import { assignWorkflowIdentity, validateZettlyTaskArguments, closeZettlyTask } from '../../zettly-workflow.js';
 import { recommendMcpTools, formatMcpRecommendations, formatFullMcpCatalog } from "../../mcp-index.js";
 import { normalizeBuildState, formatBuildStatusBlock } from "../../build-monitor.js";
 import {
@@ -837,9 +837,41 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
           taskDescription: workflowState.state.taskDescription,
           projectDir: workflowState.state.projectDir,
           workflowTaskId: workflowState.state.workflowTaskId,
+          currentPhase: workflowState.state.currentPhase,
           zettly: workflowState.state.zettly,
           taskOrigin: workflowState.state.taskOrigin,
         };
+        // A replaced working task must not leave its Zettly todo open: the
+        // duplicate registration on 14 December 2026 orphaned todo #1679 and
+        // blocked the focus closure until it was patched by hand. Cancel the
+        // previous todo while the old state is still addressable; the outbox
+        // retries on a later flush when the network hiccups.
+        const REPLACED_WORKING_PHASES = new Set([
+          "coding",
+          "testing",
+          "release",
+          "ready_to_complete",
+          "committed",
+        ]);
+        if (
+          previousTaskIdentity.zettly?.todoId &&
+          previousTaskIdentity.workflowTaskId &&
+          REPLACED_WORKING_PHASES.has(String(previousTaskIdentity.currentPhase || ""))
+        ) {
+          try {
+            await closeZettlyTask(
+              workflowState,
+              "cancelled",
+              {
+                reason:
+                  "Replaced by a subsequent start_task in the same session; the work continues under the new task identity.",
+              },
+              { ...zettlyOptions, env },
+            );
+          } catch {
+            // Bookkeeping must never fail start_task.
+          }
+        }
         const remainingPendingFocusCleanup = workflowState.state?.pendingFocusCleanup || null;
         const resetResult = workflowState.reset({ archive: true });
         archivedTask = resetResult.archivedTask;

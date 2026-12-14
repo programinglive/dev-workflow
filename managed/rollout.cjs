@@ -110,12 +110,55 @@ OpenCode, Codex and AGY (Antigravity CLI and IDE) use the same centrally managed
 - Use the managed bootstrap configured for this device. Never replace it with a direct checkout path or copy tokens between client settings. Reconnect an existing MCP session to load a newly promoted release.
 <!-- managed-development-workflow:end -->`;
 
-function run(cmd, args, opts = {}) {
+let execImpl = execFileSync;
+let retryBackoffMs = [5000, 15000];
+
+function setExecImpl(fn) {
+  execImpl = fn || execFileSync;
+}
+
+function setRetryBackoff(values) {
+  retryBackoffMs = Array.isArray(values) ? values : [5000, 15000];
+}
+
+function runOnce(cmd, args, opts = {}) {
   // `input` is only delivered when stdin is a pipe. The old default of 'ignore'
   // silently dropped the rule-sync script, so `python -` read an empty stdin and
   // the ssh call sat there until the rollout timed out.
   const stdio = opts.input == null ? ['ignore', 'pipe', 'pipe'] : ['pipe', 'pipe', 'pipe'];
-  return execFileSync(cmd, args, { encoding: 'utf8', stdio, ...opts }).trim();
+  return execImpl(cmd, args, { encoding: 'utf8', stdio, ...opts }).trim();
+}
+
+function sleepSync(ms) {
+  const sab = new SharedArrayBuffer(4);
+  Atomics.wait(new Int32Array(sab), 0, 0, ms);
+}
+
+/**
+ * Bounded retry with backoff for fleet SSH/SCP calls.
+ *
+ * Tailscale connections flap: on 14 December the Mac timed out three
+ * consecutive times and then stabilized, and a one-shot failure used to skip
+ * a whole device. SSH/SCP get two retries (5s, then 15s); every other command
+ * still runs exactly once.
+ */
+function run(cmd, args, opts = {}) {
+  if (cmd !== 'ssh' && cmd !== 'scp') return runOnce(cmd, args, opts);
+  let lastError;
+  for (let attempt = 0; attempt <= retryBackoffMs.length; attempt++) {
+    try {
+      return runOnce(cmd, args, opts);
+    } catch (error) {
+      lastError = error;
+      if (attempt < retryBackoffMs.length) {
+        const wait = retryBackoffMs[attempt];
+        const head = String(error && error.message || error).split('\n')[0].slice(0, 90);
+        console.log(`      ↻ ${cmd} ${args[2] || ''}: ${head}; retrying in ${wait / 1000}s (attempt ${attempt + 1}/${retryBackoffMs.length})...`);
+        sleepSync(wait);
+      }
+    }
+  }
+  throw lastError;
 }
 
 /**
@@ -545,4 +588,7 @@ module.exports = {
   enforceForwardOnly,
   readHostCurrentRevision,
   promoteToServers,
+  run,
+  setExecImpl,
+  setRetryBackoff,
 };
