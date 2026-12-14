@@ -233,11 +233,23 @@ export async function handleReleaseClaim(args, workflowState) {
       "⚠️ 'release_claim' needs at least one of: 'sessionKey', 'taskId', or 'todoId'. Nothing released.",
     );
   }
+  const ownSessionKey =
+    (typeof workflowState?._sessionKey === "function" ? workflowState._sessionKey()?.key : "") ||
+    workflowState?.sessionId ||
+    "";
+  const includeOwn = args?.includeOwn === true;
+  if (sessionKey && sessionKey === ownSessionKey && !includeOwn) {
+    return textResponse(
+      `⚠️ That claim belongs to this session and is live work, not an orphan. Pass 'includeOwn: true' to close it anyway, or target an orphaned claim by its sessionKey/taskId/todoId.`,
+    );
+  }
   const res = releaseLocalClaim({
     stateFile: workflowState?.stateFile || "",
     sessionKey,
     taskId,
     todoId,
+    ownSessionKey,
+    allowOwn: includeOwn,
   });
   if (!res.released) {
     const why = res.reason === "no_target" ? "no target given" : "no working local claim matched";
