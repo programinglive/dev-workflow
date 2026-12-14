@@ -1,0 +1,52 @@
+[
+  {
+    "id": "ZC-DW-RELEASE-BUMP-INDEX-001",
+    "purpose": "Annotate the root entry module for release-version-bump changes produced by the batch 2+3 hardening releases.",
+    "domain": "release",
+    "bugFix": "The ready-to-commit gate no longer fails on index.js and server.json changed only by the automated version bump.",
+    "rootCause": "release:patch bumps the version constant in index.js and the metadata in server.json; neither file carries a function-level @zettly-code block, and server.json is not commentable.",
+    "fix": "Sidecar records cover index.js, server.json, and this sidecar file itself for the v4.1.3 hardening release.",
+    "targetFile": "index.js",
+    "entity": "index.js",
+    "related": [
+      "ZC-DW-RELEASE-BUMP-SERVER-001",
+      "ZC-DW-RELEASE-BUMP-SIDECAR-SELF-001"
+    ],
+    "tests": [
+      "tests/npm-packaging.test.js",
+      "tests/readme-counts.test.js"
+    ]
+  },
+  {
+    "id": "ZC-DW-RELEASE-BUMP-SERVER-001",
+    "purpose": "Annotate server.json, the non-commentable MCP server manifest updated by the release version bump.",
+    "domain": "release",
+    "bugFix": "The knowledge gate accepts a sidecar record instead of a block comment for JSON manifests.",
+    "rootCause": "server.json carries version metadata that release:patch rewrites; JSON cannot host a block comment.",
+    "fix": "Record the bump provenance here so the gate resolves server.json through the sidecar path.",
+    "targetFile": "server.json",
+    "entity": "server.json",
+    "related": [
+      "ZC-DW-RELEASE-BUMP-INDEX-001",
+      "ZC-DW-RELEASE-BUMP-SIDECAR-SELF-001"
+    ],
+    "tests": [
+      "tests/npm-packaging.test.js"
+    ]
+  },
+  {
+    "id": "ZC-DW-RELEASE-BUMP-SIDECAR-SELF-001",
+    "purpose": "Describe this sidecar record itself so the knowledge gate accepts the annotation file it just read.",
+    "domain": "tooling",
+    "bugFix": "A newly created sidecar JSON is itself a changed non-commentable file subject to the same gate.",
+    "rootCause": "The gate scans every modified file including engineering/zettly-code-sidecars/*.json.",
+    "fix": "Include a self-referencing sidecar record in the same file.",
+    "targetFile": "engineering/zettly-code-sidecars/release-version-bump.json",
+    "entity": "release-version-bump.json",
+    "related": [
+      "ZC-DW-RELEASE-BUMP-INDEX-001",
+      "ZC-DW-RELEASE-BUMP-SERVER-001"
+    ],
+    "tests": []
+  }
+]
