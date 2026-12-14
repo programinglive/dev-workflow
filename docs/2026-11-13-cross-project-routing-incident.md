@@ -37,7 +37,7 @@ boundary.
 |---|---|---|
 | Repository identity contract | `repository-identity.js` | Records project, repository, workspace, checkout family, branch, HEAD and focus at `start_task` |
 | Project switch guard | `start_task` | Refuses a different repository unless `allowProjectSwitch`, a written reason and an explicit `focusId` are all supplied |
-| Workspace transition guard | `start_task` | A linked worktree is a transition, not automatic continuity; requires `allowWorkspaceTransition` and a reason |
+| Workspace transition guard | `start_task` | A linked worktree is a transition, not automatic continuity; requires `allowProjectSwitch` and a reason |
 | Mutation guard | `commit_and_push`, `perform_release`, `record_deployment` | Requires the exact workspace the task started in |
 | Legacy fail-closed | `evaluateMutationIdentity` | A missing or malformed contract is backfilled only from verified evidence; otherwise refused |
 | No-binding refusal | `assertMutationRepository` | A caller-supplied `projectDir` is not a task binding; refuses with `IDENTITY_UNVERIFIABLE_NO_TASK_BINDING` |
@@ -73,7 +73,7 @@ These are documented rather than hidden. The guard is an authorization boundary
 inside the MCP tools; it is **not** a sandbox.
 
 1. An agent that edits files without calling `start_task`.
-2. `allowProjectSwitch` / `allowWorkspaceTransition` with a plausible reason — a decision is required, intent cannot be verified.
+2. `allowProjectSwitch` / `allowProjectSwitch` with a plausible reason — a decision is required, intent cannot be verified.
 3. `git` or shell commands run outside the MCP tools. **Arbitrary filesystem and shell operations are not sandboxed.**
 4. A state with no contract and no `projectDir` has no repository context; the handler's own resolution applies, and the mutation guard refuses it.
 5. A repository with no remote keeps a `local:<path>` identity, so a directory move looks like a new project.
@@ -85,7 +85,7 @@ inside the MCP tools; it is **not** a sandbox.
 |---|---|---|
 | `PROJECT_SWITCH_REQUIRES_AUTHORIZATION` | Task targets a different repository | Repeat with `allowProjectSwitch: true`, a written reason and the target `focusId` |
 | `WORKSPACE_SWITCH_REQUIRES_AUTHORIZATION` | Task targets another clone of the same remote | Use a linked worktree, or authorize the switch |
-| `WORKSPACE_TRANSITION_REQUIRES_AUTHORIZATION` | Task targets a linked worktree | Repeat with `allowWorkspaceTransition: true` and a reason |
+| `WORKSPACE_TRANSITION_REQUIRES_AUTHORIZATION` | Task targets a linked worktree | Repeat with `allowProjectSwitch: true` and a reason |
 | `WORKTREE_WRITE_REQUIRES_TRANSITION` | A task tries to commit/release in another worktree | Start a new task in that worktree |
 | `IDENTITY_UNVERIFIABLE_NO_TASK_BINDING` | No contract and no declared `projectDir` | Start the task again with the intended `projectDir` |
 | `IDENTITY_UNVERIFIABLE_*` | Recorded evidence contradicts the live checkout | Verify the checkout; start a new task if the project moved |

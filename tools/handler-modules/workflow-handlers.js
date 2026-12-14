@@ -1488,16 +1488,26 @@ export async function handleMarkPlanStep(args, workflowState) {
   }
 
   const id = typeof args.id === "string" ? args.id.trim() : "";
-  const item = plan.find((entry) => entry.id === id);
+  let resolvedId = id;
+  let item = plan.find((entry) => entry.id === id);
+  // Ordinal convenience: a bare number addresses the step by its 1-based
+  // position, so agents that never saw generated ids can still progress the plan.
+  if (!item && /^\d+$/.test(id)) {
+    const idx = Number(id) - 1;
+    if (idx >= 0 && idx < plan.length) {
+      item = plan[idx];
+      resolvedId = item.id;
+    }
+  }
   if (!item) {
     return textResponse(
-      `⚠️ No step with id "${id}".\n\n${renderPlanFull(plan)}`
+      `⚠️ No step with id "${id}". Valid ids: ${plan.map((entry) => entry.id).join(", ")}.\n\n${renderPlanFull(plan)}`
     );
   }
 
   const status = args.status === "open" ? "open" : "done";
   workflowState.state.plan = plan.map((entry) =>
-    entry.id === id ? { ...entry, status, updatedAt: new Date().toISOString() } : entry,
+    entry.id === resolvedId ? { ...entry, status, updatedAt: new Date().toISOString() } : entry,
   );
   await workflowState.save();
 
@@ -1506,12 +1516,12 @@ export async function handleMarkPlanStep(args, workflowState) {
   await reportEventSafe(
     workflowState.state,
     status === "done" ? "step_done" : "step_reopened",
-    `${id}: ${item.text}`,
+    `${resolvedId}: ${item.text}`,
   );
 
   const progress = planProgress(workflowState.state.plan);
   return textResponse(
-    `${status === "done" ? "✅" : "↩️"} Step ${id} ${status === "done" ? "done" : "reopened"}: ${item.text}\n\n` +
+    `${status === "done" ? "✅" : "↩️"} Step ${resolvedId} ${status === "done" ? "done" : "reopened"}: ${item.text}\n\n` +
       `${renderPlanFull(workflowState.state.plan)}\n\n` +
       `Progres: ${progress.done}/${progress.total}` +
       (progress.next ? ` — next: ${progress.next.text}` : " — all steps done")
