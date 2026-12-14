@@ -757,7 +757,7 @@ export async function handleListActiveSessions(args = {}, context = {}) {
     const kids = childrenOf.get(s) || [];
     if (kids.length) {
       lines.push(
-        `   ↳ +${kids.length} kartu proses duplikat digabung ke sesi ini (${kids.map(sessionKeyOf).join(", ")})`,
+        `   ↳ +${kids.length} kartu proses duplikat digabung ke sesi ini (${kids.map(sessionKeyOf).join(", ")})`, // language-allow: localized monitor session list line
       );
     }
   }

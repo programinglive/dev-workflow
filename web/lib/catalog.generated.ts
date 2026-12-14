@@ -9,7 +9,7 @@ export const GENERATED_CATALOG = {
   "repositoryVisibility": "PUBLIC",
   "npmPubliclyPublished": true,
   "npmRegistryUrl": "https://www.npmjs.com/package/@programinglive/dev-workflow",
-  "mcpToolCount": 55,
+  "mcpToolCount": 56,
   "mcpTools": [
     {
       "name": "acknowledge_handover",
@@ -1632,6 +1632,34 @@ export const GENERATED_CATALOG = {
           "name": "bugContext",
           "type": "object",
           "description": "Required for bugfix tasks.",
+          "required": false,
+          "enumValues": []
+        }
+      ]
+    },
+    {
+      "name": "release_claim",
+      "description": "Immediately release a stale local session claim (orphan of a dead process) so a new start_task is not refused until the 15-minute staleness window would have passed.",
+      "required": [],
+      "params": [
+        {
+          "name": "sessionKey",
+          "type": "string",
+          "description": "Session key of the claim to release",
+          "required": false,
+          "enumValues": []
+        },
+        {
+          "name": "taskId",
+          "type": "string",
+          "description": "Workflow task id whose claim should be released",
+          "required": false,
+          "enumValues": []
+        },
+        {
+          "name": "todoId",
+          "type": "number",
+          "description": "Zettly todo id whose claim should be released",
           "required": false,
           "enumValues": []
         }

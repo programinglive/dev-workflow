@@ -132,7 +132,7 @@ The default is `core` when neither `DEVWF_TOOL_PROFILE` nor
 |---|---|---|
 | `core` | <!-- TOOLCOUNT:core -->17<!-- /TOOLCOUNT --> | You only need the task lifecycle: start → flow → fix → test → document → ready → commit → release → complete. The strictest profile: no waiver, force-complete, handoff or Sentry tools. |
 | `standard` | <!-- TOOLCOUNT:standard -->30<!-- /TOOLCOUNT --> | You also want audit/autofix, code memory, release locking, deployment recording and project discovery. |
-| `full` | <!-- TOOLCOUNT:full -->55<!-- /TOOLCOUNT --> | Everything, including waivers, forced completion, focus, handoff, Sentry and session tooling. |
+| `full` | <!-- TOOLCOUNT:full -->56<!-- /TOOLCOUNT --> | Everything, including waivers, forced completion, focus, handoff, Sentry and session tooling. |
 
 Profiles are presets of eight tool groups. `DEVWF_TOOL_GROUPS` adds groups to the
 active profile for one shell, for example `DEVWF_TOOL_GROUPS=sentry` on `core`.
@@ -271,7 +271,7 @@ devwf zettly disconnect --confirm
 
 ---
 
-## Agent-Support Ergonomics (v4.1.1+)
+## Agent-Support Ergonomics
 
 - `plan` `{ action: "mark", id }` accepts a step's generated id or its 1-based ordinal; the miss error lists every valid id.
 - `get_workflow_status` ends with an instructions line: the preflight fingerprint, whether it is acknowledged, and when to re-ack.
