@@ -271,13 +271,14 @@ devwf zettly disconnect --confirm
 
 ---
 
-## Agent-Support Ergonomics (v4.1.1+)
+## Agent-Support Ergonomics
 
 - `plan` `{ action: "mark", id }` accepts a step's generated id or its 1-based ordinal; the miss error lists every valid id.
 - `get_workflow_status` ends with an instructions line: the preflight fingerprint, whether it is acknowledged, and when to re-ack.
 - `complete_focus` treats linked todos that are archived-but-incomplete as closed, so archived superseded work no longer blocks focus closure.
 - Read-only audits (descriptions containing audit, analysis, assessment, evaluation, rank, survey, or inventory with no changed paths) classify as read-only, so the CLI-first and documentation applicability gates stand down.
 - Every `complete_task` also writes a compact Markdown handoff pack to `.dev-workflow/chat-packs/` and publishes it as a Zettly Note (`[AI Chat Pack] <title>`) for copy-paste into other assistants.
+- Tool profile: `DEVWF_TOOL_PROFILE` selects the catalog (core/standard/full); a full-profile session pays the catalog tax in exchange for waiver, force-complete, handoff, focus, and Sentry tools — device configs here run `full` intentionally.
 
 ---
 

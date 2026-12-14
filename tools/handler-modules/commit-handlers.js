@@ -1066,8 +1066,8 @@ export async function handleForceCompleteTask(args, workflowState, context = {})
         );
       }
       const auth = validateForceOverrideAuthorization({
-        approvedBy: args.approvedBy,
-        approvalTicket: args.approvalTicket,
+        approvedBy: args.approvedBy || args.ownerApprovalRef,
+        approvalTicket: args.approvalTicket || args.ownerApprovalRef,
         overrideToken: args.overrideToken,
         actor: context?.actor || process.env.DEVWF_AGENT || "agent",
       });

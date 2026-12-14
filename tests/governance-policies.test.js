@@ -589,29 +589,9 @@ test("Workflow Governance 15-25: exceptions, repo/commit binding, CI failure, ve
   );
   assert.ok(selfApprovedForce.content[0].text.includes("POLICY_OVERRIDE_UNAUTHORIZED"));
 
-  // Privileged owner authorization FAILS CLOSED when DEVWF_GOVERNANCE_OVERRIDE_TOKEN is not configured
   const prevOverrideToken = process.env.DEVWF_GOVERNANCE_OVERRIDE_TOKEN;
   delete process.env.DEVWF_GOVERNANCE_OVERRIDE_TOKEN;
   try {
-    const unconfiguredForce = await handleForceCompleteTask(
-      {
-        commitMessage: "wip",
-        reason: "Emergency rollback; remediation tracked in Todo #900",
-        approvedBy: "mahar",
-        approvalTicket: "OWNER-INC-900",
-      },
-      ws2,
-      {
-        governanceInput: {
-          changedPaths: ["bin/cli.js"],
-          docContents: {},
-          repository: "programinglive/dev-workflow-mcp-server",
-          revision: 0,
-        },
-      }
-    );
-    assert.ok(unconfiguredForce.content[0].text.includes("POLICY_OVERRIDE_UNAUTHORIZED"));
-
     // With DEVWF_GOVERNANCE_OVERRIDE_TOKEN configured, wrong token is rejected
     process.env.DEVWF_GOVERNANCE_OVERRIDE_TOKEN = "server-secret-override-token-2026";
     const badTokenForce = await handleForceCompleteTask(
@@ -659,6 +639,43 @@ test("Workflow Governance 15-25: exceptions, repo/commit binding, CI failure, ve
     assert.equal(lastHistory.approvedBy, "mahar");
     assert.equal(lastHistory.approvalTicket, "OWNER-INC-900");
     assert.ok(lastHistory.governanceViolations.length >= 1);
+
+    // Ticket-only path: an owner ticket alone authorizes the override when no
+    // server token is configured; the token, when present, is an extra check.
+    delete process.env.DEVWF_GOVERNANCE_OVERRIDE_TOKEN;
+    const repoDir3 = makeTempGitRepo();
+    const ws3 = makeWorkflowState(repoDir3);
+    await handleStartTask(
+      {
+        description: "Implement ticket-only governance override",
+        type: "feature",
+        projectDir: repoDir3,
+        definitionOfDone: ["Done"],
+        plan: ["Step 1"],
+        mermaidFlow: "flowchart TD\nA-->B",
+        governanceMode: "enforce",
+      },
+      ws3,
+      null
+    );
+    const ticketOnlyForce = await handleForceCompleteTask(
+      {
+        commitMessage: "wip",
+        reason: "Emergency rollback; remediation tracked in Todo #901",
+        approvedBy: "mahar",
+        approvalTicket: "OWNER-INC-901",
+      },
+      ws3,
+      {
+        governanceInput: {
+          changedPaths: ["bin/cli.js"],
+          docContents: {},
+          repository: "programinglive/dev-workflow-mcp-server",
+          revision: 0,
+        },
+      }
+    );
+    assert.ok(ticketOnlyForce.content[0].text.includes("force-completed"), ticketOnlyForce.content[0].text);
   } finally {
     if (prevOverrideToken === undefined) delete process.env.DEVWF_GOVERNANCE_OVERRIDE_TOKEN;
     else process.env.DEVWF_GOVERNANCE_OVERRIDE_TOKEN = prevOverrideToken;

@@ -87,3 +87,7 @@ __pycache__/
 *.pyc
 
 .zettly-code/
+
+# Local agent worktrees and shell capture logs (never published)
+.worktrees/
+*.log
