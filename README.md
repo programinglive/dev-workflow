@@ -281,6 +281,8 @@ devwf zettly disconnect --confirm
 - `release_claim` closes an orphaned session claim immediately instead of waiting out the 15-minute staleness window; `list_active_sessions` folds duplicate `proc-` cards under their real `ses-` session.
 - Every `complete_task` also writes a compact Markdown handoff pack to `.dev-workflow/chat-packs/` and publishes it as a Zettly Note (`[AI Chat Pack] <title>`) for copy-paste into other assistants.
 - Tool profile: `DEVWF_TOOL_PROFILE` selects the catalog (core/standard/full); a full-profile session pays the catalog tax in exchange for waiver, force-complete, handoff, focus, and Sentry tools — device configs here run `full` intentionally.
+- Governance: `force_complete_task` authorizes with a distinct owner ticket alone; `DEVWF_GOVERNANCE_OVERRIDE_TOKEN` becomes an additional check when configured, and `ownerApprovalRef` is accepted as an `approvalTicket` alias.
+- After a host restart kills the kernel mutex, the next tool call re-acquires the worktree capability once (bounded 5s race) before falling back to the manual recovery hint.
 
 ---
 
