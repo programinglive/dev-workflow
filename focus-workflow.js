@@ -128,6 +128,10 @@ function focusError(error) {
  return {...result({error:known?error.code:'FOCUS_UNAVAILABLE',message:known?error.message:'The focus operation could not be verified. Read current focus before retrying.',...(known&&error.ownerId?{ownerId:error.ownerId,expectedOwnerId:error.expectedOwnerId}:{}),...(known&&error.focusIds?{focusIds:error.focusIds}:{}),...(known&&error.focuses?{activeFoci:error.focuses}:{})}),isError:true};
 }
 
+/**
+ * @zettly-code DWF-HARDEN-003
+ * @purpose Serve focus operations; complete_focus counts archived-but-incomplete linked todos as closed.
+ */
 export async function handleFocusTool(name,args={},workflowState,options={}) {
  try {
   // A task handed over to another machine must not be silently worked on here.

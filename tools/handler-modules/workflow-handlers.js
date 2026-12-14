@@ -1470,7 +1470,8 @@ export async function handleSetPlan(args, workflowState) {
 }
 
 /**
- * Mark one plan step as done (or reopen it).
+ * @zettly-code DWF-HARDEN-001
+ * @purpose Mark one plan step done or reopened, accepting exact ids or 1-based ordinals.
  *
  * Idempotent: re-marking an already done step changes nothing.
  * Reopening is useful when a step believed done turns out not to be.
