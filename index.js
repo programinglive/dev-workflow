@@ -34,7 +34,7 @@ import {
   createCommitMessageParts,
   determineReleaseTypeFromCommit,
 } from "./commit-helpers.js";
-import { WorkflowState, sessionKeyFromRequest, reportToMonitorSafe, resolveStateFile, resolveHistoryFile } from "./workflow-state.js";
+import { WorkflowState, sessionKeyFromRequest, reportToMonitorSafe, resolveStateFile, resolveHistoryFile, platformStateBaseDir } from "./workflow-state.js";
 import { resolveRequestSession } from "./session-scope.js";
 import { getToolList } from "./tools/definitions.js";
 import { WORKFLOW_INSTRUCTIONS, ENGLISH_IMPLEMENTATION_RULE } from './workflow-guidance.js';
@@ -572,6 +572,17 @@ async function cliMain(argv) {
   }
 
   try {
+    // Unify the CLI state root with the managed MCP deployment: when no state
+    // file is configured, point the resolver at the platform DevWorkflow root
+    // so CLI calls see the same claims and sessions the server sees (the 14
+    // December release_claim friction). An explicit env still wins, and the
+    // global resolver stays cwd-first for embedded use.
+    if (!String(process.env.DEV_WORKFLOW_STATE_FILE || "").trim()) {
+      const platformBase = platformStateBaseDir();
+      if (platformBase) {
+        process.env.DEV_WORKFLOW_STATE_FILE = path.join(platformBase, "workflow-state.json");
+      }
+    }
     // Initialize workflow state with kernel mutex enforcement enabled (Option B).
     workflowState = new WorkflowState(undefined, { requireKernelMutex: true });
     await workflowState.load({ skipWrites: true });

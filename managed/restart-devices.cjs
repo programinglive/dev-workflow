@@ -28,6 +28,8 @@
  */
 
 const os = require('node:os');
+const fs = require('node:fs');
+const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
 /**
@@ -95,6 +97,86 @@ function readActiveMachines() {
     .catch((error) => ({ ok: false, error: error.message, machines: new Set() }));
 }
 
+/**
+ * The platform DevWorkflow state root the managed MCP fleet writes to.
+ * Mirrors platformStateBaseDir() in workflow-state.js without importing the
+ * ESM module from this CJS script.
+ */
+function platformStateBaseDirLocal(env = process.env) {
+  try {
+    if (process.platform === 'win32' && env.LOCALAPPDATA) {
+      const win = path.join(env.LOCALAPPDATA, 'ProgramingLive', 'DevWorkflow');
+      if (fs.existsSync(win)) return win;
+    }
+    const base = env.XDG_DATA_HOME
+      ? path.join(env.XDG_DATA_HOME, 'ProgramingLive', 'DevWorkflow')
+      : path.join(os.homedir(), '.local', 'share', 'ProgramingLive', 'DevWorkflow');
+    return fs.existsSync(base) ? base : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * @zettly-code ZC-DW-RESTART-CLAIMFALLBACK-001
+ * @purpose Prove local liveness from fresh working claims when the monitor
+ * shows none.
+ * @domain tooling
+ * @bug-fix restart-devices skipped the busy machine: the monitor reported no
+ * ACTIVE row while a session was demonstrably working (14 December 2026).
+ * @root-cause The monitor heartbeat row can go stale or non-ACTIVE even while
+ * the AI session keeps writing state; the only other liveness evidence is a
+ * state file whose owner touched it recently in a working phase.
+ * @fix Scan the platform state root for a state file updated within the
+ * freshness window whose phase is not idle; that proves a live local session.
+ * @related managed/restart-devices.cjs, tests/restart-devices-liveness.test.cjs
+ * @tests tests/restart-devices-liveness.test.cjs
+ */
+function localSessionsAreFresh(baseDir, now = Date.now(), freshnessMs = FRESHNESS_MS) {
+  if (!baseDir) return false;
+  const projectsDir = path.join(baseDir, 'projects');
+  if (!fs.existsSync(projectsDir)) return false;
+  let projectEntries = [];
+  try {
+    projectEntries = fs.readdirSync(projectsDir, { withFileTypes: true });
+  } catch {
+    return false;
+  }
+  for (const project of projectEntries) {
+    if (!project.isDirectory()) continue;
+    const usersDir = path.join(projectsDir, project.name, 'users');
+    let userEntries = [];
+    try {
+      userEntries = fs.readdirSync(usersDir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const user of userEntries) {
+      if (!user.isDirectory()) continue;
+      const dir = path.join(usersDir, user.name);
+      let files = [];
+      try {
+        files = fs.readdirSync(dir);
+      } catch {
+        continue;
+      }
+      for (const file of files) {
+        if (!file.startsWith('workflow-state.') || !file.endsWith('.json')) continue;
+        try {
+          const state = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
+          const stamp = Date.parse(state?.owner?.updatedAt || state?.updatedAt || '');
+          if (!Number.isFinite(stamp) || now - stamp > freshnessMs) continue;
+          const phase = String(state?.currentPhase || '');
+          if (phase && phase !== 'idle') return true;
+        } catch {
+          // Skip malformed state files.
+        }
+      }
+    }
+  }
+  return false;
+}
+
 function killLocal(platform) {
   if (platform === 'windows') {
     run('powershell', ['-NoProfile', '-EncodedCommand', WINDOWS_ENCODED]);
@@ -124,6 +206,17 @@ async function main(argv = process.argv.slice(2)) {
     }
     active = probe.machines;
     console.log(`  Live AI sessions reported on: ${active.size ? [...active].join(', ') : '(none)'}`);
+    // The monitor can miss a live session (stale or non-ACTIVE heartbeat row).
+    // A fresh working claim on THIS machine proves it is live regardless.
+    if (active.size === 0) {
+      const baseDir = platformStateBaseDirLocal();
+      if (baseDir && localSessionsAreFresh(baseDir)) {
+        for (const device of DEVICES) {
+          if (device.match.test(LOCAL)) active.add(device.label);
+        }
+        console.log(`  ✅ Local claim freshness: a recently updated working state file proves a live session on ${LOCAL}; the monitor showed none.`);
+      }
+    }
   }
 
   let failures = 0;
@@ -158,4 +251,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { DEVICES, activeMachinesFromMonitor, main };
+module.exports = { DEVICES, activeMachinesFromMonitor, localSessionsAreFresh, main };

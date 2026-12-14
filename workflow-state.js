@@ -918,6 +918,26 @@ export function resolveProjectRootForState(stateFilePath) {
   return path.dirname(resolved);
 }
 
+/**
+ * @zettly-code DWF-HARDEN-B4-001
+ * @purpose The platform DevWorkflow state root the managed MCP fleet writes to,
+ * so CLI calls resolve the same claims and sessions the server sees.
+ */
+export function platformStateBaseDir(env = process.env) {
+  try {
+    if (process.platform === "win32" && env.LOCALAPPDATA) {
+      const win = path.join(env.LOCALAPPDATA, "ProgramingLive", "DevWorkflow");
+      return existsSync(win) ? win : "";
+    }
+    const base = env.XDG_DATA_HOME
+      ? path.join(env.XDG_DATA_HOME, "ProgramingLive", "DevWorkflow")
+      : path.join(os.homedir(), ".local", "share", "ProgramingLive", "DevWorkflow");
+    return existsSync(base) ? base : "";
+  } catch {
+    return "";
+  }
+}
+
 export function resolveStateFile({ sessionId = null, skipMigrationWrites = false } = {}) {
   const customPath = process.env.DEV_WORKFLOW_STATE_FILE;
   const moduleRoot = path.resolve(__dirname, "..");

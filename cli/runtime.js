@@ -5,7 +5,7 @@
  * and apart from `bin/cli.js` so the entry point stays a thin wire.
  */
 import path from "node:path";
-import { WorkflowState, resolveProjectRootForState, ProjectOwnershipLostError } from "../workflow-state.js";
+import { WorkflowState, resolveProjectRootForState, ProjectOwnershipLostError, platformStateBaseDir } from "../workflow-state.js";
 import {
   acquireWorktreeMutex,
   releaseWorktreeMutex,
@@ -19,11 +19,21 @@ import { handleCheckpointTask } from "../tools/handler-modules/checkpoint-handle
 import { findSession, listSessions } from "./sessions.js";
 
 /**
- * The base state directory on this machine.
+ * @zettly-code DWF-HARDEN-B4-003
+ * @purpose The base state directory on this machine.
  *
  * `DEVWF_STATE_ROOT` wins so the owner can point at one specific layout.
  * Otherwise the parent of `DEV_WORKFLOW_STATE_FILE` is used, because that is
- * the directory a running MCP session already reports.
+ * the directory a running MCP session already reports. When neither is set,
+ * the platform DevWorkflow root wins over `cwd/.state` so CLI commands see the
+ * same claims and sessions the MCP server sees (the 14 December release_claim
+ * friction: the CLI resolved a repo-local .state while the server lived in
+ * AppData).
+ *
+ * @bug-fix 'node index.js call release_claim' saw no claims because the CLI resolved a repo-local .state root.
+ * @root-cause resolveStateRoot had no platform default; only explicit env vars pointed at the managed root.
+ * @fix Prefer the existing platform DevWorkflow root before falling back to cwd/.state.
+ * @tests tests/hardening-batch4.test.js
  */
 export function resolveStateRoot(env = process.env) {
   const explicit = typeof env.DEVWF_STATE_ROOT === "string" ? env.DEVWF_STATE_ROOT.trim() : "";
@@ -33,6 +43,11 @@ export function resolveStateRoot(env = process.env) {
     ? env.DEV_WORKFLOW_STATE_FILE.trim()
     : "";
   if (stateFile) return path.dirname(path.resolve(stateFile));
+
+  // Managed-deployment default: the platform DevWorkflow root the MCP server
+  // writes to, so CLI discovery sees the server's sessions and claims.
+  const platformBase = platformStateBaseDir(env);
+  if (platformBase) return platformBase;
 
   return path.join(process.cwd(), ".state");
 }
