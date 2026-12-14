@@ -4,6 +4,7 @@
  */
 import { textResponse, isReleaseSatisfied, resetToCommitIfWorkingChanges, summarizeHistory } from "./shared.js";
 import { MAX_EVIDENCE, openDeferredItems } from "./dod.js";
+import { advancePlanStepsForGate } from "./plan.js";
 import { resolveProjectDir, setActiveProjectDir, getActiveProjectDir } from "../../exec.js";
 import { assertMutationRepository } from "./commit-handlers.js";
 import { assertPreflightScope } from "../../preflight.js";
@@ -819,6 +820,7 @@ export async function handlePerformRelease(args, context) {
         : "(existing release commit on HEAD)");
 
     workflowState.state.released = true;
+    advancePlanStepsForGate(workflowState, "release");
     if (resolvedVersion) {
       workflowState.state.releaseVersion = resolvedVersion;
     }

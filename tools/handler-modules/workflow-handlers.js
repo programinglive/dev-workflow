@@ -16,6 +16,7 @@ import {
   normalizePlan,
   planProgress,
   renderPlanFull,
+  advancePlanStepsForGate,
 } from "./plan.js";
 import {
   evaluateDocGate,
@@ -1314,6 +1315,7 @@ export async function handleMarkBugFixed(args, workflowState) {
   }
 
   workflowState.state.bugFixed = true;
+  advancePlanStepsForGate(workflowState, "bugfix");
   workflowState.state.testsCreated = false;
   workflowState.state.currentPhase = "testing";
   workflowState.state.testsSkipped = false;
@@ -1351,6 +1353,7 @@ export async function handleCreateFeatureFlow(args, workflowState, zettlyOptions
   workflowState.state.featureFlowCreated = true;
   workflowState.state.mermaidCode = mermaidCode;
   workflowState.state.featureFlowDescription = description;
+  advancePlanStepsForGate(workflowState, "flow");
   workflowState.state.readyCheckCompleted = false;
   await workflowState.save();
   const drawing=await syncZettlyDrawing(workflowState,zettlyOptions);
@@ -1389,6 +1392,7 @@ export async function handleCreateTests(workflowState) {
   workflowState.state.testsCreated = true;
   workflowState.state.testsSkipped = false;
   workflowState.state.testsSkippedReason = "";
+  advancePlanStepsForGate(workflowState, "tests");
   workflowState.state.readyCheckCompleted = false;
   workflowState.state.released = false;
   workflowState.state.releaseSkipped = false;
@@ -1423,6 +1427,7 @@ export async function handleSkipTests(args, workflowState) {
   workflowState.state.testsCreated = true;
   workflowState.state.testsPassed = true;
   workflowState.state.testsSkipped = true;
+  advancePlanStepsForGate(workflowState, "tests");
   workflowState.state.testsSkippedReason = reason;
   workflowState.state.currentPhase = "documentation";
   workflowState.state.readyToCommit = false;
@@ -1668,6 +1673,7 @@ export async function handleCreateDocumentation(args, workflowState, context = {
   workflowState.state.documentationCreated = true;
   workflowState.state.documentationType = args.documentationType;
   workflowState.state.documentationSummary = args.summary;
+  advancePlanStepsForGate(workflowState, "docs");
   // Only overwritten when `files` is actually sent. A second call without
   // `files` (or through run_full_workflow with an empty list) must not
   // delete evidence that was already verified earlier.
@@ -1766,6 +1772,7 @@ export async function handleWaiveDocumentation(args, workflowState) {
   workflowState.state.documentationWaived = true;
   workflowState.state.documentationWaiverReason = reason;
   workflowState.state.readyCheckCompleted = false;
+  advancePlanStepsForGate(workflowState, "docs");
   if (workflowState.state.governance) {
     const policies = loadPolicies();
     const docPolicy = policies.policies["engineering.documentation_required"];
