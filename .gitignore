@@ -91,3 +91,6 @@ __pycache__/
 # Local agent worktrees and shell capture logs (never published)
 .worktrees/
 *.log
+
+# Local dev-workflow artifacts (chat packs, state mirrors)
+.dev-workflow/
