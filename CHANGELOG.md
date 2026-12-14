@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [4.1.4](https://github.com/programinglive/dev-workflow/compare/v4.1.3...v4.1.4) (2026-12-14)
+
+
+### 📝 Documentation
+
+* **readme:** document ticket-only governance override and mutex auto re-acquire ([293b992](https://github.com/programinglive/dev-workflow/commit/293b992486847f2bd9c9786ed275405966dad014))
+
+
+### ✨ Features
+
+* **agent:** batch 4 hardening - todo cancel, waiver consistency, CLI root, liveness, retry ([77c310f](https://github.com/programinglive/dev-workflow/commit/77c310f2e4cf927fbd4c9f7ff994fbc5984e632b))
+
 ### [4.1.3](https://github.com/programinglive/dev-workflow/compare/v4.1.2...v4.1.3) (2026-12-14)
 
 
