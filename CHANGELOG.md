@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [4.1.7](https://github.com/programinglive/dev-workflow/compare/v4.1.6...v4.1.7) (2026-12-14)
+
+
+### ✨ Features
+
+* **agent:** batch 6 - includeOwn schema, monitor deploy script, kerja idle split ([dae5578](https://github.com/programinglive/dev-workflow/commit/dae55787677b715872b4926cccaee6df77e1e6ef))
+* **agent:** batch 7 - gates check off matching plan steps ([91ae598](https://github.com/programinglive/dev-workflow/commit/91ae5982c065c7ef65a3a15678d32748db3f0cef))
+
+
+### 🧹 Chores
+
+* **repo:** ignore local .dev-workflow artifacts (chat packs, state mirrors) ([c11c823](https://github.com/programinglive/dev-workflow/commit/c11c823b8b61105f8603fa7c51261aa1f0aceb0d))
+
 ### [4.1.6](https://github.com/programinglive/dev-workflow/compare/v4.1.5...v4.1.6) (2026-12-14)
 
 
