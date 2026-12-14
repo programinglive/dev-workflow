@@ -965,6 +965,28 @@ export function getAllToolDefinitions() {
       },
     },
     {
+      name: "release_claim",
+      description:
+        "Immediately release a stale local session claim (orphan of a dead process) so a new start_task is not refused until the 15-minute staleness window would have passed.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          sessionKey: {
+            type: "string",
+            description: "Session key of the claim to release",
+          },
+          taskId: {
+            type: "string",
+            description: "Workflow task id whose claim should be released",
+          },
+          todoId: {
+            type: "number",
+            description: "Zettly todo id whose claim should be released",
+          },
+        },
+      },
+    },
+    {
       name: "get_workflow_status",
       description: "Get current workflow status and what needs to be done next.",
       inputSchema: {

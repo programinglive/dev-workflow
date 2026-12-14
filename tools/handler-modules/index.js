@@ -31,7 +31,7 @@ import { handleSetDefinitionOfDone, handleMarkDodItem, handleWaiveDodItem } from
 import { handleNextSteps } from "./next-steps-handlers.js";
 import { handleResumeSession } from "./resume-handlers.js";
 import { handleAcknowledgeInstructions } from "./preflight-handlers.js";
-import { handleSetPlan, handleMarkPlanStep } from "./workflow-handlers.js";
+import { handleSetPlan, handleMarkPlanStep, handleReleaseClaim } from "./workflow-handlers.js";
 import { handleRestartHandshake } from "./restart-handshake-handlers.js";
 import { handleCheckpointTask, handleHandoffTask, handleAcknowledgeHandover } from "./checkpoint-handlers.js";
 import { handleTakeOverTask } from "./takeover-handlers.js";
@@ -581,6 +581,8 @@ async function dispatchToolCall({
         return await handleForceCompleteTask(args, workflowState, { zettlyOptions });
       case "drop_task":
         return await handleDropTask(args, workflowState, { zettlyOptions });
+      case "release_claim":
+        return await handleReleaseClaim(args, workflowState);
       case "get_workflow_status":
         return handleGetWorkflowStatus(workflowState);
       case "view_history":

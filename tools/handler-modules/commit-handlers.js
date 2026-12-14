@@ -10,7 +10,7 @@
 import { textResponse, isReleaseSatisfied, formatChecklist, taskOwnedGovernanceInput } from "./shared.js";
 import { handleReadyCheck } from "./status-handlers.js";
 import { openItems, openDeferredItems, openItemsBeforeCommit, renderChecklist, renderOutstanding, summarize } from "./dod.js";
-import { containsTestFilesInStatus, parseStatusEntries } from "../../git-helpers.js";
+import { containsTestFilesInStatus, isDocsOnlyStatus, parseStatusEntries } from "../../git-helpers.js";
 import { reportEventSafe } from "../../monitor.js";
 import { validateAiSuggestions, collectSignals, buildRecommendations, renderRecommendations } from "./next-steps.js";
 import { resolveProjectDir, setActiveProjectDir, getActiveProjectDir } from "../../exec.js";
@@ -531,7 +531,7 @@ export async function handleCommitAndPush(args, context) {
     statusOutput,
     execFn: exec,
   });
-  if (!hasTests) {
+  if (!hasTests && !isDocsOnlyStatus(statusOutput)) {
     return textResponse("⚠️ Please include test updates in your changes before running 'commit_and_push'. Ensure at least one test file is modified.");
   }
 

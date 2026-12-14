@@ -132,7 +132,7 @@ The default is `core` when neither `DEVWF_TOOL_PROFILE` nor
 |---|---|---|
 | `core` | <!-- TOOLCOUNT:core -->17<!-- /TOOLCOUNT --> | You only need the task lifecycle: start → flow → fix → test → document → ready → commit → release → complete. The strictest profile: no waiver, force-complete, handoff or Sentry tools. |
 | `standard` | <!-- TOOLCOUNT:standard -->30<!-- /TOOLCOUNT --> | You also want audit/autofix, code memory, release locking, deployment recording and project discovery. |
-| `full` | <!-- TOOLCOUNT:full -->55<!-- /TOOLCOUNT --> | Everything, including waivers, forced completion, focus, handoff, Sentry and session tooling. |
+| `full` | <!-- TOOLCOUNT:full -->56<!-- /TOOLCOUNT --> | Everything, including waivers, forced completion, focus, handoff, Sentry and session tooling. |
 
 Profiles are presets of eight tool groups. `DEVWF_TOOL_GROUPS` adds groups to the
 active profile for one shell, for example `DEVWF_TOOL_GROUPS=sentry` on `core`.
@@ -277,6 +277,8 @@ devwf zettly disconnect --confirm
 - `get_workflow_status` ends with an instructions line: the preflight fingerprint, whether it is acknowledged, and when to re-ack.
 - `complete_focus` treats linked todos that are archived-but-incomplete as closed, so archived superseded work no longer blocks focus closure.
 - Read-only audits (descriptions containing audit, analysis, assessment, evaluation, rank, survey, or inventory with no changed paths) classify as read-only, so the CLI-first and documentation applicability gates stand down.
+- `commit_and_push` no longer demands a test file when the working tree is documentation-only (markdown or `docs/` paths).
+- `release_claim` closes an orphaned session claim immediately instead of waiting out the 15-minute staleness window; `list_active_sessions` folds duplicate `proc-` cards under their real `ses-` session.
 - Every `complete_task` also writes a compact Markdown handoff pack to `.dev-workflow/chat-packs/` and publishes it as a Zettly Note (`[AI Chat Pack] <title>`) for copy-paste into other assistants.
 - Tool profile: `DEVWF_TOOL_PROFILE` selects the catalog (core/standard/full); a full-profile session pays the catalog tax in exchange for waiver, force-complete, handoff, focus, and Sentry tools — device configs here run `full` intentionally.
 
