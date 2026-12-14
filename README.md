@@ -279,6 +279,8 @@ devwf zettly disconnect --confirm
 - Read-only audits (descriptions containing audit, analysis, assessment, evaluation, rank, survey, or inventory with no changed paths) classify as read-only, so the CLI-first and documentation applicability gates stand down.
 - `commit_and_push` no longer demands a test file when the working tree is documentation-only (markdown or `docs/` paths).
 - `release_claim` closes an orphaned session claim immediately instead of waiting out the 15-minute staleness window; `list_active_sessions` folds duplicate `proc-` cards under their real `ses-` session.
+- Every `complete_task` also writes a compact Markdown handoff pack to `.dev-workflow/chat-packs/` and publishes it as a Zettly Note (`[AI Chat Pack] <title>`) for copy-paste into other assistants.
+- Tool profile: `DEVWF_TOOL_PROFILE` selects the catalog (core/standard/full); a full-profile session pays the catalog tax in exchange for waiver, force-complete, handoff, focus, and Sentry tools — device configs here run `full` intentionally.
 
 ---
 
