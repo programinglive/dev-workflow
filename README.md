@@ -277,6 +277,8 @@ devwf zettly disconnect --confirm
 - `get_workflow_status` ends with an instructions line: the preflight fingerprint, whether it is acknowledged, and when to re-ack.
 - `complete_focus` treats linked todos that are archived-but-incomplete as closed, so archived superseded work no longer blocks focus closure.
 - Read-only audits (descriptions containing audit, analysis, assessment, evaluation, rank, survey, or inventory with no changed paths) classify as read-only, so the CLI-first and documentation applicability gates stand down.
+- `commit_and_push` no longer demands a test file when the working tree is documentation-only (markdown or `docs/` paths).
+- `release_claim` closes an orphaned session claim immediately instead of waiting out the 15-minute staleness window; `list_active_sessions` folds duplicate `proc-` cards under their real `ses-` session.
 
 ---
 

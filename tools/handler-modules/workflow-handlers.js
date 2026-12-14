@@ -70,6 +70,7 @@ import {
   collectActiveSessionClaims,
   findMatchingActiveClaim,
   formatDuplicateClaimRefusal,
+  releaseLocalClaim,
 } from "../../claim-view.js";
 import { fetchActiveSessions, monitorUrl } from "../../monitor.js";
 import os from 'node:os';
@@ -216,6 +217,39 @@ async function captureDirtyAtStart(git) {
   } catch {
     return [];
   }
+}
+
+/**
+ * @zettly-code DWF-HARDEN-B3-003
+ * @purpose Release a stale local session claim so start_task stops refusing the
+ * task without waiting for the 15-minute CLAIM_STALE_MS window.
+ */
+export async function handleReleaseClaim(args, workflowState) {
+  const sessionKey = typeof args?.sessionKey === "string" ? args.sessionKey.trim() : "";
+  const taskId = typeof args?.taskId === "string" ? args.taskId.trim() : "";
+  const todoId = Number(args?.todoId) || 0;
+  if (!sessionKey && !taskId && !todoId) {
+    return textResponse(
+      "⚠️ 'release_claim' needs at least one of: 'sessionKey', 'taskId', or 'todoId'. Nothing released.",
+    );
+  }
+  const res = releaseLocalClaim({
+    stateFile: workflowState?.stateFile || "",
+    sessionKey,
+    taskId,
+    todoId,
+  });
+  if (!res.released) {
+    const why = res.reason === "no_target" ? "no target given" : "no working local claim matched";
+    return textResponse(
+      `ℹ️ Nothing released (${why}). The claim may already be stale, owned by a remote ` +
+      `session, or the task was never claimed on this machine.`,
+    );
+  }
+  return textResponse(
+    `✅ Claim released: session "${res.sessionKey}" (was phase "${res.previousPhase}", ` +
+    `task "${res.task || "(unnamed)"}"). A new 'start_task' can claim it immediately.`,
+  );
 }
 
 export async function handleStartTask(args, workflowState, git, zettlyOptions = {}) {

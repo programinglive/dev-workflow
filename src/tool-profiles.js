@@ -56,6 +56,7 @@ export const LIFECYCLE_ESCAPE_HATCHES = Object.freeze([
   "rerun_workflow",
   "run_full_workflow",
   "refine_with_ai",
+  "release_claim",
 ]);
 
 /**

@@ -654,6 +654,11 @@ export async function handleRerunWorkflow(workflowState) {
   );
 }
 
+/**
+ * @zettly-code DWF-HARDEN-B3-004
+ * @purpose List active monitor sessions; duplicate proc- cards are folded under
+ * their real ses- session so each actual session appears exactly once.
+ */
 export async function handleListActiveSessions(args = {}, context = {}) {
   const env = context.env || process.env;
   const fetchImpl = context.fetchImpl || fetch;
@@ -680,6 +685,32 @@ export async function handleListActiveSessions(args = {}, context = {}) {
       return state === "live" || state === "possibly_stuck" || (phase !== "idle" && state !== "ended");
     });
   }
+
+  // Group duplicate `proc-` process cards under the real `ses-` session that
+  // shares machine + project + task, so the list shows one entry per actual
+  // session instead of one per monitor card. A proc card with no ses- parent
+  // stays visible on its own.
+  const sessionKeyOf = (s) => String(s.session_key || s.sessionKey || "").trim();
+  const isProcCard = (s) => /^proc-/i.test(sessionKeyOf(s));
+  const groupKeyOf = (s) =>
+    `${String(s.machine || "").toLowerCase()}|${String(s.project_name || "").trim()}|${String(s.task || "").trim()}`;
+  const parents = new Map();
+  for (const s of sessions) {
+    if (!isProcCard(s)) parents.set(groupKeyOf(s), s);
+  }
+  const grouped = [];
+  const childrenOf = new Map();
+  for (const s of sessions) {
+    if (isProcCard(s) && parents.has(groupKeyOf(s)) && parents.get(groupKeyOf(s)) !== s) {
+      const parent = parents.get(groupKeyOf(s));
+      const list = childrenOf.get(parent) || [];
+      list.push(s);
+      childrenOf.set(parent, list);
+      continue;
+    }
+    grouped.push(s);
+  }
+  sessions = grouped;
 
   const base = monitorUrl(env);
   const local = localMonitorUrl(env);
@@ -723,6 +754,12 @@ export async function handleListActiveSessions(args = {}, context = {}) {
       `   Task: ${task}\n` +
       `   Fase: ${phase} (${stateLabel})${planText}${dodText}${buildLine}`
     );
+    const kids = childrenOf.get(s) || [];
+    if (kids.length) {
+      lines.push(
+        `   ↳ +${kids.length} kartu proses duplikat digabung ke sesi ini (${kids.map(sessionKeyOf).join(", ")})`,
+      );
+    }
   }
 
   return textResponse(lines.join("\n"));
