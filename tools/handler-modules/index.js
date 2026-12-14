@@ -743,10 +743,24 @@ export async function handleToolCall(context) {
         const report = profileTokenReport(getToolProfile());
         const usage = getSessionUsage();
         const top = usage.byTool.slice(0, 3).map((item) => item.name).join(', ') || 'none';
+        const state = context.workflowState?.state || {};
+        const fp =
+          state.preflight?.preflightFingerprint ||
+          state.preflight?.readme?.fingerprint ||
+          "";
+        const ack = state.instructionAcknowledgment || null;
+        const acked = !!(
+          fp &&
+          ack &&
+          ack.fingerprint === fp &&
+          ack.scope === (state.preflight?.projectRoot || "")
+        );
         const line =
           `\n\nContext cost (estimate): profile=${report.profile}, ${report.tools} tools, ` +
           `catalog ~${formatTokenRange(report.catalogChars)} tokens; responses this session ` +
-          `~${formatTokenRange(usage.chars)} tokens over ${usage.calls} calls; top: ${top}`;
+          `~${formatTokenRange(usage.chars)} tokens over ${usage.calls} calls; top: ${top}` +
+          `\n\nInstructions: fingerprint=${fp || "none"}, acknowledged=${acked}; ` +
+          `call acknowledge_instructions when the fingerprint changes.`;
         response = { ...response, content: [{ ...response.content[0], text: response.content[0].text + line }, ...response.content.slice(1)] };
       } catch {
         // Instrumentation must never fail the status response.

@@ -125,7 +125,7 @@ export function classifyTask({ taskType = "other", description = "", changedPath
 
   const isReadOnlyAudit =
     diff.all.length === 0 &&
-    /\b(audit|investigat|inspect|check|diagnos|review|triage|read-only|verify)\b/i.test(desc);
+    /\b(audit|investigat|inspect|check|diagnos|review|triage|read-only|verify|analys|assess|evaluat|rank|survey|inventory)\b/i.test(desc);
 
   let cliFirstApplicability = CLI_FIRST_APPLICABILITY.NOT_APPLICABLE;
   if (
