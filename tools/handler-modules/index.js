@@ -38,6 +38,12 @@ import { handleTakeOverTask } from "./takeover-handlers.js";
 import { handleFetchTask } from "./remote-checkpoint.js";
 import { renderPlanShort } from "./plan.js";
 import { openItems, openItemsBeforeCommit, MIN_EVIDENCE } from "./dod.js";
+import fs from 'node:fs';
+import { resolveCanonicalWorktreeRoot } from '../../process-lock.js';
+// initStartupWorktreeMutex lives in the root entry; the import cycle is safe
+// because the root guards its bootstrap behind isDirectRun and the export is a
+// hoisted function declaration.
+import { initStartupWorktreeMutex } from '../../index.js';
 import { handleSearchProject } from "./search-handlers.js";
 import {handleIntegrationTool,prepareTaskSource,checkSentryPreemption} from './integration-handlers.js';
 import {handleRefineWithAi} from './refine-with-ai.js';
@@ -794,6 +800,24 @@ export async function handleToolCall(context) {
         `rusak) sebelum mengulang.`}]};
     }
     if(error?.code==='PROJECT_OWNERSHIP_LOST'||error?.name==='ProjectOwnershipLostError') {
+      // Auto re-acquire: the kernel mutex died with a restarted host process while
+      // the worktree survived; re-register the capability and retry the request once
+      // before falling back to the manual recovery hint.
+      const projectDir = workflowState?.state?.projectDir || '';
+      const wt = projectDir ? resolveCanonicalWorktreeRoot(projectDir) : { ok: false };
+      if (wt.ok && !context?.__ownershipRetried && fs.existsSync(wt.worktreeRoot || projectDir)) {
+        try {
+          // Bounded: a mutex orphaned by a dead host process must not block the
+          // retry forever; fall through to the manual recovery hint on timeout.
+          await Promise.race([
+            initStartupWorktreeMutex(workflowState, { heartbeat: true }),
+            new Promise((resolve) => setTimeout(resolve, 5000)),
+          ]);
+          return await handleToolCall({ ...context, __ownershipRetried: true });
+        } catch {
+          // Fall through to the manual recovery hint below.
+        }
+      }
       return {isError:true,content:[{type:'text',text:
         `⚠️ Project/worktree ownership lost: ${error.message}\n\n` +
         `If the temporary worktree was already removed, ` +

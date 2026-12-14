@@ -54,7 +54,7 @@ const BASELINE_PATH = path.join(ROOT, 'scripts', 'english-policy-baseline.json')
 const SOURCE_EXT = /\.(?:js|mjs|cjs|ts|tsx|jsx)$/;
 const SKIP_DIRS = new Set([
   'node_modules', '.git', '.state', 'dist', 'out', '.next', '.superpowers',
-  'coverage', 'build', '.husky', 'android', 'ios',
+  'coverage', 'build', '.husky', 'android', 'ios', '.worktrees',
 ]);
 
 /** Product text, not engineering text. */
