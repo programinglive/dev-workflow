@@ -622,7 +622,10 @@ function isRegisteredToolName(name) {
   return registeredToolNames.has(name);
 }
 
-// Await every handler here so asynchronous rejections cannot bypass egress checks.
+/**
+ * @zettly-code DWF-HARDEN-004
+ * @purpose Await every handler here so asynchronous rejections cannot bypass egress checks; the status response also carries the instructions fingerprint line.
+ */
 export async function handleToolCall(context) {
   try {
     const {args,error}=context.normalizeRequestArgs(context.request.params.arguments);
