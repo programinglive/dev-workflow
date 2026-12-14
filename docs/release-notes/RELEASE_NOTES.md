@@ -15,6 +15,7 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 4.1.6 | 2026-12-14 | **agent:** batch 5 hardening - claim guard, liveness fix, commitlint docs (455d96d) |
 | 4.1.5 | 2026-12-14 | **rules:** runner fleet overflow semantics (Mac + MMCH bw-tools overflow runners) (f31d2d4) |
 | 4.1.4 | 2026-12-14 | **readme:** document ticket-only governance override and mutex auto re-acquire (293b992) |
 | 4.1.3 | 2026-12-14 | **readme:** document agent-support ergonomics (v4.1.x) (f503c9c) |
@@ -104,6 +105,25 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 
 
+
+
+## 4.1.6
+
+Released on **2026-12-14**.
+
+- **agent:** batch 5 hardening - claim guard, liveness fix, commitlint docs (455d96d)
+- **monitor:** kerja tab - what/where/blocker/percent on browser and Android (8464a0e)
+- **rules:** runner fleet overflow semantics (Mac + MMCH bw-tools overflow runners) (f31d2d4)
+- **readme:** document ticket-only governance override and mutex auto re-acquire (293b992)
+- **agent:** batch 4 hardening - todo cancel, waiver consistency, CLI root, liveness, retry (77c310f)
+- **readme:** document agent-support ergonomics (v4.1.x) (f503c9c)
+- **readme:** document the completion chat pack (e508851)
+- **agent:** sync catalogs and counts for release_claim, policy markers (c826b66)
+- **agent:** batch 2 hardening - ownership re-acquire, ticket-only governance override (00377ab)
+- **agent:** batch 3 hardening - release_claim tool, docs-only test waiver, monitor grouping (ccd7e61)
+- **code:** sidecar records for release-bump index.js and server.json (eb8431a)
+- **code:** add zettly-code annotations for hardening batch 1 functions (d410976)
+- **workflow:** agent-support hardening batch 1 (748c368)
 
 ## 4.1.5
 

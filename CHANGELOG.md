@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [4.1.6](https://github.com/programinglive/dev-workflow/compare/v4.1.5...v4.1.6) (2026-12-14)
+
+
+### ✨ Features
+
+* **agent:** batch 5 hardening - claim guard, liveness fix, commitlint docs ([455d96d](https://github.com/programinglive/dev-workflow/commit/455d96dc2947d89944f7cbefdb1b00317954e0e7))
+* **monitor:** kerja tab - what/where/blocker/percent on browser and Android ([8464a0e](https://github.com/programinglive/dev-workflow/commit/8464a0e7ee69ddb9e83a8f7412836783523a0f23))
+
 ### [4.1.5](https://github.com/programinglive/dev-workflow/compare/v4.1.4...v4.1.5) (2026-12-14)
 
 
