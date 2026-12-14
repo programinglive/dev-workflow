@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [4.1.0](https://github.com/programinglive/dev-workflow/compare/v4.0.5...v4.1.0) (2026-12-14)
+
+
+### 📝 Documentation
+
+* **operations:** record how the MCP reaches Sentry ([#164](https://github.com/programinglive/dev-workflow/issues/164)) ([e97430d](https://github.com/programinglive/dev-workflow/commit/e97430d17bfd4521508ee1a16dc41827c0f2ece8))
+
+
+### 🧹 Chores
+
+* **deps)(deps:** bump the minor-and-patch group across 1 directory with 7 updates ([#168](https://github.com/programinglive/dev-workflow/issues/168)) ([735abb3](https://github.com/programinglive/dev-workflow/commit/735abb3d274109ebda670795d7844ec8b2a1cf95))
+* **web-deps)(deps:** bump the minor-and-patch group across 1 directory with 9 updates ([#159](https://github.com/programinglive/dev-workflow/issues/159)) ([014e90c](https://github.com/programinglive/dev-workflow/commit/014e90cb43e4fdaa3b9b3210ef5b591405fca579))
+
+
+### ✨ Features
+
+* **workflow:** enforce function-level zettly-code gate and auto-publish AI Chat Pack ([#170](https://github.com/programinglive/dev-workflow/issues/170)) ([5f51572](https://github.com/programinglive/dev-workflow/commit/5f51572e02ebcc38de9541ecca1e76b224481f6a))
+
 ### [4.0.5](https://github.com/programinglive/dev-workflow/compare/v4.0.4...v4.0.5) (2026-12-13)
 
 

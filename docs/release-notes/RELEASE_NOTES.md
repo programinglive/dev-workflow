@@ -15,6 +15,7 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 4.1.0 | 2026-12-14 | **operations:** record how the MCP reaches Sentry (#164) (e97430d) |
 | 4.0.5 | 2026-12-13 | **release:** isolate release command from device config (a1a5c2a) |
 | 4.0.4 | 2026-12-13 | **release:** record the first automated release (b333fca) |
 | 4.0.3 | 2026-12-11 | **release:** sync every versioned artifact on bump (218305b) |
@@ -92,6 +93,20 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 
 
+
+
+## 4.1.0
+
+Released on **2026-12-14**.
+
+- **operations:** record how the MCP reaches Sentry (#164) (e97430d)
+- **deps)(deps:** bump the minor-and-patch group across 1 directory with 7 updates (#168) (735abb3)
+- **web-deps)(deps:** bump the minor-and-patch group across 1 directory with 9 updates (#159) (014e90c)
+- **workflow:** enforce function-level zettly-code gate and auto-publish AI Chat Pack (#170) (5f51572)
+- **release:** isolate release command from device config (a1a5c2a)
+- **release:** record the first automated release (b333fca)
+- **dod:** defer release-only conditions until deployment (7249e90)
+- **release:** sync every versioned artifact on bump (218305b)
 
 ## 4.0.5
 
