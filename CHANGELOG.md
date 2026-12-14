@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [4.1.2](https://github.com/programinglive/dev-workflow/compare/v4.1.1...v4.1.2) (2026-12-14)
+
+
+### 🧹 Chores
+
+* **code:** add zettly-code annotations for hardening batch 1 functions ([d410976](https://github.com/programinglive/dev-workflow/commit/d410976514cc2f6d98b1c7fcd9b6f0662e118fa9))
+
 ### [4.1.1](https://github.com/programinglive/dev-workflow/compare/v4.1.0...v4.1.1) (2026-12-14)
 
 

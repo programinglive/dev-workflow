@@ -15,6 +15,7 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 4.1.2 | 2026-12-14 | **code:** add zettly-code annotations for hardening batch 1 functions (d410976) |
 | 4.1.1 | 2026-12-14 | **workflow:** agent-support hardening batch 1 (748c368) |
 | 4.1.0 | 2026-12-14 | **operations:** record how the MCP reaches Sentry (#164) (e97430d) |
 | 4.0.5 | 2026-12-13 | **release:** isolate release command from device config (a1a5c2a) |
@@ -96,6 +97,14 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 
 
+
+
+## 4.1.2
+
+Released on **2026-12-14**.
+
+- **code:** add zettly-code annotations for hardening batch 1 functions (d410976)
+- **workflow:** agent-support hardening batch 1 (748c368)
 
 ## 4.1.1
 
