@@ -15,6 +15,7 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 4.1.1 | 2026-12-14 | **workflow:** agent-support hardening batch 1 (748c368) |
 | 4.1.0 | 2026-12-14 | **operations:** record how the MCP reaches Sentry (#164) (e97430d) |
 | 4.0.5 | 2026-12-13 | **release:** isolate release command from device config (a1a5c2a) |
 | 4.0.4 | 2026-12-13 | **release:** record the first automated release (b333fca) |
@@ -94,6 +95,13 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 
 
+
+
+## 4.1.1
+
+Released on **2026-12-14**.
+
+- **workflow:** agent-support hardening batch 1 (748c368)
 
 ## 4.1.0
 
