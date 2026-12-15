@@ -15,6 +15,7 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 4.1.8 | 2026-12-15 | **cicd:** add coding-agent VM watchdog and delegated monitor (b997875) |
 | 4.1.7 | 2026-12-14 | **agent:** batch 6 - includeOwn schema, monitor deploy script, kerja idle split (dae5578) |
 | 4.1.6 | 2026-12-14 | **agent:** batch 5 hardening - claim guard, liveness fix, commitlint docs (455d96d) |
 | 4.1.5 | 2026-12-14 | **rules:** runner fleet overflow semantics (Mac + MMCH bw-tools overflow runners) (f31d2d4) |
@@ -108,6 +109,34 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 
 
+
+
+## 4.1.8
+
+Released on **2026-12-15**.
+
+- **cicd:** add coding-agent VM watchdog and delegated monitor (b997875)
+- **task:** add bounded structured context to start_task sync (01ff0c6)
+- **task:** add structured task context guide (1cb6d7a)
+- **task:** clarify calendar placement for structured context (5bbc6e4)
+- **task:** note related Todo ids are references only (ffb7bf9)
+- **release:** scope verify command for v4.1.8 cut (9a8ac4e)
+- **agent:** batch 6 - includeOwn schema, monitor deploy script, kerja idle split (dae5578)
+- **agent:** batch 7 - gates check off matching plan steps (91ae598)
+- **repo:** ignore local .dev-workflow artifacts (chat packs, state mirrors) (c11c823)
+- **agent:** batch 5 hardening - claim guard, liveness fix, commitlint docs (455d96d)
+- **monitor:** kerja tab - what/where/blocker/percent on browser and Android (8464a0e)
+- **rules:** runner fleet overflow semantics (Mac + MMCH bw-tools overflow runners) (f31d2d4)
+- **readme:** document ticket-only governance override and mutex auto re-acquire (293b992)
+- **agent:** batch 4 hardening - todo cancel, waiver consistency, CLI root, liveness, retry (77c310f)
+- **readme:** document agent-support ergonomics (v4.1.x) (f503c9c)
+- **readme:** document the completion chat pack (e508851)
+- **agent:** sync catalogs and counts for release_claim, policy markers (c826b66)
+- **agent:** batch 2 hardening - ownership re-acquire, ticket-only governance override (00377ab)
+- **agent:** batch 3 hardening - release_claim tool, docs-only test waiver, monitor grouping (ccd7e61)
+- **code:** sidecar records for release-bump index.js and server.json (eb8431a)
+- **code:** add zettly-code annotations for hardening batch 1 functions (d410976)
+- **workflow:** agent-support hardening batch 1 (748c368)
 
 ## 4.1.7
 
