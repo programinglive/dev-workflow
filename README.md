@@ -194,6 +194,7 @@ devwf zettly disconnect --confirm
 
 - Per-user credentials only (never stored in shell history; uses interactive prompt, `--token-stdin`, or `ZETTLY_API_TOKEN`).
 - Disconnecting preserves all local SQLite history and leaves remote Todos untouched.
+- `start_task` and `refine_with_ai` accept an optional bounded `context` object (`findings`, `solution`, `relatedFiles`, `evidence`, `constraints`, `relatedTodos`). It is rendered into the synced Todo/outcome and summarized in workflow status, capped at 2,400 rendered characters so future sessions reuse the findings without re-reading raw files or logs.
 
 ### Optional Android Companion
 **DevWorkflow Android Companion** is an optional remote engineering cockpit for supported Android devices (adaptive layouts for phones and tablets; landscape desk cockpit tested on Xiaomi Pad 6). See [docs/integrations/android-companion.md](docs/integrations/android-companion.md).

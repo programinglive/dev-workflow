@@ -18,6 +18,7 @@ import { estimateBuild } from "../../monitor-server/build-report.cjs";
 import { formatMcpRecommendations } from "../../mcp-index.js";
 import { formatBuildStatusBlock } from "../../build-monitor.js";
 import { runCodeIndex, runBugFixKnowledgeGate } from "../../src/zettly-code-adapter.js";
+import { summarizeTaskContext } from "../../src/task-context.js";
 
 /**
  * Bahan gerbang dokumentasi untuk pesan penolakan.
@@ -54,6 +55,10 @@ async function evaluateDocumentationGate(workflowState, context) {
   return { ...gate, readmePath: inputs.readmePath, readmeAge };
 }
 
+/**
+ * @zettly-code DWF-TASK-CONTEXT-015
+ * @purpose Surface a compact findings/solution/related-files summary in workflow status.
+ */
 export async function handleGetWorkflowStatus(workflowState) {
   const status = workflowState.state;
   const nextStep = status ? status.currentPhase : "idle";
@@ -115,6 +120,7 @@ export async function handleGetWorkflowStatus(workflowState) {
       ? "DoD: belum ada item - isi dengan 'set_definition_of_done'"
       : `DoD: ${dod.done}/${dod.total} selesai, ${dod.waived} dilewati, ${dod.open} terbuka${dodSource}\n` +
         renderChecklist(dodItems, status.dodRevision);
+  const contextSummary = summarizeTaskContext(status.taskContext || null, status.documentationFiles || []);
 
   // A Mermaid string is not a canvas. When the code exists but the Zettly
   // drawing does not, the monitor has nothing to show, so say it here instead
@@ -181,7 +187,8 @@ export async function handleGetWorkflowStatus(workflowState) {
     `📊 Current Workflow Status:
 
 Phase: ${status.currentPhase}
-Task: ${status.taskDescription || "(none)"}
+Task: ${status.taskDescription || "(none)"}${contextSummary ? `
+${contextSummary}` : ""}
 Feature flow: ${status.featureFlowCreated ? "✅" : "❌"}${flowNote}
 Bug fixed: ${status.bugFixed ? "✅" : "❌"}
 Tests created: ${status.testsCreated ? "✅" : "❌"}

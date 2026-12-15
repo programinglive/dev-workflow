@@ -1,0 +1,170 @@
+[
+  {
+    "id": "DWF-TASK-CONTEXT-S01",
+    "purpose": "Expose the context-aware start_task and refine_with_ai schemas in the canonical tool catalog.",
+    "entity": "getAllToolDefinitions",
+    "tests": ["tests/task-context.test.js"],
+    "targetFile": "tools/definitions.js"
+  },
+  {
+    "id": "DWF-TASK-CONTEXT-S02",
+    "purpose": "Gate completion history on projects that ship through recorded deployments.",
+    "entity": "isDeployableProject",
+    "tests": ["tests/task-context.test.js"],
+    "targetFile": "tools/handler-modules/commit-handlers.js"
+  },
+  {
+    "id": "DWF-TASK-CONTEXT-S03",
+    "purpose": "Run a fenced operation under the active worktree capability.",
+    "entity": "runFenced",
+    "tests": ["tests/task-context.test.js"],
+    "targetFile": "tools/handler-modules/commit-handlers.js"
+  },
+  {
+    "id": "DWF-TASK-CONTEXT-S04",
+    "purpose": "Commit and push the governed task changes on the bound branch.",
+    "entity": "handleCommitAndPush",
+    "tests": ["tests/task-context.test.js"],
+    "targetFile": "tools/handler-modules/commit-handlers.js"
+  },
+  {
+    "id": "DWF-TASK-CONTEXT-S05",
+    "purpose": "Verify that a pushed commit is reachable on the intended remote branch.",
+    "entity": "verifyPushed",
+    "tests": ["tests/task-context.test.js"],
+    "targetFile": "tools/handler-modules/commit-handlers.js"
+  },
+  {
+    "id": "DWF-TASK-CONTEXT-S06",
+    "purpose": "Validate structured bug investigation context before refinement.",
+    "entity": "validatedBugContext",
+    "tests": ["tests/task-context.test.js"],
+    "targetFile": "tools/handler-modules/refine-with-ai.js"
+  },
+  {
+    "id": "DWF-TASK-CONTEXT-S07",
+    "purpose": "Evaluate the documentation gate inputs used by readiness reporting.",
+    "entity": "evaluateDocumentationGate",
+    "tests": ["tests/task-context.test.js"],
+    "targetFile": "tools/handler-modules/status-handlers.js"
+  },
+  {
+    "id": "DWF-TASK-CONTEXT-S08",
+    "purpose": "Serialize task transitions including bounded structured context capture.",
+    "entity": "handleStartTask",
+    "tests": ["tests/task-context.test.js"],
+    "targetFile": "tools/handler-modules/workflow-handlers.js"
+  },
+  {
+    "id": "DWF-TASK-CONTEXT-S09",
+    "purpose": "Roll back focus bindings when a task transition fails before commit.",
+    "entity": "rollbackPreCommit",
+    "tests": ["tests/task-context.test.js"],
+    "targetFile": "tools/handler-modules/workflow-handlers.js"
+  },
+  {
+    "id": "DWF-TASK-CONTEXT-S10",
+    "purpose": "Capture pre-existing dirty paths so task ownership remains auditable.",
+    "entity": "captureDirtyAtStart",
+    "tests": ["tests/task-context.test.js"],
+    "targetFile": "tools/handler-modules/workflow-handlers.js"
+  },
+  {
+    "id": "DWF-TASK-CONTEXT-S11",
+    "purpose": "Explain why a foreign live task blocks a new task transition.",
+    "entity": "formatForeignTaskRefusal",
+    "tests": ["tests/task-context.test.js"],
+    "targetFile": "tools/handler-modules/workflow-handlers.js"
+  },
+  {
+    "id": "DWF-TASK-CONTEXT-S12",
+    "purpose": "Resolve and validate the repository pinned by start_task.",
+    "entity": "resolveTaskProject",
+    "tests": ["tests/task-context.test.js"],
+    "targetFile": "tools/handler-modules/workflow-handlers.js"
+  },
+  {
+    "id": "DWF-TASK-CONTEXT-S13",
+    "purpose": "Detect a live foreign task in the target project before transition.",
+    "entity": "detectForeignTaskOnTarget",
+    "tests": ["tests/task-context.test.js"],
+    "targetFile": "tools/handler-modules/workflow-handlers.js"
+  },
+  {
+    "id": "DWF-TASK-CONTEXT-S14",
+    "purpose": "Normalize a value for safe inclusion in workflow messages.",
+    "entity": "clean",
+    "tests": ["tests/task-context.test.js"],
+    "targetFile": "tools/handler-modules/workflow-handlers.js"
+  },
+  {
+    "id": "DWF-TASK-CONTEXT-S15",
+    "purpose": "Record a non-duplicating pending state when Zettly synchronization is unavailable.",
+    "entity": "pending",
+    "tests": ["tests/task-context.test.js"],
+    "targetFile": "zettly-workflow.js"
+  },
+  {
+    "id": "DWF-TASK-CONTEXT-S16",
+    "purpose": "Synchronize the active workflow state, including task context, to the linked Zettly Todo.",
+    "entity": "syncZettlyTask",
+    "tests": ["tests/task-context.test.js"],
+    "targetFile": "zettly-workflow.js"
+  },
+  {
+    "id": "DWF-TASK-CONTEXT-S17",
+    "purpose": "Flush one terminal Zettly snapshot and its linked outcome entry.",
+    "entity": "flushItem",
+    "tests": ["tests/task-context.test.js"],
+    "targetFile": "zettly-workflow.js"
+  },
+  {
+    "id": "DWF-TASK-CONTEXT-S18",
+    "purpose": "Resolve the configured Zettly client for synchronization.",
+    "entity": "clientFor",
+    "tests": ["tests/task-context.test.js"],
+    "targetFile": "zettly-workflow.js"
+  },
+  {
+    "id": "DWF-TASK-CONTEXT-S19",
+    "purpose": "Synchronize one workflow snapshot, including structured context, to its Zettly Todo.",
+    "entity": "syncState",
+    "tests": ["tests/task-context.test.js"],
+    "targetFile": "zettly-workflow.js"
+  },
+  {
+    "id": "DWF-TASK-CONTEXT-S20",
+    "purpose": "Ensure a stable workflow identity before Zettly synchronization.",
+    "entity": "ensureIdentity",
+    "tests": ["tests/task-context.test.js"],
+    "targetFile": "zettly-workflow.js"
+  },
+  {
+    "id": "DWF-TASK-CONTEXT-S21",
+    "purpose": "Merge the generated dev-workflow block into existing Todo content without duplication.",
+    "entity": "mergeBlock",
+    "tests": ["tests/task-context.test.js"],
+    "targetFile": "zettly-workflow.js"
+  },
+  {
+    "id": "DWF-TASK-CONTEXT-S22",
+    "purpose": "Classify failures that must stop remote Zettly writes.",
+    "entity": "isStateFailure",
+    "tests": ["tests/task-context.test.js"],
+    "targetFile": "zettly-workflow.js"
+  },
+  {
+    "id": "DWF-TASK-CONTEXT-S23",
+    "purpose": "Find an existing open Todo that can be claimed for a verified source issue.",
+    "entity": "findClaimableOpenSourceTodo",
+    "tests": ["tests/task-context.test.js"],
+    "targetFile": "zettly-workflow.js"
+  },
+  {
+    "id": "DWF-TASK-CONTEXT-S24",
+    "purpose": "Store sidecar knowledge records for functions covered without inline annotations.",
+    "entity": "task-context.json",
+    "tests": ["tests/task-context.test.js"],
+    "targetFile": "engineering/zettly-code-sidecars/task-context.json"
+  }
+]

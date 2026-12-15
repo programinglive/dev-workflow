@@ -11,6 +11,20 @@ import {focusToolDefinitions} from '../focus-workflow.js';
 import {DEVWORKFLOW_V2_TOOL_DEFINITIONS} from '../src/engineering-audit.js';
 import {filterToolsByProfile, isToolAllowedInProfile} from '../src/tool-profiles.js';
 
+const taskContextSchema = {
+  type: 'object',
+  description: 'Optional compact structured context synced to the Zettly Todo. Keep it factual and short: findings and evidence observed, the intended solution, related repository files, constraints, and related Todo ids. The rendered context is capped at 2400 characters.',
+  properties: {
+    findings: {type: 'array', items: {type: 'string', minLength: 3, maxLength: 300}, maxItems: 5, description: 'What was observed or verified before coding.'},
+    solution: {type: 'string', minLength: 10, maxLength: 1000, description: 'The intended fix or implementation approach.'},
+    relatedFiles: {type: 'array', items: {type: 'string', maxLength: 240}, maxItems: 20, description: 'Safe repository-relative paths likely to be touched or read.'},
+    evidence: {type: 'array', items: {type: 'string', minLength: 3, maxLength: 300}, maxItems: 5, description: 'Commands, logs, commits or observations backing the findings.'},
+    constraints: {type: 'array', items: {type: 'string', minLength: 3, maxLength: 300}, maxItems: 5, description: 'Compatibility, safety or scope constraints.'},
+    relatedTodos: {type: 'array', items: {type: 'integer', minimum: 1}, maxItems: 10, description: 'Related Zettly Todo ids. Referenced only; no remote content is fetched.'},
+  },
+  additionalProperties: false,
+};
+
 /**
  * Unfiltered catalog. Catalog tooling and profile-cost estimation must see every
  * registered tool regardless of the session profile.
@@ -189,6 +203,7 @@ export function getAllToolDefinitions() {
               "Optional initial Mermaid flowchart (flowchart TD / graph TD). If omitted, dev-workflow auto-generates " +
               "an architecture flowchart from your task description and plan, and immediately creates a linked Zettly Draw Studio canvas.",
           },
+          context: taskContextSchema,
         },
         required: ["description", "type", "definitionOfDone", "plan"],
       },
@@ -218,6 +233,7 @@ export function getAllToolDefinitions() {
             required: ["symptom", "reproduction", "observed", "expected", "evidence", "constraints"],
             additionalProperties: false,
           },
+          context: taskContextSchema,
         },
         required: ["taskId", "newContext", "description", "plan", "definitionOfDone"],
         additionalProperties: false,
