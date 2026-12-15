@@ -93,7 +93,8 @@ OpenCode, Codex and AGY (Antigravity CLI and IDE) use the same centrally managed
 - **Mobile-First Web Architecture:** Every web feature MUST be designed and verified for a narrow phone viewport before desktop. Start at 360-390px; larger breakpoints are progressive enhancements, never the baseline. Touch targets must be at least 44x44px, content must work one-handed with no horizontal scrolling, and primary actions must be reachable without zooming. Include phone-viewport verification in the Definition of Done for web work and record evidence before claiming completion.
 - **Mandatory Mermaid Flow Design Gate (Token & Scope Lock):** Immediately after \`start_task\` and BEFORE writing or modifying any implementation code or tests, you MUST call \`create_feature_flow\` with a connected Mermaid flowchart (\`flowchart TD\` / \`graph TD\`) and an English description. This generates and syncs the visual architecture canvas in Zettly Draw (\`https://zettly.programinglive.com/draw/{id}\`) linked to the canonical Zettly Todo. AI MUST NOT deviate from the recorded flow or write code before this gate succeeds, preventing hallucinations and token waste.
 - **AI task refinement:** After \`start_task\` and \`create_feature_flow\`, call \`refine_with_ai\` with the canonical task ID, new findings, and a complete AI-rewritten description, plan and definition of done. For bugfixes include symptom, reproduction, observed and expected behavior, source evidence and constraints. Re-run it when new evidence arrives; preserve previous context and proven items in the same task and Todo.
-- **Mandatory Zettly Code Knowledge Graph & \`@zettly-code\` Annotations (Open Source: \`https://github.com/programinglive/zettly-code\`):** Before scanning files during debugging, feature design, or impact analysis, query \`code_context\` (\`debug\`, \`symbol\`, \`callers\`, \`dependencies\`, \`tests\`, \`impact\`, \`history\`) and manage the repository's SQLite code graph with \`code_index\` (\`status\`, \`initialize\`, \`update\`, \`verify\`). For **EVERY task (\`feature\`, \`bugfix\`, \`refactor\`, \`other\`)** that creates or modifies production source files, you MUST embed a valid \`@zettly-code\` annotation (\`@zettly-code <ID>\`, \`@purpose\`, plus \`@bug-fix\`, \`@root-cause\` or \`@hypothesis\`, \`@fix\`, \`@tests\` for bugfixes) in each modified production source file (or sidecar JSON under \`engineering/zettly-code-sidecars/*.json\`) and refresh the index via \`code_index({ mode: "update" })\`. \`check_ready_to_commit\` enforces this gate automatically for ALL task types.
+- **Mandatory Zettly Code Knowledge Graph & Function-Level \`@zettly-code\` Annotations (Open Source: \`https://github.com/programinglive/zettly-code\`):** Before scanning files during debugging, feature design, or impact analysis, query \`code_context\` (\`debug\`, \`symbol\`, \`callers\`, \`dependencies\`, \`tests\`, \`impact\`, \`history\`) and manage the repository's SQLite code graph with \`code_index\` (\`status\`, \`initialize\`, \`update\`, \`verify\`). For **EVERY task (\`feature\`, \`bugfix\`, \`refactor\`, \`other\`)** that creates or modifies production source files, you MUST embed a valid \`@zettly-code\` annotation **at the function/method level directly above every added or modified function/method** (class-level annotations alone do NOT satisfy modified methods; include \`@zettly-code <ID>\`, \`@purpose\`, plus \`@bug-fix\`, \`@root-cause\` or \`@hypothesis\`, \`@fix\`, \`@tests\` for bugfixes, or a sidecar JSON under \`engineering/zettly-code-sidecars/*.json\`) and refresh the index via \`code_index({ mode: "update" })\`. \`check_ready_to_commit\` enforces this function-level gate automatically for ALL task types.
+- **Automatic AI Chat Context Pack on Completion:** Every \`complete_task\` automatically writes a compact, token-saving Markdown handoff pack to \`.dev-workflow/chat-packs/<date>-<slug>.md\` and publishes it as a Zettly Note (\`[AI Chat Pack] <title>\`) so the owner can copy-paste directly into Claude, ChatGPT, or Gemini without re-sending the whole codebase.
 - **Multi-Device & Multi-AI Consistency:** Whenever updating dev-workflow MCP or workflow rules, the change MUST be published and promoted centrally to the release host on \`bw-tools\` and synchronized across all three AI CLIs (Codex, OpenCode, AGY) on all three devices (HELLOWORLD, Mac, MMCH) via \`node managed/rollout.cjs\`.
 - **Restarting the MCP on all devices:** run \`node managed/restart-devices.cjs\`. It kills the ManagedMCP process tree on HELLOWORLD, Mac and MMCH in one command; reopen the AI CLI on each device afterwards so the launcher resolves the promoted release. Never restart one device by hand and leave the others on an old release.
 - **Registration is mandatory for every task, including read-only work.** Diagnosis, audits, log inspection and "just checking" are tasks. Call \`start_task\` before the first tool call that touches a project. A session that produced findings without a monitor card is untracked and its results must be treated as unverified.
@@ -101,20 +102,64 @@ OpenCode, Codex and AGY (Antigravity CLI and IDE) use the same centrally managed
 - **Multiple concurrent focuses & mandatory focus closure.** Zettly supports multiple concurrent active focuses without closing or disturbing other active focuses. Call \`get_current_focus\` before starting work: if the requested work belongs to an existing active focus, pass its \`focusId\` to \`start_task\`; if it is a new topic, create a new active focus with \`set_focus\` (never replacing or closing unrelated active focuses) and attach the task to it. After \`complete_task\` finishes, if the linked focus now has 0 open tasks and no further tasks are planned for it, you MUST call \`complete_focus\` with concrete evidence before telling the user everything is finished so completed focuses do not remain open on the Today dashboard with "Needs Next Action".
 - **Mandatory Pareto 80/20 Priority-First Execution, Business-Process-First Hierarchy & Daily Sentry Zero (Zero-Prompt):** Every piece of work MUST be recorded in Zettly with an explicit Eisenhower/Pareto priority (\`importance\`, \`priority\`, \`queue_state\`) and visible on \`https://zettly.programinglive.com/priority\` without waiting for the user to ask. Enforce this strict domain priority order across all projects and devices: **(1) P0 Operational Incidents & Active Sentry Errors** (Daily Sentry Zero — triage and resolve unresolved Sentry issues daily); **(2) Q1 Business Processes, Data/Financial Integrity, Security & Performance** (SQL/N+1 bottlenecks); **(3) Q2 Supporting Ops Tooling & System Docs**; **(4) Q4 UI/UX Polish, Cosmetics & Localization (i18n) ALWAYS LAST**. Before starting or switching tasks, inspect \`/api/v1/priority/queue\` (or \`zettly_priority_queue\`). Whenever a newly created or discovered Sentry issue or business-process Todo has strictly higher priority than an active UI/UX or lower-tier task, the AI MUST automatically adapt — checkpoint the current lower-priority task (\`checkpoint_task\`), promote/commit the higher-priority Todo into \`Today (Committed)\` on \`/priority\`, and execute it first while preserving the paused task's state.
 - **MCP project lock.** If \`start_task\` refuses because another MCP process owns the project, do not use \`force\` blindly. Create a worktree with \`opencode.worktree_create\` and run the session there, or confirm with the owner that the other window is idle.
-- **CI runner topology (verified 11 Nov 2026).** The standard is a universal self-hosted Linux runner on \`bw-tools\` (\`100.77.138.14\`, tag \`bw-tools\`) registered at group scope as \`bw-tools group linux\` (id 58937956), which is what lets every project in the group use \`tags: [bw-tools]\`. Before that registration existed, the only \`bw-tools\` runner (\`bw-tools clinic linux\`, id 58882401) was project-scoped to \`clinic\`, so every other project's \`bw-tools\` job sat in \`pending\` forever. Do NOT report MMCH as decommissioned: \`MMCH ERP Runner\` (id 58764237, tag \`bw-server\`) still exists and reports online, and ERP's \`.gitlab-ci.yml\` still targets \`bw-server\`. Never point new work at MMCH; migrate ERP's deploy job to \`bw-tools\` before removing that runner. See the runner table in \`beautyworld_repository/ci-templates\` \`docs/ADOPTION-STATUS.md\`.
+- **CI runner topology (verified 15 Dec 2026).** The standard is a universal self-hosted Linux runner on \`bw-tools\` (\`100.77.138.14\`, tag \`bw-tools\`) registered at group scope as \`bw-tools group linux\` (id 58937956), which is what lets every project in the group use \`tags: [bw-tools]\`. Before that registration existed, the only \`bw-tools\` runner (\`bw-tools clinic linux\`, id 58882401) was project-scoped to \`clinic\`, so every other project's \`bw-tools\` job sat in \`pending\` forever. The \`MMCH ERP Runner\` (id 58764237, tag \`bw-server\`) was removed on 12 Nov 2026 and every ERP job targets \`bw-tools\`. Since 15 Dec 2026 the mostly-idle Mac and MMCH machines host group OVERFLOW runners (ids 61417016 and 61417077, tag \`bw-tools\`, concurrent 1): they take \`bw-tools\` jobs only when the Linux queue is full, so bw-tools stays primary. Container-image jobs stay on bw-tools (no Docker on the overflow machines). See the runner table in \`beautyworld_repository/ci-templates\` \`docs/ADOPTION-STATUS.md\`.
 - Verify the task appears on the central monitor at http://100.77.138.14:3100. A connected MCP process without a registered task does not prove that work is being tracked. If the tool is unavailable, report the failed registration and reload the MCP connection rather than claiming the session is tracked.
 - Write new identifiers, comments, docstrings, test descriptions, developer documentation and commit messages in English. User conversation and explicitly localized product text may use the requested language.
+- Commit messages must satisfy the husky commitlint hook: conventional commits with a header of at most 100 characters and every body line wrapped at 100 characters (the hook rejects longer lines without reflowing).
 - Update plan and definition-of-done evidence during execution. Use automatic Zettly synchronization and sync_zettly_task retries; do not create duplicate Todos or write to the retired Daily Activity Journal/PocketBase store.
 - Verify the actual result before complete_task. Confirm the linked Zettly Todo and outcome were saved and read back. Keep unfinished tasks open and report the actual blocker.
 - Use the managed bootstrap configured for this device. Never replace it with a direct checkout path or copy tokens between client settings. Reconnect an existing MCP session to load a newly promoted release.
 <!-- managed-development-workflow:end -->`;
 
-function run(cmd, args, opts = {}) {
+let execImpl = execFileSync;
+let retryBackoffMs = [5000, 15000];
+
+function setExecImpl(fn) {
+  execImpl = fn || execFileSync;
+}
+
+function setRetryBackoff(values) {
+  retryBackoffMs = Array.isArray(values) ? values : [5000, 15000];
+}
+
+function runOnce(cmd, args, opts = {}) {
   // `input` is only delivered when stdin is a pipe. The old default of 'ignore'
   // silently dropped the rule-sync script, so `python -` read an empty stdin and
   // the ssh call sat there until the rollout timed out.
   const stdio = opts.input == null ? ['ignore', 'pipe', 'pipe'] : ['pipe', 'pipe', 'pipe'];
-  return execFileSync(cmd, args, { encoding: 'utf8', stdio, ...opts }).trim();
+  return execImpl(cmd, args, { encoding: 'utf8', stdio, ...opts }).trim();
+}
+
+function sleepSync(ms) {
+  const sab = new SharedArrayBuffer(4);
+  Atomics.wait(new Int32Array(sab), 0, 0, ms);
+}
+
+/**
+ * Bounded retry with backoff for fleet SSH/SCP calls.
+ *
+ * Tailscale connections flap: on 14 December the Mac timed out three
+ * consecutive times and then stabilized, and a one-shot failure used to skip
+ * a whole device. SSH/SCP get two retries (5s, then 15s); every other command
+ * still runs exactly once.
+ */
+function run(cmd, args, opts = {}) {
+  if (cmd !== 'ssh' && cmd !== 'scp') return runOnce(cmd, args, opts);
+  let lastError;
+  for (let attempt = 0; attempt <= retryBackoffMs.length; attempt++) {
+    try {
+      return runOnce(cmd, args, opts);
+    } catch (error) {
+      lastError = error;
+      if (attempt < retryBackoffMs.length) {
+        const wait = retryBackoffMs[attempt];
+        const head = String(error && error.message || error).split('\n')[0].slice(0, 90);
+        console.log(`      ↻ ${cmd} ${args[2] || ''}: ${head}; retrying in ${wait / 1000}s (attempt ${attempt + 1}/${retryBackoffMs.length})...`);
+        sleepSync(wait);
+      }
+    }
+  }
+  throw lastError;
 }
 
 /**
@@ -544,4 +589,7 @@ module.exports = {
   enforceForwardOnly,
   readHostCurrentRevision,
   promoteToServers,
+  run,
+  setExecImpl,
+  setRetryBackoff,
 };

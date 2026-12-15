@@ -61,7 +61,7 @@ test("ready check menolak saat source berubah tanpa dokumentasi", async () => {
     const r = await handleReadyCheck(state, ctx({ status: " M src/a.js", toplevel: dir }));
     assert.match(text(r), /NOT READY/);
     assert.match(text(r), /Documentation updated for code changes/);
-    assert.match(text(r), /waive_documentation/);
+    assert.match(text(r), /waive \{ gate: "documentation"/);
     assert.equal(state.state.readyCheckCompleted, false);
   } finally {
     await cleanup();

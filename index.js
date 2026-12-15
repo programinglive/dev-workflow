@@ -34,7 +34,7 @@ import {
   createCommitMessageParts,
   determineReleaseTypeFromCommit,
 } from "./commit-helpers.js";
-import { WorkflowState, sessionKeyFromRequest, reportToMonitorSafe, resolveStateFile, resolveHistoryFile } from "./workflow-state.js";
+import { WorkflowState, sessionKeyFromRequest, reportToMonitorSafe, resolveStateFile, resolveHistoryFile, platformStateBaseDir } from "./workflow-state.js";
 import { resolveRequestSession } from "./session-scope.js";
 import { getToolList } from "./tools/definitions.js";
 import { WORKFLOW_INSTRUCTIONS, ENGLISH_IMPLEMENTATION_RULE } from './workflow-guidance.js';
@@ -43,7 +43,7 @@ import { handleDropTask } from "./tools/handler-modules/commit-handlers.js";
 import { setToolchain } from "./monitor.js";
 import { toolchainOnce, createToolchainProbe } from "./toolchain.js";
 
-export { createCommitMessageParts, determineReleaseTypeFromCommit } from "./commit-helpers.js";
+export { createCommitMessageParts, determineReleaseTypeFromCommit, wrapCommitBodyLine } from "./commit-helpers.js";
 export { containsTestFilesInStatus, workingTreeSummary } from "./git-helpers.js";
 export { createGitFacade } from "./git-facade.js";
 export { WorkflowState } from "./workflow-state.js";
@@ -57,7 +57,7 @@ const __filename = fileURLToPath(import.meta.url);
 export const server = new Server(
   {
     name: "@programinglive/dev-workflow",
-    version: "3.4.0",
+    version: "4.1.7",
   },
   {
     capabilities: {
@@ -572,6 +572,17 @@ async function cliMain(argv) {
   }
 
   try {
+    // Unify the CLI state root with the managed MCP deployment: when no state
+    // file is configured, point the resolver at the platform DevWorkflow root
+    // so CLI calls see the same claims and sessions the server sees (the 14
+    // December release_claim friction). An explicit env still wins, and the
+    // global resolver stays cwd-first for embedded use.
+    if (!String(process.env.DEV_WORKFLOW_STATE_FILE || "").trim()) {
+      const platformBase = platformStateBaseDir();
+      if (platformBase) {
+        process.env.DEV_WORKFLOW_STATE_FILE = path.join(platformBase, "workflow-state.json");
+      }
+    }
     // Initialize workflow state with kernel mutex enforcement enabled (Option B).
     workflowState = new WorkflowState(undefined, { requireKernelMutex: true });
     await workflowState.load({ skipWrites: true });

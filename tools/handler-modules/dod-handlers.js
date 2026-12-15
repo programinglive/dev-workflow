@@ -16,7 +16,7 @@ import {
   MAX_ITEMS,
   MAX_EVIDENCE,
   MIN_EVIDENCE,
-  validateItemTexts,
+  normalizeDodEntries,
   nextItemId,
   renderChecklist,
 } from "./dod.js";
@@ -41,13 +41,14 @@ function touch(workflowState) {
   workflowState.state.readyToCommit = false;
 }
 
-function newItem(text, state) {
+function newItem(text, state, deferredUntil = null) {
   return {
     id: nextItemId(state.definitionOfDone || []),
     text,
     status: "open",
     evidence: "",
     waivedReason: "",
+    deferredUntil: deferredUntil === "release" ? "release" : null,
     revision: Number(state.dodRevision) || 0,
     updatedAt: new Date().toISOString(),
   };
@@ -59,11 +60,11 @@ export async function handleSetDefinitionOfDone(args, workflowState) {
     return noActiveTask();
   }
 
-  const check = validateItemTexts(args.items);
+  const check = normalizeDodEntries(args.items);
   if (!check.ok) {
     return textResponse(
       `⚠️ ${check.error}\n\n` +
-        `Contoh:\n  items: ["build lulus", "halaman login terverifikasi"]`,
+        `Contoh:\n  items: ["build lulus", { "text": "tag produksi live", "deferredUntil": "release" }]`,
     );
   }
 
@@ -86,7 +87,7 @@ export async function handleSetDefinitionOfDone(args, workflowState) {
     }
   }
 
-  const total = (append ? existing.length : 0) + check.items.length;
+  const total = (append ? existing.length : 0) + check.entries.length;
   if (total > MAX_ITEMS) {
     return textResponse(
       `⚠️ Total item DoD akan menjadi ${total}, melebihi batas ${MAX_ITEMS}. ` +
@@ -97,18 +98,18 @@ export async function handleSetDefinitionOfDone(args, workflowState) {
   // Duplikat terhadap item yang SUDAH ada juga harus ditolak: dua item dengan
   // teks sama hanya membuat gerbang bertanya dua kali.
   const seen = new Set((append ? existing : []).map((item) => item.text.toLowerCase()));
-  for (const text of check.items) {
-    if (seen.has(text.toLowerCase())) {
+  for (const entry of check.entries) {
+    if (seen.has(entry.text.toLowerCase())) {
       return textResponse(
-        `⚠️ Item "${text}" sudah ada di daftar DoD task ini. Hapus duplikatnya dari permintaan.`,
+        `⚠️ Item "${entry.text}" already exists in this task's DoD. Remove the duplicate from the request.`,
       );
     }
-    seen.add(text.toLowerCase());
+    seen.add(entry.text.toLowerCase());
   }
 
   const items = append ? existing.slice() : [];
-  for (const text of check.items) {
-    items.push(newItem(text, { ...state, definitionOfDone: items }));
+  for (const entry of check.entries) {
+    items.push(newItem(entry.text, { ...state, definitionOfDone: items }, entry.deferredUntil));
   }
 
   state.definitionOfDone = items;

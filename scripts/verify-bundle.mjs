@@ -72,6 +72,10 @@ try {
     env: {
       DEV_WORKFLOW_STATE_FILE: statePin,
       DEV_WORKFLOW_SESSION_ID: 'bundle-verifier-isolated-session',
+      // The verifier must see the whole catalog regardless of the operator's
+      // default profile; a `core` default would legitimately hide search_project.
+      DEVWF_TOOL_PROFILE: 'full',
+      DEVWF_PROFILE_DIR: path.join(tempRoot, 'profile'),
       // The verifier runs on macOS too, where the kernel mutex is not natively
       // verifiable. Forward the explicit opt-in so local CI can verify bundles.
       ...(process.env.DEVWF_ALLOW_UNVERIFIED_MUTEX === '1'
@@ -111,5 +115,13 @@ try {
   process.exitCode = 1;
 } finally {
   await transport?.close();
-  await rm(tempRoot, { recursive: true, force: true });
+  // Windows can still hold the git fixture briefly after the child exits. A
+  // locked temp directory must not turn a successful verification into a failure.
+  try {
+    await rm(tempRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  } catch (cleanupError) {
+    const code = cleanupError?.code;
+    if (code !== 'EBUSY' && code !== 'EPERM' && code !== 'ENOTEMPTY') throw cleanupError;
+    safeLog('info', `Left the temporary fixture in place: ${tempRoot}`);
+  }
 }

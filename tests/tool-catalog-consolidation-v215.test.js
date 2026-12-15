@@ -288,7 +288,7 @@ test("TC-08, TC-09 & TC-10: Canonical tools (audit, analyze_change, plan_fix, ap
 
 test("TC-11 & TC-18: Tool discovery and session-scope attribution work cleanly for canonical v3.0.0 tools", () => {
   const tools = getToolList();
-  for (const canonical of ["audit", "analyze_change", "plan_fix", "apply_safe_fix", "project_summary"]) {
+  for (const canonical of ["audit", "analyze_change", "plan_fix", "apply_safe_fix", "history"]) {
     assert.ok(tools.some((t) => t.name === canonical), `Expected canonical tool ${canonical}`);
     assert.ok(NON_SESSION_SCOPED_TOOLS.has(canonical), `Expected ${canonical} in NON_SESSION_SCOPED_TOOLS`);
     const gate = resolveRequestSession({ params: { name: canonical, arguments: {} } });
@@ -373,7 +373,7 @@ test("TC-16: CLI compatibility — devwf audit catalog, devwf audit standards, a
   assert.match(outHuman.lines.join("\n"), /DevWorkflow MCP Tool Catalog Audit/);
 });
 
-test("TC-17 & TC-19: Representative AI agent tool selection benchmark resolves all 10 scenarios to the 63-tool canonical catalog with zero selection errors", () => {
+test("TC-17 & TC-19: Representative AI agent tool selection benchmark resolves all 10 scenarios to the 55-tool canonical catalog with zero selection errors", () => {
   const tools = getToolList();
   assert.equal(AGENT_TOOL_SELECTION_BENCHMARK.length, 10);
 

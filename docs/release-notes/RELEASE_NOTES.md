@@ -1,3 +1,11 @@
+## 4.0.2 - 2026-12-11
+
+**Governance and test isolation.** The documentation gate now evaluates only the task's own changed paths, so another session's commits or pre-existing dirty files no longer demand documentation on a clean tree. The test suite also runs against a throwaway project repository, so `npm test` passes while a live MCP session holds the worktree mutex on Windows.
+
+## 4.0.1 - 2026-12-08
+
+**Release tooling.** The GitHub Release documentation gate now expects the 55-tool registry shipped in 4.0.0. Tag builds publish the npm package and create the GitHub release without a false tool-count drift.
+
 ## 3.4.0 - 2026-12-02
 
 **BREAKING (monitor).** Mobile routes require a device token; challenge creation and session close require the monitor write token; CORS is an allowlist and the bind defaults to loopback. Paired devices are persisted as hashes and survive restarts. See CHANGELOG.md for the full notes and migration steps.
@@ -7,6 +15,17 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 4.1.7 | 2026-12-14 | **agent:** batch 6 - includeOwn schema, monitor deploy script, kerja idle split (dae5578) |
+| 4.1.6 | 2026-12-14 | **agent:** batch 5 hardening - claim guard, liveness fix, commitlint docs (455d96d) |
+| 4.1.5 | 2026-12-14 | **rules:** runner fleet overflow semantics (Mac + MMCH bw-tools overflow runners) (f31d2d4) |
+| 4.1.4 | 2026-12-14 | **readme:** document ticket-only governance override and mutex auto re-acquire (293b992) |
+| 4.1.3 | 2026-12-14 | **readme:** document agent-support ergonomics (v4.1.x) (f503c9c) |
+| 4.1.2 | 2026-12-14 | **code:** add zettly-code annotations for hardening batch 1 functions (d410976) |
+| 4.1.1 | 2026-12-14 | **workflow:** agent-support hardening batch 1 (748c368) |
+| 4.1.0 | 2026-12-14 | **operations:** record how the MCP reaches Sentry (#164) (e97430d) |
+| 4.0.5 | 2026-12-13 | **release:** isolate release command from device config (a1a5c2a) |
+| 4.0.4 | 2026-12-13 | **release:** record the first automated release (b333fca) |
+| 4.0.3 | 2026-12-11 | **release:** sync every versioned artifact on bump (218305b) |
 | 3.3.0 | 2026-11-26 | **config/refine/tokens:** organisation data moved to optional external configuration, `refine_with_ai` accepts the Zettly Todo number, and measured token-cost estimates are shown per profile. |
 | 3.2.0 | 2026-11-26 | **breaking:** Sentry preemption gate off by default, auto-resolve opt-in, new confirmed `set_sentry_issue_status` tool (66 in full). |
 | 3.1.5 | 2026-11-25 | **packaging:** exclude runtime `state/` and generated `user-id` from the npm tarball and gate publishing on the packaging dry-run test. |
@@ -78,6 +97,149 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+## 4.1.7
+
+Released on **2026-12-14**.
+
+- **agent:** batch 6 - includeOwn schema, monitor deploy script, kerja idle split (dae5578)
+- **agent:** batch 7 - gates check off matching plan steps (91ae598)
+- **repo:** ignore local .dev-workflow artifacts (chat packs, state mirrors) (c11c823)
+- **agent:** batch 5 hardening - claim guard, liveness fix, commitlint docs (455d96d)
+- **monitor:** kerja tab - what/where/blocker/percent on browser and Android (8464a0e)
+- **rules:** runner fleet overflow semantics (Mac + MMCH bw-tools overflow runners) (f31d2d4)
+- **readme:** document ticket-only governance override and mutex auto re-acquire (293b992)
+- **agent:** batch 4 hardening - todo cancel, waiver consistency, CLI root, liveness, retry (77c310f)
+- **readme:** document agent-support ergonomics (v4.1.x) (f503c9c)
+- **readme:** document the completion chat pack (e508851)
+- **agent:** sync catalogs and counts for release_claim, policy markers (c826b66)
+- **agent:** batch 2 hardening - ownership re-acquire, ticket-only governance override (00377ab)
+- **agent:** batch 3 hardening - release_claim tool, docs-only test waiver, monitor grouping (ccd7e61)
+- **code:** sidecar records for release-bump index.js and server.json (eb8431a)
+- **code:** add zettly-code annotations for hardening batch 1 functions (d410976)
+- **workflow:** agent-support hardening batch 1 (748c368)
+
+## 4.1.6
+
+Released on **2026-12-14**.
+
+- **agent:** batch 5 hardening - claim guard, liveness fix, commitlint docs (455d96d)
+- **monitor:** kerja tab - what/where/blocker/percent on browser and Android (8464a0e)
+- **rules:** runner fleet overflow semantics (Mac + MMCH bw-tools overflow runners) (f31d2d4)
+- **readme:** document ticket-only governance override and mutex auto re-acquire (293b992)
+- **agent:** batch 4 hardening - todo cancel, waiver consistency, CLI root, liveness, retry (77c310f)
+- **readme:** document agent-support ergonomics (v4.1.x) (f503c9c)
+- **readme:** document the completion chat pack (e508851)
+- **agent:** sync catalogs and counts for release_claim, policy markers (c826b66)
+- **agent:** batch 2 hardening - ownership re-acquire, ticket-only governance override (00377ab)
+- **agent:** batch 3 hardening - release_claim tool, docs-only test waiver, monitor grouping (ccd7e61)
+- **code:** sidecar records for release-bump index.js and server.json (eb8431a)
+- **code:** add zettly-code annotations for hardening batch 1 functions (d410976)
+- **workflow:** agent-support hardening batch 1 (748c368)
+
+## 4.1.5
+
+Released on **2026-12-14**.
+
+- **rules:** runner fleet overflow semantics (Mac + MMCH bw-tools overflow runners) (f31d2d4)
+- **readme:** document ticket-only governance override and mutex auto re-acquire (293b992)
+- **agent:** batch 4 hardening - todo cancel, waiver consistency, CLI root, liveness, retry (77c310f)
+- **readme:** document agent-support ergonomics (v4.1.x) (f503c9c)
+- **readme:** document the completion chat pack (e508851)
+- **agent:** sync catalogs and counts for release_claim, policy markers (c826b66)
+- **agent:** batch 2 hardening - ownership re-acquire, ticket-only governance override (00377ab)
+- **agent:** batch 3 hardening - release_claim tool, docs-only test waiver, monitor grouping (ccd7e61)
+- **code:** sidecar records for release-bump index.js and server.json (eb8431a)
+- **code:** add zettly-code annotations for hardening batch 1 functions (d410976)
+- **workflow:** agent-support hardening batch 1 (748c368)
+
+## 4.1.4
+
+Released on **2026-12-14**.
+
+- **readme:** document ticket-only governance override and mutex auto re-acquire (293b992)
+- **agent:** batch 4 hardening - todo cancel, waiver consistency, CLI root, liveness, retry (77c310f)
+- **readme:** document agent-support ergonomics (v4.1.x) (f503c9c)
+- **readme:** document the completion chat pack (e508851)
+- **agent:** sync catalogs and counts for release_claim, policy markers (c826b66)
+- **agent:** batch 2 hardening - ownership re-acquire, ticket-only governance override (00377ab)
+- **agent:** batch 3 hardening - release_claim tool, docs-only test waiver, monitor grouping (ccd7e61)
+- **code:** sidecar records for release-bump index.js and server.json (eb8431a)
+- **code:** add zettly-code annotations for hardening batch 1 functions (d410976)
+- **workflow:** agent-support hardening batch 1 (748c368)
+
+## 4.1.3
+
+Released on **2026-12-14**.
+
+- **readme:** document agent-support ergonomics (v4.1.x) (f503c9c)
+- **readme:** document the completion chat pack (e508851)
+- **agent:** sync catalogs and counts for release_claim, policy markers (c826b66)
+- **agent:** batch 2 hardening - ownership re-acquire, ticket-only governance override (00377ab)
+- **agent:** batch 3 hardening - release_claim tool, docs-only test waiver, monitor grouping (ccd7e61)
+- **code:** sidecar records for release-bump index.js and server.json (eb8431a)
+- **code:** add zettly-code annotations for hardening batch 1 functions (d410976)
+- **workflow:** agent-support hardening batch 1 (748c368)
+
+## 4.1.2
+
+Released on **2026-12-14**.
+
+- **code:** add zettly-code annotations for hardening batch 1 functions (d410976)
+- **workflow:** agent-support hardening batch 1 (748c368)
+
+## 4.1.1
+
+Released on **2026-12-14**.
+
+- **workflow:** agent-support hardening batch 1 (748c368)
+
+## 4.1.0
+
+Released on **2026-12-14**.
+
+- **operations:** record how the MCP reaches Sentry (#164) (e97430d)
+- **deps)(deps:** bump the minor-and-patch group across 1 directory with 7 updates (#168) (735abb3)
+- **web-deps)(deps:** bump the minor-and-patch group across 1 directory with 9 updates (#159) (014e90c)
+- **workflow:** enforce function-level zettly-code gate and auto-publish AI Chat Pack (#170) (5f51572)
+- **release:** isolate release command from device config (a1a5c2a)
+- **release:** record the first automated release (b333fca)
+- **dod:** defer release-only conditions until deployment (7249e90)
+- **release:** sync every versioned artifact on bump (218305b)
+
+## 4.0.5
+
+Released on **2026-12-13**.
+
+- **release:** isolate release command from device config (a1a5c2a)
+- **release:** record the first automated release (b333fca)
+- **dod:** defer release-only conditions until deployment (7249e90)
+- **release:** sync every versioned artifact on bump (218305b)
+
+## 4.0.4
+
+Released on **2026-12-13**.
+
+- **release:** record the first automated release (b333fca)
+- **dod:** defer release-only conditions until deployment (7249e90)
+- **release:** sync every versioned artifact on bump (218305b)
+
+## 4.0.3
+
+Released on **2026-12-11**.
+
+- **release:** sync every versioned artifact on bump (218305b)
 
 ## 1.31.0
 

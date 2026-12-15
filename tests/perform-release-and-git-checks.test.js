@@ -226,6 +226,11 @@ test("create_documentation accepts documentation files already committed during 
     await bindTaskToRepo(workflowState);
     workflowState.state.currentPhase = "documentation";
     workflowState.state.taskStartedAt = "2026-11-04T15:00:00.000Z";
+    workflowState.state.taskCommittedPaths = [
+      "CHANGELOG.md",
+      "docs/release-notes/RELEASE_NOTES.md",
+      "README.md",
+    ];
     workflowState.state.testsCreated = true;
     workflowState.state.testsPassed = true;
     workflowState.state.documentationCreated = false;

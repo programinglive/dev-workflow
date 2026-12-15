@@ -173,7 +173,7 @@ test("renderDocGateFailure menyebut berkas, README, dan dua jalan keluar", () =>
   assert.match(text, /src\/a\.js/);
   assert.match(text, /README\.md — commit terakhir 14 hari lalu/);
   assert.match(text, /create_documentation/);
-  assert.match(text, /waive_documentation/);
+  assert.match(text, /waive \{ gate: "documentation"/);
   assert.match(text, /Tidak ada yang di-commit/);
 });
 

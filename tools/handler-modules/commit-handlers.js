@@ -7,10 +7,11 @@
  * @purpose Handle commit_and_push, complete_task, force_complete_task, and drop_task lifecycle transitions including automatic Sentry issue resolution on task completion.
  * @invariant Enforce DoD, deployment, and governance gates before completing a task; auto-resolve any linked Sentry issue before closing the Zettly Todo and resetting state.
  */
-import { textResponse, isReleaseSatisfied, formatChecklist } from "./shared.js";
+import { textResponse, isReleaseSatisfied, formatChecklist, taskOwnedGovernanceInput } from "./shared.js";
 import { handleReadyCheck } from "./status-handlers.js";
-import { openItems, renderChecklist, renderOutstanding, summarize } from "./dod.js";
-import { containsTestFilesInStatus, parseStatusEntries } from "../../git-helpers.js";
+import { openItems, openDeferredItems, openItemsBeforeCommit, renderChecklist, renderOutstanding, summarize } from "./dod.js";
+import { containsTestFilesInStatus, isDocsOnlyStatus, parseStatusEntries } from "../../git-helpers.js";
+import { advancePlanStepsForGate } from "./plan.js";
 import { reportEventSafe } from "../../monitor.js";
 import { validateAiSuggestions, collectSignals, buildRecommendations, renderRecommendations } from "./next-steps.js";
 import { resolveProjectDir, setActiveProjectDir, getActiveProjectDir } from "../../exec.js";
@@ -27,6 +28,23 @@ import { validateForceOverrideAuthorization } from "../../governance/exceptions.
 import { releaseWorktreeMutex, getHeldWorktreeCapability } from "../../process-lock.js";
 import { inspectFocusCompletionStatus, formatFocusClosureGuidance } from "../../focus-workflow.js";
 import { autoResolveLinkedSentryIssue } from "./integration-handlers.js";
+import { writeAndSyncAiChatPack } from "../../src/ai-chat-pack.js";
+
+/**
+ * @zettly-code ZC-DW-GOV-POSTPUSH-001
+ * @purpose Resolve the git base ref for governance diff collection so files already committed during the task are included alongside working-tree status.
+ * @bug-fix complete_task failed with DOCUMENTATION_EVIDENCE_INVALID after commit_and_push whenever unrelated untracked/dirty files remained in the working tree.
+ * @root-cause commit-handlers.js called collectGitContext(projectDir) without a baseRef, so changedPaths only read git status --porcelain and missed documentation files already committed by the task.
+ * @fix Pass state.checkpoint.baseSha (or `${state.lastCommitSha}^` fallback) as baseRef to collectGitContext in complete_task and force_complete_task.
+ * @tests tests/governance-policies.test.js
+ */
+function resolveGovernanceBaseRef(state) {
+  const baseSha = typeof state?.checkpoint?.baseSha === "string" ? state.checkpoint.baseSha.trim() : "";
+  if (baseSha) return baseSha;
+  const lastCommitSha = typeof state?.lastCommitSha === "string" ? state.lastCommitSha.trim() : "";
+  if (lastCommitSha) return `${lastCommitSha}^`;
+  return "";
+}
 
 /**
  * Release the canonical worktree mutex when a task reaches a terminal state.
@@ -377,7 +395,7 @@ export async function handleCommitAndPush(args, context) {
   const dodItems = Array.isArray(workflowState.state.definitionOfDone)
     ? workflowState.state.definitionOfDone
     : [];
-  const outstanding = openItems(dodItems, workflowState.state.dodRevision);
+  const outstanding = openItemsBeforeCommit(dodItems, workflowState.state.dodRevision);
   if (outstanding.length > 0) {
     return textResponse(
       `⚠️ Refused: ${outstanding.length} Definition of Done item(s) are still open.\n\n` +
@@ -498,6 +516,7 @@ export async function handleCommitAndPush(args, context) {
     }
 
     workflowState.state.commitAndPushCompleted = true;
+    advancePlanStepsForGate(workflowState, "commit");
     // Pesan commit lama tidak boleh terhapus oleh bacaan kosong: tanpa ini,
     // kegagalan `git log` membuat riwayat kehilangan pesan commit sesungguhnya.
     workflowState.state.lastCommitMessage = effectiveCommitMessage || workflowState.state.lastCommitMessage || "";
@@ -530,7 +549,7 @@ export async function handleCommitAndPush(args, context) {
     statusOutput,
     execFn: exec,
   });
-  if (!hasTests) {
+  if (!hasTests && !isDocsOnlyStatus(statusOutput)) {
     return textResponse("⚠️ Please include test updates in your changes before running 'commit_and_push'. Ensure at least one test file is modified.");
   }
 
@@ -633,6 +652,17 @@ export async function handleCommitAndPush(args, context) {
     );
   }
 
+  // Exact paths this invocation staged. The documentation gate must use these
+  // task-owned paths, not every commit that landed after start_task.
+  const foreignPathsForCommit = new Set(foreignDirty.map((entry) => entry.path));
+  const committedPaths = args.includeForeign === true
+    ? parseStatusEntries(statusOutput).map((entry) => entry.path).filter(Boolean)
+    : stagePaths.length > 0
+      ? stagePaths.slice()
+      : parseStatusEntries(statusOutput)
+          .map((entry) => entry.path)
+          .filter((entryPath) => !foreignPathsForCommit.has(entryPath));
+
   const stagedChanges = await git.getStagedChanges();
   const { summary: generatedSummary, body: commitBody } = utils.createCommitMessageParts(
     stagedChanges,
@@ -690,6 +720,12 @@ export async function handleCommitAndPush(args, context) {
   // membaca HEAD - yang setelah perform_release adalah commit versi, bukan
   // commit task, sehingga sinyal TODO dan ukuran diff menunjuk hal yang salah.
   workflowState.state.lastCommitSha = pushed.head;
+  workflowState.state.taskCommittedPaths = Array.from(
+    new Set([
+      ...(Array.isArray(workflowState.state.taskCommittedPaths) ? workflowState.state.taskCommittedPaths : []),
+      ...committedPaths,
+    ]),
+  );
   workflowState.state.currentPhase = isReleaseSatisfied(workflowState.state) ? "ready_to_complete" : "release";
   await workflowState.save();
 
@@ -747,8 +783,8 @@ function isDeployableProject(projectDir) {
 }
 
 /**
- * @zettly-code DWF-TASK-CONTEXT-016
- * @purpose Preserve structured task context in completed-task history.
+ * @zettly-code ZC-DW-COMPLETE-001
+ * @purpose Finalize a verified task, record history/recommendations, sync Zettly & Sentry, generate the AI Chat Pack, and clean up merged branches.
  */
 export async function handleCompleteTask(args, workflowState, context = {}) {
   // Sampai 31 Oktober 2026 fungsi ini tidak memeriksa apa pun: task bisa
@@ -769,6 +805,7 @@ export async function handleCompleteTask(args, workflowState, context = {}) {
 
   if (dod.open > 0) {
     const outstanding = openItems(dodItems, dodState.dodRevision);
+    const deferredOpen = openDeferredItems(dodItems, dodState.dodRevision);
     return textResponse(
       `⚠️ ${dod.open} item Definition of Done masih terbuka:\n\n` +
         `${renderOutstanding(dodItems, dodState.dodRevision)}\n\n` +
@@ -776,7 +813,11 @@ export async function handleCompleteTask(args, workflowState, context = {}) {
           ? `Prove it with 'mark_dod_item' { id, evidence }, or exclude it with ` +
             `'waive_dod_item' { id, reason }.`
           : `Prove it with 'mark_dod_item' { id, evidence }. DoD waivers are not available in the active profile; ` +
-            `set DEVWF_TOOL_PROFILE=full if this item is genuinely irrelevant.`)
+            `set DEVWF_TOOL_PROFILE=full if this item is genuinely irrelevant.`) +
+        (deferredOpen.length > 0
+          ? `\n\nRelease-deferred items are proven by 'record_deployment' once the tag is actually live, ` +
+            `not by local evidence: ${deferredOpen.map((item) => item.id).join(", ")}.`
+          : "")
     );
   }
 
@@ -810,7 +851,15 @@ export async function handleCompleteTask(args, workflowState, context = {}) {
 
   // Central governance gate: enforce CLI-First and Documentation-as-Code policies.
   if (dodState.governance && !context?.skipGovernanceGate) {
-    const govInput = context?.governanceInput || (deploymentGateProjectDir ? collectGitContext(deploymentGateProjectDir) : {});
+    const govBaseRef = resolveGovernanceBaseRef(dodState);
+    const govInput = taskOwnedGovernanceInput(
+      dodState,
+      context?.governanceInput ||
+        (deploymentGateProjectDir ? collectGitContext(deploymentGateProjectDir) : {}),
+      !context?.governanceInput && deploymentGateProjectDir
+        ? collectGitContext(deploymentGateProjectDir, govBaseRef)
+        : null,
+    );
     const govCheck = evaluateGovernanceGate({
       state: dodState,
       changedPaths: govInput.changedPaths || [],
@@ -894,6 +943,7 @@ export async function handleCompleteTask(args, workflowState, context = {}) {
   };
 
   workflowState.addToHistory(entry);
+  advancePlanStepsForGate(workflowState, "complete");
   await reportEventSafe(
     { taskDescription: "", projectDir: workflowState.state.projectDir || "" },
     "task_done",
@@ -907,6 +957,26 @@ export async function handleCompleteTask(args, workflowState, context = {}) {
   const sentryNote = `\n\n${sentryResult.ok ? "✅" : "⚠️"} ${sentryResult.note || "Sentry: no issue status changed."}`;
   const zettlyResult = await closeZettlyTask(workflowState,'completed',args,context.zettlyOptions);
   const zettlyNote = zettlyResult.note ? `\n\n${zettlyResult.ok?'✅':'⚠️'} ${zettlyResult.note}` : '';
+
+  let chatPackNote = "";
+  try {
+    const changedFiles = Array.isArray(commitInspection?.changedFiles)
+      ? commitInspection.changedFiles
+      : [];
+    const chatPackResult = await writeAndSyncAiChatPack({
+      projectDir,
+      taskState: workflowState.state,
+      entry,
+      changedFiles,
+      zettlyOptions: context.zettlyOptions || {},
+    });
+    if (chatPackResult?.note) {
+      chatPackNote = `\n\n📋 ${chatPackResult.note}`;
+    }
+  } catch {
+    // AI Chat Pack generation is best-effort and never blocks task completion
+  }
+
   workflowState.reset();
   await workflowState.save();
   await releaseTerminalTaskMutex(workflowState, projectDir);
@@ -957,7 +1027,7 @@ export async function handleCompleteTask(args, workflowState, context = {}) {
   return textResponse(
     `✅ Task completed!\n\nCommit message: ${args.commitMessage}\n` +
       `DoD: ${dod.done}/${dod.total} terbukti, ${dod.waived} dikecualikan.\nHistory recorded.` +
-      `${sentryNote}${zettlyNote}${focusClosureNote}\n\n` +
+      `${sentryNote}${zettlyNote}${chatPackNote}${focusClosureNote}\n\n` +
       `${renderRecommendations(recommendations)}${diffNote}${askForSuggestions}${cleanupNote}`
   );
 }
@@ -977,7 +1047,12 @@ export async function handleForceCompleteTask(args, workflowState, context = {})
   let approvalTicket = "";
   if (workflowState.state.governance && !context?.skipGovernanceGate) {
     const projectDir = workflowState.state.projectDir || getActiveProjectDir() || "";
-    const govInput = context?.governanceInput || (projectDir ? collectGitContext(projectDir) : {});
+    const govBaseRef = resolveGovernanceBaseRef(workflowState.state);
+    const govInput = taskOwnedGovernanceInput(
+      workflowState.state,
+      context?.governanceInput || (projectDir ? collectGitContext(projectDir) : {}),
+      !context?.governanceInput && projectDir ? collectGitContext(projectDir, govBaseRef) : null,
+    );
     const govCheck = evaluateGovernanceGate({
       state: workflowState.state,
       changedPaths: govInput.changedPaths || [],
@@ -1011,8 +1086,8 @@ export async function handleForceCompleteTask(args, workflowState, context = {})
         );
       }
       const auth = validateForceOverrideAuthorization({
-        approvedBy: args.approvedBy,
-        approvalTicket: args.approvalTicket,
+        approvedBy: args.approvedBy || args.ownerApprovalRef,
+        approvalTicket: args.approvalTicket || args.ownerApprovalRef,
         overrideToken: args.overrideToken,
         actor: context?.actor || process.env.DEVWF_AGENT || "agent",
       });

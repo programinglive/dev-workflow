@@ -37,7 +37,7 @@ import { formatHumanReport } from "../audit/report.js";
 import { handleDevWorkflowV2Tool } from "../src/engineering-audit.js";
 import { writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { getToolProfile } from "../src/tool-profiles.js";
+import { getToolProfile, readProfileFileToolProfile } from "../src/tool-profiles.js";
 import { estimateToolCatalogCost, TOKEN_ESTIMATOR_LABEL } from "../src/tool-profile-cost.js";
 import { formatTokenRange, profileTokenReport, topTools } from "../src/token-meter.js";
 import { getToolList } from "../tools/definitions.js";
@@ -366,10 +366,18 @@ export async function runCommand({
     out.write(`  Zettly Mode: ${zettlyStatus.mode}`);
     const activeToolProfile = getToolProfile(env.DEVWF_TOOL_PROFILE);
     const report = profileTokenReport(activeToolProfile);
+    const fileProfile = readProfileFileToolProfile(env);
     const profileSource = env.DEVWF_TOOL_PROFILE
       ? "DEVWF_TOOL_PROFILE"
-      : "profile.json or default";
-    out.write(`  Tool Profile: ${activeToolProfile} (${report.tools} of ${getToolList().length} tools, ${profileSource})`);
+      : fileProfile
+        ? "profile.json"
+        : "built-in default";
+    const defaultMark = profileSource === "default" ? " (default)" : "";
+    out.write(`  Tool Profile: ${activeToolProfile}${defaultMark} (${report.tools} of ${getToolList().length} tools, ${profileSource})`);
+    out.write(
+      "  Switch profile: DEVWF_TOOL_PROFILE=standard|full, devwf setup --profile <name>, " +
+        "or DEVWF_TOOL_GROUPS=<group,...> to add groups to the active preset.",
+    );
     out.write(
       `  Prompt Budget: ~${formatTokenRange(report.catalogChars + report.instructionChars)} tokens ` +
         `(tools + instructions, estimate; server contribution only)`,

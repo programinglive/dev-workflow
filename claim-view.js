@@ -4,7 +4,7 @@
  * @invariant Works 100% offline using local session state files and optionally merges live DevWorkflow Monitor (/api/sessions) claims when DEVWF_MONITOR_URL is configured.
  */
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fetchActiveSessions, monitorUrl } from "./monitor.js";
 
@@ -197,7 +197,7 @@ export function extractClaimIdentifiers(raw = {}) {
   };
 }
 
-function scanLocalSessionClaimFiles(stateFile) {
+function collectLocalStateFiles(stateFile) {
   if (typeof stateFile !== "string" || !stateFile.trim()) return [];
   const resolved = path.resolve(stateFile);
   const segments = resolved.split(path.sep);
@@ -239,8 +239,12 @@ function scanLocalSessionClaimFiles(stateFile) {
     }
   }
 
+  return [...candidateFiles];
+}
+
+function scanLocalSessionClaimFiles(stateFile) {
   const results = [];
-  for (const file of candidateFiles) {
+  for (const file of collectLocalStateFiles(stateFile)) {
     try {
       const m = /^workflow-state\.(.+)\.json$/.exec(path.basename(file));
       const fileSessionKey = m ? m[1] : "";
@@ -260,6 +264,74 @@ function scanLocalSessionClaimFiles(stateFile) {
     }
   }
   return results;
+}
+
+/**
+ * @zettly-code DWF-HARDEN-B3-002
+ * @purpose Immediately close an orphaned local session claim so a new start_task
+ * is not refused until the 15-minute CLAIM_STALE_MS window would have passed.
+ *
+ * Orphan claims (dead process, crashed session) keep their state file in a
+ * working phase. releaseLocalClaim matches one such file by sessionKey, task
+ * id, or todo id, sets its phase to "closed", and stamps claimReleasedAt.
+ */
+export function releaseLocalClaim({ stateFile = "", sessionKey = "", taskId = "", todoId = 0, ownSessionKey = "", allowOwn = false } = {}) {
+  const wantSession = String(sessionKey || "").trim();
+  const wantTask = String(taskId || "").trim();
+  const wantTodo = Number(todoId) || 0;
+  if (!wantSession && !wantTask && !wantTodo) {
+    return { released: false, reason: "no_target" };
+  }
+
+  for (const file of collectLocalStateFiles(stateFile)) {
+    let disk;
+    try {
+      let raw = readFileSync(file, "utf8");
+      if (raw.charCodeAt(0) === 0xfeff) raw = raw.slice(1);
+      disk = JSON.parse(raw);
+      if (!disk || typeof disk !== "object") continue;
+    } catch {
+      continue;
+    }
+    const m = /^workflow-state\.(.+)\.json$/.exec(path.basename(file));
+    const fileSessionKey = m ? m[1] : "";
+    // The caller's own live claim is work in progress, not an orphan: skip it
+    // unless the caller explicitly allows owning release (the 14 December CLI
+    // drain flipped this session's own state file phase by accident).
+    if (!allowOwn && ownSessionKey && fileSessionKey === ownSessionKey) continue;
+    const phase = String(disk.currentPhase || disk.phase || "").toLowerCase();
+    if (!phase || PHASES_WITHOUT_WORK.has(phase)) continue;
+
+    const taskIds = new Set(
+      [disk.workflowTaskId, disk.workflow_task_id, disk.taskId, disk.task_id]
+        .map((v) => String(v || "").trim())
+        .filter(Boolean),
+    );
+    const todoIds = new Set(
+      [disk.zettly?.todoId, disk.todoId, disk.zettlyTodoId]
+        .map((v) => Number(v))
+        .filter((n) => Number.isSafeInteger(n) && n > 0),
+    );
+
+    const matches =
+      (wantSession && fileSessionKey === wantSession) ||
+      (wantTask && taskIds.has(wantTask)) ||
+      (wantTodo && todoIds.has(wantTodo));
+    if (!matches) continue;
+
+    disk.currentPhase = "closed";
+    disk.claimReleasedAt = new Date().toISOString();
+    writeFileSync(file, JSON.stringify(disk, null, 2), "utf8");
+    return {
+      released: true,
+      sessionKey: fileSessionKey,
+      file,
+      task: String(disk.taskDescription || disk.task || "").slice(0, 120),
+      previousPhase: phase,
+    };
+  }
+
+  return { released: false, reason: "no_match" };
 }
 
 /**

@@ -128,6 +128,10 @@ function focusError(error) {
  return {...result({error:known?error.code:'FOCUS_UNAVAILABLE',message:known?error.message:'The focus operation could not be verified. Read current focus before retrying.',...(known&&error.ownerId?{ownerId:error.ownerId,expectedOwnerId:error.expectedOwnerId}:{}),...(known&&error.focusIds?{focusIds:error.focusIds}:{}),...(known&&error.focuses?{activeFoci:error.focuses}:{})}),isError:true};
 }
 
+/**
+ * @zettly-code DWF-HARDEN-003
+ * @purpose Serve focus operations; complete_focus counts archived-but-incomplete linked todos as closed.
+ */
 export async function handleFocusTool(name,args={},workflowState,options={}) {
  try {
   // A task handed over to another machine must not be silently worked on here.
@@ -207,16 +211,16 @@ export async function handleFocusTool(name,args={},workflowState,options={}) {
    if(local?.taskDescription&&local.currentPhase!=='idle'&&(!local.focus?.id||Number(local.focus.id)===Number(args.focusId)))throw fail('FOCUS_WORKFLOW_OPEN','Complete the active workflow task before closing its focus.');
    const tasks=await linkedTasks(ctx,args.focusId);
    if(!tasks.length)throw fail('FOCUS_NO_LINKED_TASKS','Link and complete actual work before closing this focus.');
-   if(tasks.some(t=>!t.is_completed))throw fail('FOCUS_OPEN_TASKS','Linked tasks are still open; finish them before closing the focus.');
+   if(tasks.some(t=>!t.is_completed&&!t.archived))throw fail('FOCUS_OPEN_TASKS','Linked tasks are still open; finish them before closing the focus.');
    selected(await activeFoci(ctx),args.focusId);
    const rechecked=await linkedTasks(ctx,args.focusId);
-   if(rechecked.length!==tasks.length||rechecked.some(t=>!t.is_completed))throw fail('FOCUS_TASKS_CHANGED','Focus tasks changed during completion checks.');
+   if(rechecked.length!==tasks.length||rechecked.some(t=>!t.is_completed&&!t.archived))throw fail('FOCUS_TASKS_CHANGED','Focus tasks changed during completion checks.');
    const closed=await ctx.client.request('POST','/focus/'+args.focusId+'/complete',{reason:evidence});
    if(closed.success===false||Number(closed.data?.id)!==args.focusId||Number(closed.data?.user_id)!==ctx.owner.id||typeof closed.data?.completed_at!=='string'||!Number.isFinite(Date.parse(closed.data.completed_at)))throw fail('FOCUS_COMPLETION_UNVERIFIED','Focus completion was not accepted with a verified completed record.');
    const remaining=await activeFoci(ctx);
    if(remaining.some(item=>Number(item.id)===Number(args.focusId)))throw fail('FOCUS_COMPLETION_UNVERIFIED','The focus still appears active after completion.');
    const after=await linkedTasks(ctx,args.focusId);
-   if(after.some(t=>!t.is_completed)||after.length!==rechecked.length)throw fail('FOCUS_COMPLETION_CONFLICT','Focus completion raced with task changes. Inspect the records before setting another focus.');
+   if(after.some(t=>!t.is_completed&&!t.archived)||after.length!==rechecked.length)throw fail('FOCUS_COMPLETION_CONFLICT','Focus completion raced with task changes. Inspect the records before setting another focus.');
    return result({owner:ctx.owner,focusId:args.focusId,completed:true,linkedTaskIds:after.map(t=>t.id),evidence,nextAction:'Set the next focus only after reviewing this recorded outcome.'});
   }
   throw fail('FOCUS_UNKNOWN_TOOL','Unknown focus operation.');

@@ -31,3 +31,37 @@ test('malformed sessions are ignored instead of marking a device live', () => {
 
   assert.equal(activeMachinesFromMonitor(payload, now).size, 0);
 });
+
+test('a fresh live row counts even when its reaper lease is IDLE', () => {
+  // 14 December 2026: the busy machine's row carried reaper IDLE while state
+  // was live; the old ACTIVE-only gate reported "(none)" and skipped it.
+  const now = Date.parse('2026-12-14T23:00:00.000Z');
+  const payload = {
+    sessions: [
+      {
+        machine: 'HELLOWORLD',
+        reaper_state: 'IDLE',
+        state: 'live',
+        updated_at: '2026-12-14T22:59:00.000Z',
+      },
+    ],
+  };
+
+  assert.deepEqual([...activeMachinesFromMonitor(payload, now)], ['HELLOWORLD']);
+});
+
+test('a stale live row does not count', () => {
+  const now = Date.parse('2026-12-14T23:00:00.000Z');
+  const payload = {
+    sessions: [
+      {
+        machine: 'MMCH',
+        reaper_state: 'IDLE',
+        state: 'live',
+        updated_at: '2026-12-14T22:00:00.000Z',
+      },
+    ],
+  };
+
+  assert.equal(activeMachinesFromMonitor(payload, now).size, 0);
+});

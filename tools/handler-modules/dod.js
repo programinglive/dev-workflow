@@ -1,4 +1,8 @@
 /**
+ * @zettly-code DWF-DOD-RELEASE-001
+ * @purpose Model definition-of-done items that can only be proven after a release, and keep pre-commit gates separate from close-out gates.
+ */
+/**
  * Aturan Definition of Done, sebagai fungsi murni.
  *
  * Semua di sini sengaja tanpa MCP dan tanpa filesystem: aturan "kapan sebuah
@@ -25,29 +29,35 @@ const STATUSES = new Set(["open", "done", "waived"]);
 /** Peringkat status untuk penggabungan antar-proses: makin tinggi makin kuat. */
 const STATUS_RANK = { open: 0, waived: 1, done: 2 };
 
+/**
+ * The only deferral stage supported for items that cannot be proven before a
+ * commit. The value is stored verbatim so existing state files stay valid.
+ */
+export const RELEASE_DEFERRAL = "release";
+
 function clampText(value, limit = MAX_TEXT) {
   const text = String(value ?? "").trim();
   return text.length > limit ? text.slice(0, limit) : text;
 }
 
 /**
- * Validasi daftar teks DoD yang datang dari agen.
+ * Validate the DoD entries supplied by an agent.
  *
- * Dipakai `start_task` dan `set_definition_of_done`. Menolak dengan pesan yang
- * menyebut aturannya, bukan sekadar "invalid input", karena agen yang ditolak
- * harus tahu persis apa yang harus diperbaiki.
+ * Accepts plain strings and `{ text, deferredUntil }` objects. An item without
+ * `deferredUntil` still means "prove before commit", so existing state files and
+ * callers keep their original meaning.
  */
-export function validateItemTexts(texts) {
-  if (!Array.isArray(texts)) {
+export function normalizeDodEntries(value) {
+  if (!Array.isArray(value)) {
     return {
       ok: false,
       error:
-        "definitionOfDone harus berupa daftar teks, satu kondisi per item, " +
-        'contoh: ["build lulus", "halaman login terverifikasi"].',
+        "definitionOfDone must be a list of strings or { text, deferredUntil } objects, " +
+        'one condition per item, for example: ["build passes", { "text": "tag is live", "deferredUntil": "release" }].',
     };
   }
 
-  if (texts.length === 0) {
+  if (value.length === 0) {
     return {
       ok: false,
       error:
@@ -56,18 +66,20 @@ export function validateItemTexts(texts) {
     };
   }
 
-  if (texts.length > MAX_ITEMS) {
+  if (value.length > MAX_ITEMS) {
     return {
       ok: false,
-      error: `definitionOfDone maksimal ${MAX_ITEMS} item; dikirim ${texts.length}. Gabungkan kondisi yang sejenis.`,
+      error: `definitionOfDone maksimal ${MAX_ITEMS} item; dikirim ${value.length}. Gabungkan kondisi yang sejenis.`,
     };
   }
 
-  const items = [];
+  const entries = [];
   const seen = new Map();
 
-  for (const [index, raw] of texts.entries()) {
-    const text = clampText(raw);
+  for (const [index, raw] of value.entries()) {
+    const isObject = raw !== null && typeof raw === "object" && !Array.isArray(raw);
+    const rawText = isObject ? raw.text : raw;
+    const text = clampText(rawText);
 
     if (text === "") {
       return { ok: false, error: `Item DoD ke-${index + 1} kosong. Setiap item harus berisi kondisi yang bisa dibuktikan.` };
@@ -80,25 +92,50 @@ export function validateItemTexts(texts) {
       };
     }
 
-    if (String(raw ?? "").trim().length > MAX_TEXT) {
+    if (String(rawText ?? "").trim().length > MAX_TEXT) {
       return {
         ok: false,
         error: `Item DoD ke-${index + 1} lebih dari ${MAX_TEXT} karakter. Ringkas jadi satu kondisi.`,
       };
     }
 
+    let deferredUntil = null;
+    if (isObject && raw.deferredUntil !== undefined && raw.deferredUntil !== null) {
+      if (raw.deferredUntil !== RELEASE_DEFERRAL) {
+        return {
+          ok: false,
+          error:
+            `Item DoD "${text}": deferredUntil only accepts "${RELEASE_DEFERRAL}". ` +
+            `Items without deferredUntil must be proven before commit.`,
+        };
+      }
+      deferredUntil = RELEASE_DEFERRAL;
+    }
+
     const key = text.toLowerCase();
     if (seen.has(key)) {
       return {
         ok: false,
-        error: `Item DoD "${text}" duplikat dengan item ke-${seen.get(key) + 1}. Setiap kondisi hanya boleh muncul sekali.`,
+        error: `Item DoD "${text}" duplikat dengan item ke-${seen.get(key) + 1}. Setiap kondisi hanya boleh muncul sekali.`, // language-allow: existing localized validation message asserted by dod tests
       };
     }
     seen.set(key, index);
-    items.push(text);
+    entries.push({ text, deferredUntil });
   }
 
-  return { ok: true, items };
+  return { ok: true, entries };
+}
+
+/**
+ * Compatibility wrapper for callers that only need the texts.
+ *
+ * `normalizeDodEntries` stays the single source of the rules; this function must
+ * not carry its own validation, because two copies eventually disagree.
+ */
+export function validateItemTexts(texts) {
+  const result = normalizeDodEntries(texts);
+  if (!result.ok) return result;
+  return { ok: true, items: result.entries.map((entry) => entry.text) };
 }
 
 /**
@@ -142,6 +179,7 @@ export function normalizeItems(raw) {
       status,
       evidence: status === "done" ? clampText(source.evidence, MAX_EVIDENCE) : "",
       waivedReason: status === "waived" ? clampText(source.waivedReason, MAX_EVIDENCE) : "",
+      deferredUntil: source.deferredUntil === RELEASE_DEFERRAL ? RELEASE_DEFERRAL : null,
       revision,
       updatedAt: typeof source.updatedAt === "string" ? source.updatedAt : "",
     });
@@ -231,6 +269,25 @@ export function openItems(items, revision) {
   return (Array.isArray(items) ? items : []).filter((item) => !isSatisfied(item, revision));
 }
 
+/**
+ * Items whose proof stage is after the release.
+ *
+ * A condition such as "the production tag is verified" cannot be proven before
+ * the commit that creates the tag. Pre-commit gates must ignore it, but
+ * `complete_task` still counts it until a deployment records the evidence.
+ */
+export function isDeferred(item) {
+  return item?.deferredUntil === RELEASE_DEFERRAL;
+}
+
+export function openDeferredItems(items, revision) {
+  return openItems(items, revision).filter(isDeferred);
+}
+
+export function openItemsBeforeCommit(items, revision) {
+  return openItems(items, revision).filter((item) => !isDeferred(item));
+}
+
 export function summarize(items, revision) {
   const list = Array.isArray(items) ? items : [];
   const waivedReasons = [];
@@ -265,7 +322,11 @@ export function summarize(items, revision) {
 export function renderOutstanding(items, revision) {
   return openItems(items, revision)
     .map((item) => {
-      const state = item.status === "done" ? "bukti basi, perlu konfirmasi ulang" : "terbuka";
+      const state = item.status === "done"
+        ? "bukti basi, perlu konfirmasi ulang"
+        : isDeferred(item)
+          ? "menunggu rilis"
+          : "terbuka";
       return `- ${item.id} [${state}]: ${item.text}`;
     })
     .join("\n");
@@ -284,6 +345,9 @@ export function renderChecklist(items, revision) {  const list = Array.isArray(i
       }
       if (item.status === "done") {
         return `- [x] ${text} — bukti: ${item.evidence}`;
+      }
+      if (isDeferred(item)) {
+        return `- [ ] ${text} — menunggu rilis`;
       }
       return `- [ ] ${text}`;
     })
@@ -322,7 +386,14 @@ export function mergeDefinitionOfDone(memoryItems, diskItems) {
     if (!item?.id) continue;
     seen.add(item.id);
     const fromDisk = diskById.get(item.id);
-    merged.push(fromDisk ? stronger(item, fromDisk) : item);
+    const chosen = fromDisk ? stronger(item, fromDisk) : item;
+    // A deferral is a stage decision, not evidence: losing it because the other
+    // process wrote its item first would silently turn a post-release condition
+    // into a pre-commit one.
+    const deferredUntil = item.deferredUntil === RELEASE_DEFERRAL || fromDisk?.deferredUntil === RELEASE_DEFERRAL
+      ? RELEASE_DEFERRAL
+      : chosen.deferredUntil;
+    merged.push(chosen.deferredUntil === deferredUntil ? chosen : { ...chosen, deferredUntil });
   }
 
   for (const item of disk) {

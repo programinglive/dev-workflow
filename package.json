@@ -1,6 +1,6 @@
 {
   "name": "@programinglive/dev-workflow",
-  "version": "3.4.0",
+  "version": "4.1.7",
   "description": "MCP server to enforce development workflow discipline",
   "homepage": "https://devworkflow.programinglive.com/",
   "mcpName": "io.github.programinglive/dev-workflow",
@@ -26,7 +26,7 @@
     "setup": "node scripts/setup-stack.js",
     "test": "node --no-deprecation --import ./tests/setup-env.js --test --test-concurrency=1",
     "test:db": "node --no-deprecation --import ./tests/setup-env.js --test tests/monitor-share-db.test.js tests/monitor-upsert-behavior.test.js",
-    "test:security": "node --no-deprecation --test tests/security*.test.js",
+    "test:security": "node --no-deprecation --import ./tests/setup-env.js --test tests/security*.test.js",
     "security:audit": "node index.js call security_audit",
     "lint": "node scripts/lint.mjs",
     "toolchain:doctor": "node scripts/toolchain-doctor.mjs",
@@ -62,7 +62,7 @@
     "@modelcontextprotocol/sdk": "^1.0.0",
     "better-sqlite3": "^12.11.1",
     "dotenv": "^18.0.10",
-    "mysql2": "^3.15.3",
+    "mysql2": "^3.26.6",
     "pg": "^8.23.1"
   },
   "publishConfig": {
@@ -72,21 +72,24 @@
     "tar": "7.5.22"
   },
   "devDependencies": {
-    "@commitlint/cli": "^21.2.4",
+    "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.2.4",
-    "@programinglive/commiter": "^1.5.1",
-    "@types/node": "^26.6.6",
-    "autoprefixer": "^10.6.2",
+    "@programinglive/commiter": "^1.6.2",
+    "@types/node": "^26.6.12",
+    "autoprefixer": "^10.7.1",
     "cross-env": "^10.1.0",
     "husky": "^9.1.7",
-    "postcss": "^8.5.32",
+    "postcss": "^8.5.34",
     "standard-version": "^9.5.0",
     "supertest": "^7.3.2",
     "typescript": "^5.9.3",
-    "vite": "^8.3.8"
+    "vite": "^8.4.2"
   },
   "standard-version": {
     "releaseCommitMessageFormat": "chore(release): {{currentTag}} 🚀",
+    "scripts": {
+      "postbump": "node scripts/sync-release-metadata.mjs"
+    },
     "types": [
       {
         "type": "feat",
@@ -136,7 +139,14 @@
   },
   "commiter": {
     "release": {
-      "branch": "main"
+      "branch": "main",
+      "additionalFiles": [
+        "server.json",
+        "index.js",
+        "web/lib/catalog.generated.ts",
+        "web/lib/version.generated.ts",
+        "web/lib/how-to-use-data.ts"
+      ]
     }
   }
 }

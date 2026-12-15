@@ -103,9 +103,9 @@ test("Milestone M7: Android APK Release Workflow & Verification", async (t) => {
     assert.equal(parsedEmpty.xiaomiPad6Detected, false);
   });
 
-  await t.test("Commiter v2 (^1.5.1) and DW Android Companion source icon & splash assets are configured", () => {
+  await t.test("Commiter v2 (^1.6.2) and DW Android Companion source icon & splash assets are configured", () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, "package.json"), "utf8"));
-    assert.equal(pkg.devDependencies["@programinglive/commiter"], "^1.5.1");
+    assert.equal(pkg.devDependencies["@programinglive/commiter"], "^1.6.2");
     assert.equal(pkg.scripts.release, "commiter release");
     assert.equal(pkg.commiter?.release?.branch, "main");
 

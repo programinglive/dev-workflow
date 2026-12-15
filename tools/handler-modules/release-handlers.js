@@ -1,10 +1,31 @@
+/**
+ * @zettly-code DWF-DOD-RELEASE-002
+ * @purpose Prove release-deferred definition-of-done items from a recorded deployment instead of forcing a waiver or hand-written evidence.
+ */
 import { textResponse, isReleaseSatisfied, resetToCommitIfWorkingChanges, summarizeHistory } from "./shared.js";
+import { MAX_EVIDENCE, openDeferredItems } from "./dod.js";
+import { advancePlanStepsForGate } from "./plan.js";
 import { resolveProjectDir, setActiveProjectDir, getActiveProjectDir } from "../../exec.js";
 import { assertMutationRepository } from "./commit-handlers.js";
 import { assertPreflightScope } from "../../preflight.js";
 import { captureRepositoryIdentity, parseRemoteIdentity } from "../../repository-identity.js";
 import { acquireReleaseLock, releaseReleaseLock, readReleaseLock } from "../release-lock.js";
 import { checkActivePipelinesBeforeRelease } from "../pipeline-guard.js";
+
+/**
+ * @zettly-code DWF-RELEASE-ENV-001
+ * @purpose Keep device-level optional config out of the release command, so the internal test run uses repository defaults.
+ * @bug-fix perform_release inherited device-level DEVWF config into npm test, so release verification depended on the operator's machine.
+ * @root-cause exec(finalCommand) ran without an env override, and the MCP process carries DEVWF_MCP_INDEX_CONFIG from the client configuration.
+ * @fix Pass releaseEnvironmentForVerification() to exec so optional device config is stripped while unrelated variables remain.
+ */
+export function releaseEnvironmentForVerification(env = process.env) {
+  const sanitized = { ...env };
+  for (const key of ["DEVWF_MCP_INDEX_CONFIG", "DEVWF_REPO_SLUG_MAP", "DWF_TEST_CONFIG"]) {
+    delete sanitized[key];
+  }
+  return sanitized;
+}
 
 /**
  * Label repo yang dipakai, untuk ditampilkan di laporan.
@@ -298,6 +319,26 @@ export async function handleRecordDeployment(args, context) {
     },
     recordedAt: new Date().toISOString(),
   };
+
+  // Release-deferred DoD items now have objective evidence: the tag that is
+  // actually live. Without this step an agent has to copy deployment evidence by
+  // hand, and the item almost always ends up waived instead.
+  const deferredItems = openDeferredItems(
+    workflowState.state.definitionOfDone || [],
+    workflowState.state.dodRevision,
+  );
+  const deploymentEvidence = `Deployment ${tag} (commit ${tagSha.slice(0, 12) || "unknown"}, pipeline ${pipelineId}) live on ${sites.join(", ")} [${environment}]`.slice(
+    0,
+    MAX_EVIDENCE,
+  );
+  for (const item of deferredItems) {
+    item.status = "done";
+    item.evidence = deploymentEvidence;
+    item.waivedReason = "";
+    item.revision = Number(workflowState.state.dodRevision) || 0;
+    item.updatedAt = new Date().toISOString();
+  }
+
   await workflowState.save();
 
   return textResponse(
@@ -308,8 +349,11 @@ export async function handleRecordDeployment(args, context) {
       `Pipeline: ${pipelineId}\n` +
       `Sites: ${sites.join(", ")}\n` +
       `Tag contains HEAD: yes\n` +
-      `Evidence: attested by the caller, not verified against a deployment system\n\n` +
-      `Next: run 'complete_task'.`
+      `Evidence: attested by the caller, not verified against a deployment system\n` +
+      (deferredItems.length > 0
+        ? `Deferred DoD proven: ${deferredItems.map((item) => item.id).join(", ")}\n`
+        : "") +
+      `\nNext: run 'complete_task'.`
   );
 }
 
@@ -776,6 +820,7 @@ export async function handlePerformRelease(args, context) {
         : "(existing release commit on HEAD)");
 
     workflowState.state.released = true;
+    advancePlanStepsForGate(workflowState, "release");
     if (resolvedVersion) {
       workflowState.state.releaseVersion = resolvedVersion;
     }
@@ -853,7 +898,7 @@ export async function handlePerformRelease(args, context) {
   const tagBefore = await safeExecStdout(exec, "git describe --tags --abbrev=0");
 
   try {
-    await exec(finalCommand);
+    await exec(finalCommand, { env: releaseEnvironmentForVerification() });
   } catch (error) {
     return textResponse(
       `❌ Release command failed:\n\n${error.stderr || error.stdout || error.message}`

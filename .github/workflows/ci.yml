@@ -60,9 +60,11 @@ jobs:
       web-dir: web
 
   test-macos:
-    # macOS leg on the self-hosted Mac runner (devwf-mac), registered 2026-12-03.
+    # macOS leg. It used to target the self-hosted Mac (devwf-mac), which is a
+    # laptop that sleeps, so runs queued or died mid-job. It now runs on a hosted
+    # macOS image, which keeps the leg deterministic.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, macOS, devwf-mac]
+    runs-on: macos-latest
     timeout-minutes: 45
     env:
       TMPDIR: /tmp
@@ -70,9 +72,9 @@ jobs:
       DEVWF_ALLOW_UNVERIFIED_MUTEX: "1"
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Node
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
           cache: ""
@@ -94,15 +96,19 @@ jobs:
         run: npm run ci:build
 
   test-windows:
-    # Windows leg on the self-hosted MMCH runner (devwf-windows), registered 2026-12-03.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, Windows, devwf-windows]
-    timeout-minutes: 40
+    # Windows leg on a hosted image. It used to target the self-hosted MMCH
+    # runner (devwf-windows), which is offline and must not be used for builds,
+    # so every run stayed queued forever. The suite is Windows-green now:
+    # project discovery stops at the home directory instead of collapsing
+    # temporary work directories into one bucket, and the secret scanner no
+    # longer treats a short runtime value as matching ordinary schema keys.
+    runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Node
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
           cache: ""
@@ -122,9 +128,9 @@ jobs:
     timeout-minutes: 25
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Node
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
           cache: ""
@@ -136,7 +142,7 @@ jobs:
           node --no-deprecation --import ./tests/setup-env.js \
             --test --experimental-test-coverage 2>&1 | tee coverage.txt
       - name: Keep the coverage table
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-report
           path: coverage.txt
@@ -149,9 +155,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Node
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"
           cache: ""

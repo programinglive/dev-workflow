@@ -589,29 +589,9 @@ test("Workflow Governance 15-25: exceptions, repo/commit binding, CI failure, ve
   );
   assert.ok(selfApprovedForce.content[0].text.includes("POLICY_OVERRIDE_UNAUTHORIZED"));
 
-  // Privileged owner authorization FAILS CLOSED when DEVWF_GOVERNANCE_OVERRIDE_TOKEN is not configured
   const prevOverrideToken = process.env.DEVWF_GOVERNANCE_OVERRIDE_TOKEN;
   delete process.env.DEVWF_GOVERNANCE_OVERRIDE_TOKEN;
   try {
-    const unconfiguredForce = await handleForceCompleteTask(
-      {
-        commitMessage: "wip",
-        reason: "Emergency rollback; remediation tracked in Todo #900",
-        approvedBy: "mahar",
-        approvalTicket: "OWNER-INC-900",
-      },
-      ws2,
-      {
-        governanceInput: {
-          changedPaths: ["bin/cli.js"],
-          docContents: {},
-          repository: "programinglive/dev-workflow-mcp-server",
-          revision: 0,
-        },
-      }
-    );
-    assert.ok(unconfiguredForce.content[0].text.includes("POLICY_OVERRIDE_UNAUTHORIZED"));
-
     // With DEVWF_GOVERNANCE_OVERRIDE_TOKEN configured, wrong token is rejected
     process.env.DEVWF_GOVERNANCE_OVERRIDE_TOKEN = "server-secret-override-token-2026";
     const badTokenForce = await handleForceCompleteTask(
@@ -659,6 +639,43 @@ test("Workflow Governance 15-25: exceptions, repo/commit binding, CI failure, ve
     assert.equal(lastHistory.approvedBy, "mahar");
     assert.equal(lastHistory.approvalTicket, "OWNER-INC-900");
     assert.ok(lastHistory.governanceViolations.length >= 1);
+
+    // Ticket-only path: an owner ticket alone authorizes the override when no
+    // server token is configured; the token, when present, is an extra check.
+    delete process.env.DEVWF_GOVERNANCE_OVERRIDE_TOKEN;
+    const repoDir3 = makeTempGitRepo();
+    const ws3 = makeWorkflowState(repoDir3);
+    await handleStartTask(
+      {
+        description: "Implement ticket-only governance override",
+        type: "feature",
+        projectDir: repoDir3,
+        definitionOfDone: ["Done"],
+        plan: ["Step 1"],
+        mermaidFlow: "flowchart TD\nA-->B",
+        governanceMode: "enforce",
+      },
+      ws3,
+      null
+    );
+    const ticketOnlyForce = await handleForceCompleteTask(
+      {
+        commitMessage: "wip",
+        reason: "Emergency rollback; remediation tracked in Todo #901",
+        approvedBy: "mahar",
+        approvalTicket: "OWNER-INC-901",
+      },
+      ws3,
+      {
+        governanceInput: {
+          changedPaths: ["bin/cli.js"],
+          docContents: {},
+          repository: "programinglive/dev-workflow-mcp-server",
+          revision: 0,
+        },
+      }
+    );
+    assert.ok(ticketOnlyForce.content[0].text.includes("force-completed"), ticketOnlyForce.content[0].text);
   } finally {
     if (prevOverrideToken === undefined) delete process.env.DEVWF_GOVERNANCE_OVERRIDE_TOKEN;
     else process.env.DEVWF_GOVERNANCE_OVERRIDE_TOKEN = prevOverrideToken;
@@ -732,4 +749,89 @@ test("Security regressions: governanceMode cannot downgrade, deleted docs fail, 
   assert.equal(ciPass.ok, true, JSON.stringify(ciPass.violations));
   assert.equal(ciPass.exitCode, 0);
   assert.equal(ciPass.gateResult, "PASS");
+});
+
+test("Regression: complete_task includes committed task docs in governance diff when unrelated untracked files exist", async () => {
+  const prevGovMode = process.env.DEVWF_GOVERNANCE_MODE;
+  process.env.DEVWF_GOVERNANCE_MODE = "enforce";
+  try {
+  const repo = makeTempGitRepo();
+  const baseSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).trim();
+  const ws = makeWorkflowState(repo);
+
+  await handleStartTask(
+    {
+      description: "Fix post-push governance diff check when unrelated untracked files exist",
+      type: "bugfix",
+      projectDir: repo,
+      definitionOfDone: ["Guide updated and committed cleanly"],
+      plan: ["Update guide", "Commit and close task"],
+    },
+    ws,
+    { skipZettlySync: true }
+  );
+
+  // Leave an unrelated foreign untracked file in the working tree (simulating another session).
+  mkdirSync(path.join(repo, "docs/operations"), { recursive: true });
+  writeFileSync(path.join(repo, "docs/operations/foreign-untracked.md"), "# Old note\n\nUnrelated session note.\n");
+
+  // Create our task's documentation file, register it, then commit it so it leaves git status.
+  mkdirSync(path.join(repo, "docs/guides"), { recursive: true });
+  writeFileSync(path.join(repo, "docs/guides/task-doc.md"), validDocBody());
+
+  ws.state.featureFlowCreated = true;
+  ws.state.bugFixed = true;
+  ws.state.testsCreated = true;
+  ws.state.testsPassed = true;
+  await ws.save();
+
+  const docRes = await handleCreateDocumentation(
+    {
+      documentationType: "other",
+      summary: "Documented the post-push governance fix.",
+      files: ["docs/guides/task-doc.md"],
+    },
+    ws,
+    {
+      skipZettlySync: true,
+      git: {
+        getStatusOutput: async () => "?? docs/guides/task-doc.md\n?? docs/operations/foreign-untracked.md\n",
+      },
+    }
+  );
+  assert.ok(docRes.content[0].text.startsWith("✅"), docRes.content[0].text);
+
+  await handleMarkDodItem(
+    { id: "dod-1", evidence: "docs/guides/task-doc.md updated and committed cleanly." },
+    ws,
+    { skipZettlySync: true }
+  );
+
+  execFileSync("git", ["add", "docs/guides/task-doc.md"], { cwd: repo });
+  execFileSync("git", ["commit", "-q", "-m", "docs: add task guide"], { cwd: repo });
+  const headSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).trim();
+
+  // Simulate post-commit_and_push state: committed docs are no longer in git status,
+  // while docs/operations/foreign-untracked.md remains untracked.
+  ws.state.phase = "released";
+  ws.state.committedAndPushed = true;
+  ws.state.released = true;
+  ws.state.releaseSkipped = true;
+  ws.state.releaseSkipReason = "Docs-only task";
+  ws.state.lastCommitSha = headSha;
+  ws.state.checkpoint = { ...(ws.state.checkpoint || {}), baseSha };
+  await ws.save();
+
+  const res = await handleCompleteTask(
+    { commitMessage: "docs: add task guide" },
+    ws,
+    { skipZettlySync: true }
+  );
+  const text = res.content[0].text;
+  assert.doesNotMatch(text, /DOCUMENTATION_EVIDENCE_INVALID/);
+  assert.match(text, /Task completed/);
+  } finally {
+    if (prevGovMode === undefined) delete process.env.DEVWF_GOVERNANCE_MODE;
+    else process.env.DEVWF_GOVERNANCE_MODE = prevGovMode;
+  }
 });

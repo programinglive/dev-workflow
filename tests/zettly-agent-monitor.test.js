@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import { evaluate } from '../scripts/zettly-agent-monitor.mjs';
 
@@ -30,4 +32,11 @@ test('recent restart and oversized queue are reported together', () => {
   assert.equal(verdict.healthy, false);
   assert.ok(verdict.reasons.includes('recent_worker_restart'));
   assert.ok(verdict.reasons.includes('queue_above_cap'));
+});
+
+test('watchdog guide clearly records that zettly-coding-agent-1 is retired/paused', () => {
+  const guidePath = path.resolve(import.meta.dirname, '../docs/guides/coding-agent-vm-watchdog.md');
+  const contents = fs.readFileSync(guidePath, 'utf8');
+  assert.match(contents, /Retired \/ Paused since 2026-12-10/);
+  assert.match(contents, /permanently deleted/i);
 });

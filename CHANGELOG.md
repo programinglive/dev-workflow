@@ -2,6 +2,203 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [4.1.7](https://github.com/programinglive/dev-workflow/compare/v4.1.6...v4.1.7) (2026-12-14)
+
+
+### ✨ Features
+
+* **agent:** batch 6 - includeOwn schema, monitor deploy script, kerja idle split ([dae5578](https://github.com/programinglive/dev-workflow/commit/dae55787677b715872b4926cccaee6df77e1e6ef))
+* **agent:** batch 7 - gates check off matching plan steps ([91ae598](https://github.com/programinglive/dev-workflow/commit/91ae5982c065c7ef65a3a15678d32748db3f0cef))
+
+
+### 🧹 Chores
+
+* **repo:** ignore local .dev-workflow artifacts (chat packs, state mirrors) ([c11c823](https://github.com/programinglive/dev-workflow/commit/c11c823b8b61105f8603fa7c51261aa1f0aceb0d))
+
+### [4.1.6](https://github.com/programinglive/dev-workflow/compare/v4.1.5...v4.1.6) (2026-12-14)
+
+
+### ✨ Features
+
+* **agent:** batch 5 hardening - claim guard, liveness fix, commitlint docs ([455d96d](https://github.com/programinglive/dev-workflow/commit/455d96dc2947d89944f7cbefdb1b00317954e0e7))
+* **monitor:** kerja tab - what/where/blocker/percent on browser and Android ([8464a0e](https://github.com/programinglive/dev-workflow/commit/8464a0e7ee69ddb9e83a8f7412836783523a0f23))
+
+### [4.1.5](https://github.com/programinglive/dev-workflow/compare/v4.1.4...v4.1.5) (2026-12-14)
+
+
+### 📝 Documentation
+
+* **rules:** runner fleet overflow semantics (Mac + MMCH bw-tools overflow runners) ([f31d2d4](https://github.com/programinglive/dev-workflow/commit/f31d2d473f74d8c72d1e76e32fa849b745778072))
+
+### [4.1.4](https://github.com/programinglive/dev-workflow/compare/v4.1.3...v4.1.4) (2026-12-14)
+
+
+### 📝 Documentation
+
+* **readme:** document ticket-only governance override and mutex auto re-acquire ([293b992](https://github.com/programinglive/dev-workflow/commit/293b992486847f2bd9c9786ed275405966dad014))
+
+
+### ✨ Features
+
+* **agent:** batch 4 hardening - todo cancel, waiver consistency, CLI root, liveness, retry ([77c310f](https://github.com/programinglive/dev-workflow/commit/77c310f2e4cf927fbd4c9f7ff994fbc5984e632b))
+
+### [4.1.3](https://github.com/programinglive/dev-workflow/compare/v4.1.2...v4.1.3) (2026-12-14)
+
+
+### 📝 Documentation
+
+* **readme:** document agent-support ergonomics (v4.1.x) ([f503c9c](https://github.com/programinglive/dev-workflow/commit/f503c9c0cd2f3c44c91b7b80438735796d128aef))
+* **readme:** document the completion chat pack ([e508851](https://github.com/programinglive/dev-workflow/commit/e5088517d2f9ecbafc80423dbcd28d6f6781b575))
+
+
+### 🐛 Bug Fixes
+
+* **agent:** sync catalogs and counts for release_claim, policy markers ([c826b66](https://github.com/programinglive/dev-workflow/commit/c826b66335d72372939b06354a557f775d4a7f24))
+
+
+### ✨ Features
+
+* **agent:** batch 2 hardening - ownership re-acquire, ticket-only governance override ([00377ab](https://github.com/programinglive/dev-workflow/commit/00377ab49efb8a85f35f84bb5d3880f3970ef424))
+* **agent:** batch 3 hardening - release_claim tool, docs-only test waiver, monitor grouping ([ccd7e61](https://github.com/programinglive/dev-workflow/commit/ccd7e61306aa239916d63af7695d1b82eccfe35d))
+
+
+### 🧹 Chores
+
+* **code:** sidecar records for release-bump index.js and server.json ([eb8431a](https://github.com/programinglive/dev-workflow/commit/eb8431a852e2cbd5fd3d646f3434da31e46b0a2f))
+
+### [4.1.2](https://github.com/programinglive/dev-workflow/compare/v4.1.1...v4.1.2) (2026-12-14)
+
+
+### 🧹 Chores
+
+* **code:** add zettly-code annotations for hardening batch 1 functions ([d410976](https://github.com/programinglive/dev-workflow/commit/d410976514cc2f6d98b1c7fcd9b6f0662e118fa9))
+
+### [4.1.1](https://github.com/programinglive/dev-workflow/compare/v4.1.0...v4.1.1) (2026-12-14)
+
+
+### ✨ Features
+
+* **workflow:** agent-support hardening batch 1 ([748c368](https://github.com/programinglive/dev-workflow/commit/748c368f28664f7c73b344afeda92d60e5338252))
+
+## [4.1.0](https://github.com/programinglive/dev-workflow/compare/v4.0.5...v4.1.0) (2026-12-14)
+
+
+### 📝 Documentation
+
+* **operations:** record how the MCP reaches Sentry ([#164](https://github.com/programinglive/dev-workflow/issues/164)) ([e97430d](https://github.com/programinglive/dev-workflow/commit/e97430d17bfd4521508ee1a16dc41827c0f2ece8))
+
+
+### 🧹 Chores
+
+* **deps)(deps:** bump the minor-and-patch group across 1 directory with 7 updates ([#168](https://github.com/programinglive/dev-workflow/issues/168)) ([735abb3](https://github.com/programinglive/dev-workflow/commit/735abb3d274109ebda670795d7844ec8b2a1cf95))
+* **web-deps)(deps:** bump the minor-and-patch group across 1 directory with 9 updates ([#159](https://github.com/programinglive/dev-workflow/issues/159)) ([014e90c](https://github.com/programinglive/dev-workflow/commit/014e90cb43e4fdaa3b9b3210ef5b591405fca579))
+
+
+### ✨ Features
+
+* **workflow:** enforce function-level zettly-code gate and auto-publish AI Chat Pack ([#170](https://github.com/programinglive/dev-workflow/issues/170)) ([5f51572](https://github.com/programinglive/dev-workflow/commit/5f51572e02ebcc38de9541ecca1e76b224481f6a))
+
+### [4.0.5](https://github.com/programinglive/dev-workflow/compare/v4.0.4...v4.0.5) (2026-12-13)
+
+
+### 🐛 Bug Fixes
+
+* **release:** isolate release command from device config ([a1a5c2a](https://github.com/programinglive/dev-workflow/commit/a1a5c2a0bb905c4d8d9698d8aadb4681bbe42f0a))
+
+### [4.0.4](https://github.com/programinglive/dev-workflow/compare/v4.0.3...v4.0.4) (2026-12-13)
+
+
+### 📝 Documentation
+
+* **release:** record the first automated release ([b333fca](https://github.com/programinglive/dev-workflow/commit/b333fcaba10df6069e98398d2e0f2345c8e0c8d4))
+
+
+### ✨ Features
+
+* **dod:** defer release-only conditions until deployment ([7249e90](https://github.com/programinglive/dev-workflow/commit/7249e90e43029acfd182f78c0ae091750aefc03c))
+
+### [4.0.3](https://github.com/programinglive/dev-workflow/compare/v4.0.2...v4.0.3) (2026-12-11)
+
+
+### ✨ Features
+
+* **release:** sync every versioned artifact on bump ([218305b](https://github.com/programinglive/dev-workflow/commit/218305bf02c88afaa2c8d958110e21c0317a9255))
+
+## 4.0.2 (2026-12-11)
+
+### Fixes
+
+* **governance:** scope the documentation gate to task-owned paths, so sibling-session commits and pre-existing dirty files no longer trigger DOCUMENTATION_EVIDENCE_INVALID on a clean task tree.
+* **tests:** isolate the suite project from the live worktree mutex, so `npm test` passes next to an active MCP session on Windows.
+
+## 4.0.1 (2026-12-08)
+
+### Fixes
+
+* **ci:** align the GitHub Release documentation gate with the 55-tool registry shipped in 4.0.0, so tag builds publish the package and create the GitHub release without a false tool-count drift.
+
+## 4.0.0 (2026-12-08)
+
+**BREAKING for the default tool profile:** a session without
+`DEVWF_TOOL_PROFILE` and without a recorded profile now starts in `core`
+instead of `full`. Nothing about the gates changes; the smaller profile simply
+does not advertise the optional escape hatches.
+
+### Migration
+
+* **Restore the previous surface:** set `DEVWF_TOOL_PROFILE=full`, or run
+  `devwf setup --profile full`. An unrecognised value now falls back to `core`,
+  so a typo can only expose less than intended.
+* **Add only what you need:** `DEVWF_TOOL_GROUPS=sentry` (or any comma-separated
+  group list) adds groups to the active preset for one shell. Groups are
+  `lifecycle`, `audit`, `code-memory`, `release`, `handoff`, `monitor`,
+  `zettly` and `sentry`; `core`, `standard` and `full` are preset compositions.
+* **Rename mapping:** the old single-purpose names still work in `tools/call`
+  but are hidden from `tools/list` and print a deprecation warning:
+
+  | Removed from `tools/list` | Replace with |
+  |---|---|
+  | `skip_tests`, `skip_release`, `waive_documentation`, `waive_dod_item` | `waive { gate: "tests" \| "release" \| "documentation" \| "dod" }` |
+  | `get_current_focus`, `set_focus`, `link_task_to_focus`, `complete_focus` | `focus { action: "list" \| "set" \| "link" \| "complete" }` |
+  | `report_build_status`, `build_report`, `build_estimate` | `build { action: "status" \| "report" \| "estimate" }` |
+  | `set_plan`, `mark_plan_step` | `plan { action: "set" \| "mark" }` |
+  | `view_history`, `next_steps`, `project_summary` | `history { view: "history" \| "next_steps" \| "summary" }` |
+
+  Each replacement preserves the original preconditions: `waive` keeps the
+  per-gate checks, `history` keeps the old per-view profile ranking.
+
+### Changes
+
+* **Tool catalog:** 66 registered tools became 55. `core` exposes 17, `standard`
+  30 and `full` 55. The lifecycle from `start_task` to `complete_task` is
+  unchanged in `core`.
+* **Schema size:** parameter descriptions and long enums were shortened on
+  `start_task`, `audit`, `run_full_workflow`, `refine_with_ai`,
+  `restart_handshake` and `site_audit`; long behaviour notes moved to
+  `docs/reference/tool-schemas.md`. Names and parameter semantics are unchanged.
+  The full catalog dropped from 55,376 to 41,654 characters.
+* **README:** "Key Benefits" is five claims without version numbers or tool
+  names; monitor authentication and enforcement scope moved into their own
+  section; the release badge follows the latest tag; counts come from
+  `scripts/sync-readme-counts.mjs`, which also guards version drift across
+  `package.json`, `server.json`, `index.js` and the generated web catalog.
+* **Doctor:** marks the active profile `(default)` when neither the environment
+  variable nor the profile file set it, and prints how to switch.
+
+### Bug Fixes
+
+* **Windows project discovery:** the home directory is now a boundary. A stray
+  `package.json` in `%USERPROFILE%` made every temporary work directory under
+  home resolve to one shared project bucket, so unrelated tasks shared a state
+  file and their locks collided.
+* **Secret scanner false positive:** runtime values shorter than eight
+  characters are no longer matched as opaque credentials, and schema property
+  names are checked only for token shapes. A hosted Windows image exports a
+  four-character database password, which made every state object containing a
+  property named `root` fail with `SECRET_CONTENT_DENIED`.
+* **Windows CI:** the leg runs on a hosted `windows-latest` image as a real gate
+  again after the suite became Windows-green.
+
 ## [3.4.0](https://github.com/programinglive/dev-workflow/compare/v3.3.0...v3.4.0) (2026-12-02)
 
 **BREAKING for the monitor:** mobile routes require a device token, challenge

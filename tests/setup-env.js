@@ -22,7 +22,7 @@
  * menghapus variabel ini sendiri, jadi perilaku aslinya tetap bisa diuji.
  */
 
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -72,3 +72,24 @@ function cleanup() {
 }
 
 process.once("exit", cleanup);
+
+// The suite must not borrow the developer's worktree either. `start_task`
+// resolves a project from the working directory, and on Windows the live MCP
+// process holds the OS kernel mutex for this checkout, so every task start was
+// refused while the suite ran next to an active session. A throwaway Git
+// repository gives each test process its own canonical worktree, so the
+// handlers are exercised without competing for the real repository.
+const { execFileSync } = await import("node:child_process");
+const projectDir = mkdtempSync(path.join(tmpdir(), "dev-workflow-test-project-"));
+execFileSync("git", ["init", "-q"], { cwd: projectDir });
+writeFileSync(path.join(projectDir, "README.md"), "# Isolated test project\n");
+process.env.WORKFLOW_PROJECT_DIR = projectDir;
+
+process.once("exit", () => {
+  try {
+    rmSync(projectDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  } catch {
+    // The directory is disposable and lives in tmpdir.
+  }
+});
+

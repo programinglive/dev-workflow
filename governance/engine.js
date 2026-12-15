@@ -100,6 +100,14 @@ export function resolveInitialGovernance({
   };
 }
 
+/**
+ * @zettly-code DWF-HARDEN-B4-002
+ * @purpose Evaluate the CLI-First and Documentation-as-Code policies for task completion.
+ * @bug-fix complete_task refused DOCUMENTATION_REQUIRED even right after 'waive documentation' passed the ready gate.
+ * @root-cause The governance engine never read state.documentationWaived, so the waiver satisfied check_ready_to_commit but not the completion policy.
+ * @fix A waived documentation gate emits a WAIVED warning instead of a violation; unwaived states keep refusing exactly as before.
+ * @tests tests/hardening-batch4.test.js
+ */
 export function evaluateGovernanceGate({
   state,
   changedPaths = [],
@@ -207,6 +215,14 @@ export function evaluateGovernanceGate({
     if (!exRes.ok) {
       violations.push({ policyId: docPolicyId, code: exRes.code, reason: exRes.reason });
     }
+  } else if (state?.documentationWaived) {
+    // The task-level documentation waiver satisfies this policy. Without this
+    // branch the waive tool and the completion gate disagreed: check_ready
+    // passed the waiver while complete_task was still refused by
+    // DOCUMENTATION_REQUIRED (observed twice on 14 December 2026).
+    warnings.push(
+      `[WAIVED] ${docPolicyId}: the task documentation waiver satisfies this policy (${state?.documentationWaiverReason || "no reason recorded"}).`
+    );
   } else {
     const docRes = validateDocumentationEvidence({
       applicability: classification.documentationApplicability,

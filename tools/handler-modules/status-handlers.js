@@ -5,7 +5,7 @@
 import { textResponse, formatChecklist, isReleaseSatisfied, getContinueGuidance, resetToCommitIfWorkingChanges, loadDocGateInputs } from "./shared.js";
 import { resolveInitialGovernance } from "../../governance/engine.js";
 import { handleCommitAndPush } from "./commit-handlers.js";
-import { openItems, renderChecklist, renderOutstanding, summarize } from "./dod.js";
+import { openItems, openDeferredItems, openItemsBeforeCommit, renderChecklist, renderOutstanding, summarize } from "./dod.js";
 import { evaluateDocGate, isGateSatisfied, formatRelativeAge, renderDocGateFailure } from "./docs.js";
 import { getToolProfile, isToolAllowedInProfile } from "../../src/tool-profiles.js";
 import { existsSync, readFileSync } from "node:fs";
@@ -414,9 +414,12 @@ export async function handleReadyCheck(workflowState, context = {}) {
   // Definition of Done adalah prasyarat, bukan langkah baru: ia tidak pernah
   // memindahkan `currentPhase` sendiri. Ia hanya memutuskan lolos atau tidak.
   const dodItems = Array.isArray(status.definitionOfDone) ? status.definitionOfDone : [];
-  const dod = summarize(dodItems, status.dodRevision);
   const dodRecorded = dodItems.length > 0;
-  const dodSatisfied = dodRecorded && dod.open === 0;
+  // Items whose stage is after the release cannot be proven before the commit
+  // that creates the tag. This gate only requires what can be proven here;
+  // complete_task still requires every item.
+  const deferredOpen = openDeferredItems(dodItems, status.dodRevision);
+  const dodSatisfied = dodRecorded && openItemsBeforeCommit(dodItems, status.dodRevision).length === 0;
 
   // Gerbang dokumentasi membaca working tree, bukan label. Inilah satu-satunya
   // alasan `documentationType: "inline-comments"` tidak lagi cukup untuk
@@ -465,8 +468,13 @@ export async function handleReadyCheck(workflowState, context = {}) {
   await workflowState.save();
 
   if (allDone) {
+    const deferredNote = deferredOpen.length > 0
+      ? `\n\n⏳ Deferred to release (does not block commit): ${deferredOpen
+          .map((item) => `${item.id} (${item.text})`)
+          .join(", ")}.\nProve them with 'record_deployment' after the release tag is live; 'complete_task' stays locked until then.`
+      : "";
     return textResponse(
-      `🎉 ALL CHECKS PASSED!\n\n${checkList}\n\n✅ Next actions:\n1. Run 'commit_and_push' (commits and pushes your changes)\n2. Run 'perform_release' (handles versioning, tags, and final push)\n3. Finish with 'complete_task'\n\nTip: Provide the optional 'branch' argument to 'commit_and_push' to push to a non-default branch.\n\nTask: ${status.taskDescription}`
+      `🎉 ALL CHECKS PASSED!\n\n${checkList}${deferredNote}\n\n✅ Next actions:\n1. Run 'commit_and_push' (commits and pushes your changes)\n2. Run 'perform_release' (handles versioning, tags, and final push)\n3. Finish with 'complete_task'\n\nTip: Provide the optional 'branch' argument to 'commit_and_push' to push to a non-default branch.\n\nTask: ${status.taskDescription}`
     );
   }
 
@@ -653,6 +661,11 @@ export async function handleRerunWorkflow(workflowState) {
   );
 }
 
+/**
+ * @zettly-code DWF-HARDEN-B3-004
+ * @purpose List active monitor sessions; duplicate proc- cards are folded under
+ * their real ses- session so each actual session appears exactly once.
+ */
 export async function handleListActiveSessions(args = {}, context = {}) {
   const env = context.env || process.env;
   const fetchImpl = context.fetchImpl || fetch;
@@ -679,6 +692,32 @@ export async function handleListActiveSessions(args = {}, context = {}) {
       return state === "live" || state === "possibly_stuck" || (phase !== "idle" && state !== "ended");
     });
   }
+
+  // Group duplicate `proc-` process cards under the real `ses-` session that
+  // shares machine + project + task, so the list shows one entry per actual
+  // session instead of one per monitor card. A proc card with no ses- parent
+  // stays visible on its own.
+  const sessionKeyOf = (s) => String(s.session_key || s.sessionKey || "").trim();
+  const isProcCard = (s) => /^proc-/i.test(sessionKeyOf(s));
+  const groupKeyOf = (s) =>
+    `${String(s.machine || "").toLowerCase()}|${String(s.project_name || "").trim()}|${String(s.task || "").trim()}`;
+  const parents = new Map();
+  for (const s of sessions) {
+    if (!isProcCard(s)) parents.set(groupKeyOf(s), s);
+  }
+  const grouped = [];
+  const childrenOf = new Map();
+  for (const s of sessions) {
+    if (isProcCard(s) && parents.has(groupKeyOf(s)) && parents.get(groupKeyOf(s)) !== s) {
+      const parent = parents.get(groupKeyOf(s));
+      const list = childrenOf.get(parent) || [];
+      list.push(s);
+      childrenOf.set(parent, list);
+      continue;
+    }
+    grouped.push(s);
+  }
+  sessions = grouped;
 
   const base = monitorUrl(env);
   const local = localMonitorUrl(env);
@@ -722,6 +761,12 @@ export async function handleListActiveSessions(args = {}, context = {}) {
       `   Task: ${task}\n` +
       `   Fase: ${phase} (${stateLabel})${planText}${dodText}${buildLine}`
     );
+    const kids = childrenOf.get(s) || [];
+    if (kids.length) {
+      lines.push(
+        `   ↳ +${kids.length} kartu proses duplikat digabung ke sesi ini (${kids.map(sessionKeyOf).join(", ")})`, // language-allow: localized monitor session list line
+      );
+    }
   }
 
   return textResponse(lines.join("\n"));

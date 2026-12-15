@@ -80,3 +80,10 @@ mobile-app/
 **/__pycache__/
 *.pyc
 .netlify/
+
+# Local agent worktrees and shell capture logs
+.worktrees/
+*.log
+
+# Local dev-workflow artifacts
+.dev-workflow/

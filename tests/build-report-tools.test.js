@@ -80,8 +80,9 @@ test('build_estimate shows the live range for a running build', async () => {
   assert.match(text, /n=6/);
 });
 
-test('both build tools are registered', () => {
+test('both build actions are exposed on the build tool', () => {
   const names = getToolList().map((tool) => tool.name);
-  assert.ok(names.includes('build_report'));
-  assert.ok(names.includes('build_estimate'));
+  assert.ok(names.includes('build'));
+  assert.equal(names.includes('build_report'), false);
+  assert.equal(names.includes('build_estimate'), false);
 });

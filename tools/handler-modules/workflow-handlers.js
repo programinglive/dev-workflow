@@ -8,7 +8,7 @@ import { sanitize } from '../../security/sanitizer.js';
 import { resolveInitialGovernance, loadPolicies, normalizeRepoSlug } from "../../governance/engine.js";
 import { textResponse, isReleaseSatisfied, isErrorResponse, ensurePrdExists, loadDocGateInputs } from "./shared.js";
 import { getToolProfile, isToolAllowedInProfile } from "../../src/tool-profiles.js";
-import { validateItemTexts } from "./dod.js";
+import { normalizeDodEntries } from "./dod.js";
 import { resolveBaseSha } from "./git-base-sha.js";
 import {
   validatePlanSteps,
@@ -16,6 +16,7 @@ import {
   normalizePlan,
   planProgress,
   renderPlanFull,
+  advancePlanStepsForGate,
 } from "./plan.js";
 import {
   evaluateDocGate,
@@ -62,7 +63,7 @@ import {
 } from "../../repository-identity.js";
 import { runPreflight } from "../../preflight.js";
 import path from "node:path";
-import { assignWorkflowIdentity, validateZettlyTaskArguments } from '../../zettly-workflow.js';
+import { assignWorkflowIdentity, validateZettlyTaskArguments, closeZettlyTask } from '../../zettly-workflow.js';
 import { normalizeTaskContext } from '../../src/task-context.js';
 import { recommendMcpTools, formatMcpRecommendations, formatFullMcpCatalog } from "../../mcp-index.js";
 import { normalizeBuildState, formatBuildStatusBlock } from "../../build-monitor.js";
@@ -71,6 +72,7 @@ import {
   collectActiveSessionClaims,
   findMatchingActiveClaim,
   formatDuplicateClaimRefusal,
+  releaseLocalClaim,
 } from "../../claim-view.js";
 import { fetchActiveSessions, monitorUrl } from "../../monitor.js";
 import os from 'node:os';
@@ -220,12 +222,49 @@ async function captureDirtyAtStart(git) {
 }
 
 /**
-
- * @zettly-code DWF-TASK-CONTEXT-021
-
- * @purpose Serialize task transitions including bounded structured context capture.
-
+ * @zettly-code DWF-HARDEN-B3-003
+ * @purpose Release a stale local session claim so start_task stops refusing the
+ * task without waiting for the 15-minute CLAIM_STALE_MS window.
  */
+export async function handleReleaseClaim(args, workflowState) {
+  const sessionKey = typeof args?.sessionKey === "string" ? args.sessionKey.trim() : "";
+  const taskId = typeof args?.taskId === "string" ? args.taskId.trim() : "";
+  const todoId = Number(args?.todoId) || 0;
+  if (!sessionKey && !taskId && !todoId) {
+    return textResponse(
+      "⚠️ 'release_claim' needs at least one of: 'sessionKey', 'taskId', or 'todoId'. Nothing released.",
+    );
+  }
+  const ownSessionKey =
+    (typeof workflowState?._sessionKey === "function" ? workflowState._sessionKey()?.key : "") ||
+    workflowState?.sessionId ||
+    "";
+  const includeOwn = args?.includeOwn === true;
+  if (sessionKey && sessionKey === ownSessionKey && !includeOwn) {
+    return textResponse(
+      `⚠️ That claim belongs to this session and is live work, not an orphan. Pass 'includeOwn: true' to close it anyway, or target an orphaned claim by its sessionKey/taskId/todoId.`,
+    );
+  }
+  const res = releaseLocalClaim({
+    stateFile: workflowState?.stateFile || "",
+    sessionKey,
+    taskId,
+    todoId,
+    ownSessionKey,
+    allowOwn: includeOwn,
+  });
+  if (!res.released) {
+    const why = res.reason === "no_target" ? "no target given" : "no working local claim matched";
+    return textResponse(
+      `ℹ️ Nothing released (${why}). The claim may already be stale, owned by a remote ` +
+      `session, or the task was never claimed on this machine.`,
+    );
+  }
+  return textResponse(
+    `✅ Claim released: session "${res.sessionKey}" (was phase "${res.previousPhase}", ` +
+    `task "${res.task || "(unnamed)"}"). A new 'start_task' can claim it immediately.`,
+  );
+}
 
 export async function handleStartTask(args, workflowState, git, zettlyOptions = {}) {
   if (workflowState && typeof workflowState.runSerialized === "function") {
@@ -315,12 +354,12 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
   // Validate the DoD BEFORE touching any state. A rejected task must not
   // replace the running task, and must not leave a half-finished
   // state that makes `get_workflow_status` confusing.
-  const dodCheck = validateItemTexts(args.definitionOfDone);
+  const dodCheck = normalizeDodEntries(args.definitionOfDone);
   if (!dodCheck.ok) {
     return textResponse(
       `⚠️ ${dodCheck.error}\n\n` +
         `Contoh pemakaian:\n` +
-        `  definitionOfDone: ["build passes", "login page verified"]\n\n` +
+        `  definitionOfDone: ["build passes", { "text": "release tag is live", "deferredUntil": "release" }]\n\n` +
         `Task NOT started; the previous workflow was not changed.`
     );
   }
@@ -842,9 +881,41 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
           taskDescription: workflowState.state.taskDescription,
           projectDir: workflowState.state.projectDir,
           workflowTaskId: workflowState.state.workflowTaskId,
+          currentPhase: workflowState.state.currentPhase,
           zettly: workflowState.state.zettly,
           taskOrigin: workflowState.state.taskOrigin,
         };
+        // A replaced working task must not leave its Zettly todo open: the
+        // duplicate registration on 14 December 2026 orphaned todo #1679 and
+        // blocked the focus closure until it was patched by hand. Cancel the
+        // previous todo while the old state is still addressable; the outbox
+        // retries on a later flush when the network hiccups.
+        const REPLACED_WORKING_PHASES = new Set([
+          "coding",
+          "testing",
+          "release",
+          "ready_to_complete",
+          "committed",
+        ]);
+        if (
+          previousTaskIdentity.zettly?.todoId &&
+          previousTaskIdentity.workflowTaskId &&
+          REPLACED_WORKING_PHASES.has(String(previousTaskIdentity.currentPhase || ""))
+        ) {
+          try {
+            await closeZettlyTask(
+              workflowState,
+              "cancelled",
+              {
+                reason:
+                  "Replaced by a subsequent start_task in the same session; the work continues under the new task identity.",
+              },
+              { ...zettlyOptions, env },
+            );
+          } catch {
+            // Bookkeeping must never fail start_task.
+          }
+        }
         const remainingPendingFocusCleanup = workflowState.state?.pendingFocusCleanup || null;
         const resetResult = workflowState.reset({ archive: true });
         archivedTask = resetResult.archivedTask;
@@ -854,6 +925,8 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
 
         workflowState.state.currentPhase = "coding";
         workflowState.state.taskStartedAt = new Date().toISOString();
+        workflowState.state.taskCommittedPaths = [];
+        workflowState.state.lastCommitSha = "";
         workflowState.state.classification = classify(args);
         workflowState.state.taskDescription = args.description;
         workflowState.state.machine = String(
@@ -868,14 +941,15 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
         };
         workflowState.state.taskType = args.type;
         workflowState.state.plan = planDerived
-          ? createPlan(dodCheck.items.map((text) => `Complete: ${text}`))
+          ? createPlan(dodCheck.entries.map((entry) => `Complete: ${entry.text}`))
           : createPlan(planCheck.items);
-        workflowState.state.definitionOfDone = dodCheck.items.map((text, index) => ({
+        workflowState.state.definitionOfDone = dodCheck.entries.map((entry, index) => ({
           id: `dod-${index + 1}`,
-          text,
+          text: entry.text,
           status: "open",
           evidence: "",
           waivedReason: "",
+          deferredUntil: entry.deferredUntil,
           revision: 0,
           updatedAt: new Date().toISOString(),
         }));
@@ -1273,6 +1347,7 @@ export async function handleMarkBugFixed(args, workflowState) {
   }
 
   workflowState.state.bugFixed = true;
+  advancePlanStepsForGate(workflowState, "bugfix");
   workflowState.state.testsCreated = false;
   workflowState.state.currentPhase = "testing";
   workflowState.state.testsSkipped = false;
@@ -1310,6 +1385,7 @@ export async function handleCreateFeatureFlow(args, workflowState, zettlyOptions
   workflowState.state.featureFlowCreated = true;
   workflowState.state.mermaidCode = mermaidCode;
   workflowState.state.featureFlowDescription = description;
+  advancePlanStepsForGate(workflowState, "flow");
   workflowState.state.readyCheckCompleted = false;
   await workflowState.save();
   const drawing=await syncZettlyDrawing(workflowState,zettlyOptions);
@@ -1348,6 +1424,7 @@ export async function handleCreateTests(workflowState) {
   workflowState.state.testsCreated = true;
   workflowState.state.testsSkipped = false;
   workflowState.state.testsSkippedReason = "";
+  advancePlanStepsForGate(workflowState, "tests");
   workflowState.state.readyCheckCompleted = false;
   workflowState.state.released = false;
   workflowState.state.releaseSkipped = false;
@@ -1382,6 +1459,7 @@ export async function handleSkipTests(args, workflowState) {
   workflowState.state.testsCreated = true;
   workflowState.state.testsPassed = true;
   workflowState.state.testsSkipped = true;
+  advancePlanStepsForGate(workflowState, "tests");
   workflowState.state.testsSkippedReason = reason;
   workflowState.state.currentPhase = "documentation";
   workflowState.state.readyToCommit = false;
@@ -1507,7 +1585,8 @@ export async function handleSetPlan(args, workflowState) {
 }
 
 /**
- * Mark one plan step as done (or reopen it).
+ * @zettly-code DWF-HARDEN-001
+ * @purpose Mark one plan step done or reopened, accepting exact ids or 1-based ordinals.
  *
  * Idempotent: re-marking an already done step changes nothing.
  * Reopening is useful when a step believed done turns out not to be.
@@ -1525,16 +1604,26 @@ export async function handleMarkPlanStep(args, workflowState) {
   }
 
   const id = typeof args.id === "string" ? args.id.trim() : "";
-  const item = plan.find((entry) => entry.id === id);
+  let resolvedId = id;
+  let item = plan.find((entry) => entry.id === id);
+  // Ordinal convenience: a bare number addresses the step by its 1-based
+  // position, so agents that never saw generated ids can still progress the plan.
+  if (!item && /^\d+$/.test(id)) {
+    const idx = Number(id) - 1;
+    if (idx >= 0 && idx < plan.length) {
+      item = plan[idx];
+      resolvedId = item.id;
+    }
+  }
   if (!item) {
     return textResponse(
-      `⚠️ No step with id "${id}".\n\n${renderPlanFull(plan)}`
+      `⚠️ No step with id "${id}". Valid ids: ${plan.map((entry) => entry.id).join(", ")}.\n\n${renderPlanFull(plan)}`
     );
   }
 
   const status = args.status === "open" ? "open" : "done";
   workflowState.state.plan = plan.map((entry) =>
-    entry.id === id ? { ...entry, status, updatedAt: new Date().toISOString() } : entry,
+    entry.id === resolvedId ? { ...entry, status, updatedAt: new Date().toISOString() } : entry,
   );
   await workflowState.save();
 
@@ -1543,12 +1632,12 @@ export async function handleMarkPlanStep(args, workflowState) {
   await reportEventSafe(
     workflowState.state,
     status === "done" ? "step_done" : "step_reopened",
-    `${id}: ${item.text}`,
+    `${resolvedId}: ${item.text}`,
   );
 
   const progress = planProgress(workflowState.state.plan);
   return textResponse(
-    `${status === "done" ? "✅" : "↩️"} Step ${id} ${status === "done" ? "done" : "reopened"}: ${item.text}\n\n` +
+    `${status === "done" ? "✅" : "↩️"} Step ${resolvedId} ${status === "done" ? "done" : "reopened"}: ${item.text}\n\n` +
       `${renderPlanFull(workflowState.state.plan)}\n\n` +
       `Progres: ${progress.done}/${progress.total}` +
       (progress.next ? ` — next: ${progress.next.text}` : " — all steps done")
@@ -1616,6 +1705,7 @@ export async function handleCreateDocumentation(args, workflowState, context = {
   workflowState.state.documentationCreated = true;
   workflowState.state.documentationType = args.documentationType;
   workflowState.state.documentationSummary = args.summary;
+  advancePlanStepsForGate(workflowState, "docs");
   // Only overwritten when `files` is actually sent. A second call without
   // `files` (or through run_full_workflow with an empty list) must not
   // delete evidence that was already verified earlier.
@@ -1714,6 +1804,7 @@ export async function handleWaiveDocumentation(args, workflowState) {
   workflowState.state.documentationWaived = true;
   workflowState.state.documentationWaiverReason = reason;
   workflowState.state.readyCheckCompleted = false;
+  advancePlanStepsForGate(workflowState, "docs");
   if (workflowState.state.governance) {
     const policies = loadPolicies();
     const docPolicy = policies.policies["engineering.documentation_required"];

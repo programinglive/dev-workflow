@@ -88,7 +88,8 @@ export function inspectChangedPaths(changedPaths = []) {
 }
 
 /**
- * Classify a task based on declared type, description, and actual changed paths.
+ * @zettly-code DWF-HARDEN-002
+ * @purpose Classify a task for governance applicability from type, description, and changed paths.
  */
 export function classifyTask({ taskType = "other", description = "", changedPaths = [] } = {}) {
   const type = String(taskType || "other").toLowerCase().trim();
@@ -125,7 +126,7 @@ export function classifyTask({ taskType = "other", description = "", changedPath
 
   const isReadOnlyAudit =
     diff.all.length === 0 &&
-    /\b(audit|investigat|inspect|check|diagnos|review|triage|read-only|verify)\b/i.test(desc);
+    /\b(audit|investigat|inspect|check|diagnos|review|triage|read-only|verify|analys|assess|evaluat|rank|survey|inventory)\b/i.test(desc);
 
   let cliFirstApplicability = CLI_FIRST_APPLICABILITY.NOT_APPLICABLE;
   if (

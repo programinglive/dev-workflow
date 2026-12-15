@@ -98,6 +98,7 @@ Tasks started before central governance (`state.governance === null` or `legacyE
 ## 10. Troubleshooting
 
 - `POLICY_EVIDENCE_STALE`: re-run tests/docs and re-confirm `mark_dod_item` / `create_documentation` at the current revision.
+- `DOCUMENTATION_EVIDENCE_INVALID`: ensure declared documentation files exist and changed in the task diff. `complete_task` and `force_complete_task` pass the task's `checkpoint.baseSha` (or `${lastCommitSha}^` fallback) to `collectGitContext(projectDir, baseRef)` so files already committed via `commit_and_push` remain visible in `changedPaths` even when unrelated untracked files exist in the working tree.
 - `DOCUMENTATION_SECURITY_VIOLATION`: remove any token, private key, or secret pattern from documentation files.
 - `CLI_FIRST_EVIDENCE_INVALID`: include actual test runner output or CLI verification command in the DoD evidence.
 

@@ -138,6 +138,24 @@ export function parseStatusEntries(statusOutput) {
 }
 
 /**
+ * @zettly-code DWF-HARDEN-B3-001
+ * @purpose Stand down the test-file gate for documentation-only working trees.
+ *
+ * True when every changed path is documentation-only (markdown files or the
+ * docs/ tree). Documentation commits carry no behaviour to test, so the
+ * "at least one test file" gate stands down for them instead of demanding a
+ * manual waiver every time.
+ */
+export function isDocsOnlyStatus(statusOutput) {
+  const entries = parseStatusEntries(statusOutput);
+  if (!entries.length) return false;
+  return entries.every((entry) => {
+    const file = String(entry.path || "").replace(/\\/g, "/");
+    return /\.(md|mdx|markdown)$/i.test(file) || /(^|\/)docs\//i.test(file);
+  });
+}
+
+/**
  * Berkas yang sudah kotor SEBELUM task dimulai dan masih kotor sekarang.
  *
  * Ini satu-satunya atribusi yang bisa dipercaya: berkas yang sudah kotor di
