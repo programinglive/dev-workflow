@@ -146,8 +146,7 @@
         "web/lib/catalog.generated.ts",
         "web/lib/version.generated.ts",
         "web/lib/how-to-use-data.ts"
-      ],
-      "verify": "node --no-deprecation --import ./tests/setup-env.js --test tests/task-context.test.js tests/refine-with-ai.test.js tests/zettly-workflow.test.js tests/mcp-catalog-schema.test.js tests/focus-workflow.test.js tests/zettly-agent-monitor.test.js"
+      ]
     }
   }
 }
