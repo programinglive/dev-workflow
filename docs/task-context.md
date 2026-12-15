@@ -15,4 +15,5 @@ in workflow status, and preserved in completed-task history. Existing calls
 without `context` remain valid.
 
 Calendar placement is unchanged: it still comes from the Todo due date and
-priority-plan state, not from this context block.
+priority-plan state, not from this context block. Invalid context is rejected
+before any workflow or Zettly mutation happens.
