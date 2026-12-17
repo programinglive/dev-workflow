@@ -7,6 +7,19 @@
  * workflow rules (including Business-Process-First & Daily Sentry Zero priority
  * hierarchy) across all three AI CLIs (Codex, OpenCode, AGY) and three
  * workstations (HELLOWORLD, Mac, MMCH).
+ *
+ * @bug-fix SSH-ALIAS-001
+ *
+ * @root-cause An agent SSHed to the bare Tailscale hostname timeless-fatmawati
+ * without a config alias, so the login user defaulted to the local account
+ * (mahardhika) and auth was denied, even though the alias
+ * timeless-fatmawati-pos (User HP, devgroup key) in ~/.ssh/config was correct.
+ *
+ * @fix MANAGED_RULE_BLOCK now mandates SSH config Host aliases for every fleet
+ * device and POS PC (verify with ssh -G before connecting; never bare
+ * hostnames or IPs with an assumed local user).
+ *
+ * @tests tests/rollout-rule-sync.test.cjs
  */
 
 const fs = require('node:fs');
@@ -26,6 +39,13 @@ const STAGING_DIR = path.join(REPO_ROOT, '.managed-publish');
  * "The path argument must be of type string" and the whole rollout died after
  * the release had already been promoted. Every device runs this script, so the
  * location has to be discovered rather than assumed.
+ *
+ * @zettly-code DW-MANAGED-ROLLOUT-003
+ * @purpose Resolve the ManagedMCP cache root on the local device across Windows/macOS/Linux env shapes.
+ * @bug-fix SSH-ALIAS-001
+ * @root-cause The rollout originally assumed a Windows-only env path; fleet rule sync must run identically from HELLOWORLD, Mac, and MMCH.
+ * @fix Discover the managed root from LOCALAPPDATA/XDG_DATA_HOME/home candidates instead of assuming one platform layout.
+ * @tests tests/rollout-rule-sync.test.cjs
  */
 function localManagedRoot() {
   const candidates = [
@@ -77,6 +97,14 @@ const FLEET_DEVICES = [
   },
 ];
 
+/**
+ * @zettly-code DW-MANAGED-ROLLOUT-002
+ * @purpose Return fleet devices other than the local host for rollout sync targets.
+ * @bug-fix SSH-ALIAS-001
+ * @root-cause Rollout targets were resolved by hostname matching; agents applying the same idea over SSH without config aliases hit wrong-user denials.
+ * @fix Keep remoteTargets as the single fleet-target resolver; MANAGED_RULE_BLOCK now requires ssh config Host aliases for every connection.
+ * @tests tests/rollout-rule-sync.test.cjs
+ */
 function remoteTargets(hostname = LOCAL_LABEL) {
   const hostStr = String(hostname || '');
   return FLEET_DEVICES.filter((d) => !d.matchHost(hostStr));
@@ -109,6 +137,7 @@ OpenCode, Codex and AGY (Antigravity CLI and IDE) use the same centrally managed
 - Update plan and definition-of-done evidence during execution. Use automatic Zettly synchronization and sync_zettly_task retries; do not create duplicate Todos or write to the retired Daily Activity Journal/PocketBase store.
 - Verify the actual result before complete_task. Confirm the linked Zettly Todo and outcome were saved and read back. Keep unfinished tasks open and report the actual blocker.
 - Use the managed bootstrap configured for this device. Never replace it with a direct checkout path or copy tokens between client settings. Reconnect an existing MCP session to load a newly promoted release.
+- **SSH targets: always use the ~/.ssh/config Host alias, never a bare hostname, MagicDNS name, or IP with an assumed user.** Each fleet/POS device has a different login user, so a bare name silently falls back to the local account and fails (or worse, hits the wrong host): e.g. timeless-fatmawati (no alias) logs in as the local user and is denied, while the alias timeless-fatmawati-pos (User HP) works. POS aliases on HELLOWORLD: ministry-pos (User POS MINISTRY), timeless-bintaro-pos (User USER), timeless-fatmawati-pos (User HP), timeless-medan-pos (User TIMELESS); servers: bw-tools, bw-app, helloworld (DHIKA), mac, mmch. Before the first connection to any target run ssh -G <alias> and confirm user/hostname/identityfile match the intended device; if the alias is missing, add it to ~/.ssh/config first (with the correct User and IdentityFile) instead of guessing user@host.
 <!-- managed-development-workflow:end -->`;
 
 let execImpl = execFileSync;

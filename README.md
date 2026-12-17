@@ -208,6 +208,10 @@ Choose your MCP client guide:
 
 After connecting, walk through your first governed task in [docs/getting-started/first-task.md](docs/getting-started/first-task.md).
 
+### SSH targets: always use `~/.ssh/config` Host aliases
+
+Every fleet and POS device has a different login user, so agents must never SSH to a bare hostname, MagicDNS name, or IP with an assumed local user — that silently falls back to the local account and fails (for example, `timeless-fatmawati` without an alias denies auth, while the alias `timeless-fatmawati-pos`, User `HP`, works). Before the first connection to any target, run `ssh -G <alias>` and confirm user/hostname/identityfile match the intended device; if the alias is missing, add it to `~/.ssh/config` first with the correct `User` and `IdentityFile` instead of guessing `user@host`. This rule is part of the managed rule block (`MANAGED_RULE_BLOCK` in `managed/rollout.cjs`) and syncs fleet-wide via `node managed/rollout.cjs --rules-only`.
+
 ---
 
 ## Capability Layers (Core vs Optional)
