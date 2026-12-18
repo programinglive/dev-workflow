@@ -8,6 +8,9 @@ import { sanitize } from '../../security/sanitizer.js';
 import { resolveInitialGovernance, loadPolicies, normalizeRepoSlug } from "../../governance/engine.js";
 import { textResponse, isReleaseSatisfied, isErrorResponse, ensurePrdExists, loadDocGateInputs } from "./shared.js";
 import { getToolProfile, isToolAllowedInProfile } from "../../src/tool-profiles.js";
+import { formatProfileDiagnostics } from "../../src/profile-diagnostics.js";
+import { FLOW_STATE, flowReminder } from "../../src/flow-state.js";
+import { getAllToolDefinitions } from "../definitions.js";
 import { normalizeDodEntries } from "./dod.js";
 import { resolveBaseSha } from "./git-base-sha.js";
 import {
@@ -277,7 +280,7 @@ export async function handleStartTask(args, workflowState, git, zettlyOptions = 
 
 /**
  * @zettly-code DWF-TASK-CONTEXT-010
- * @purpose Persist the optional structured task context captured at task start.
+ * @purpose Persist the optional structured task context and emit truthful flow and profile diagnostics at task start.
  */
 async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions = {}) {
   const env = zettlyOptions?.env || process.env;
@@ -1243,13 +1246,11 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
     if (drawing.ok) {
       drawNote = `\n\n🎨 Zettly Draw #${drawing.id}: ${drawing.url || `https://zettly.programinglive.com/draw/${drawing.id}`}`;
     } else if (drawing.note) {
-      // A pending drawing means the monitor has no flow to show. Say so in the
-      // start_task reply, because an agent that never sees this will work
-      // through the whole task with an invisible plan.
+      // The Mermaid flow is already recorded locally; only the Zettly drawing
+      // sync is pending. Never tell the agent to re-run create_feature_flow.
       drawNote =
-        `\n\n⚠️ FLOW NOT YET VISIBLE IN THE MONITOR: ${drawing.note}\n` +
-        `   Run 'create_feature_flow' now (before writing code) so the context is complete. ` +
-        `Every tool reply will remind you until the drawing exists.`
+        `\n\n⚠️ ${flowReminder(FLOW_STATE.LOCAL_PENDING_SYNC)}\n` +
+        `   ${drawing.note}`;
     }
   } catch (e) {
     drawNote = `\n\n⚠️ Zettly Draw sync error: ${String(e && e.message).slice(0, 120)}`;
@@ -1280,6 +1281,10 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
     ? `💡 Multiplatform / CLI-First Standard: Build core business logic into headless services/actions first and expose an executable CLI command before or alongside UI components. Verify CLI execution in your DoD.\n\n`
     : "";
 
+  /**
+   * @zettly-code DWF-FLOW-STATE-009
+   * @purpose Render the bounded preflight summary block included in the start_task reply.
+   */
   const preflightBlock = (() => {
     const record = workflowState.state.preflight;
     if (!record || !record.ok) return "";
@@ -1312,7 +1317,9 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
         : `${renderPlanFull(workflowState.state.plan)}\n\n`) +
       mcpBlock +
       preflightBlock +
-      `🎯 Be conscious about what you're coding!\n\nWorkflow Steps:\n1. ✓ Start task & Zettly Draw flow recorded (current)\n2. ⏳ Refine feature flow with 'create_feature_flow' if needed\n3. ⏳ Fix/implement the feature\n4. ⏳ Prove each definition-of-done item\n5. ⏳ Create tests\n6. ⏳ Run tests (must pass!)\n7. ⏳ Create documentation\n8. ⏳ Run 'check_ready_to_commit'\n9. ⏳ Run 'commit_and_push' (commits and pushes)\n10. ⏳ ${isToolAllowedInProfile("skip_release") ? "Run 'perform_release' or 'skip_release' (when no release is needed)" : "Run 'perform_release'"}\n11. ⏳ Complete task\n12. ✓ Workflow closed\n\nReminder: Focus on writing clean, maintainable code!`
+      `🎯 Be conscious about what you're coding!\n\nWorkflow Steps:\n1. ✓ Start task & Zettly Draw flow recorded (current)\n2. ⏳ Refine feature flow with 'create_feature_flow' if needed\n3. ⏳ Fix/implement the feature\n4. ⏳ Prove each definition-of-done item\n5. ⏳ Create tests\n6. ⏳ Run tests (must pass!)\n7. ⏳ Create documentation\n8. ⏳ Run 'check_ready_to_commit'\n9. ⏳ Run 'commit_and_push' (commits and pushes)\n10. ⏳ ${isToolAllowedInProfile("skip_release") ? "Run 'perform_release' or 'skip_release' (when no release is needed)" : "Run 'perform_release'"}\n11. ⏳ Complete task\n12. ✓ Workflow closed\n\nReminder: Focus on writing clean, maintainable code!
+
+🧭 ${formatProfileDiagnostics(getToolProfile(), getAllToolDefinitions().length)}`
   );
 }
 

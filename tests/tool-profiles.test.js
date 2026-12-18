@@ -72,6 +72,15 @@ function mentionsTool(text, name) {
   return pattern.test(text);
 }
 
+function stripProfileDiagnostics(text) {
+  // Profile diagnostics intentionally name hidden managed tools so the agent
+  // can see the mismatch. They are not instructions to call those tools.
+  return String(text)
+    .split("\n")
+    .filter((line) => !/^\s*(Tool profile:|PROFILE MISMATCH \(diagnostic only\):)/.test(line))
+    .join("\n");
+}
+
 function assertNoUnavailableMentions(text, profile, label) {
   // Consolidated tools are ordinary English words (`build`, `plan`, `history`,
   // `focus`, `waive`), so a prose scan cannot tell the tool name from the word.
@@ -387,7 +396,11 @@ test("core profile drives the whole task lifecycle with a git mock", async () =>
       );
 
       for (const step of steps) {
-        assertNoUnavailableMentions(step.text, "core", `response of '${step.name}'`);
+        assertNoUnavailableMentions(
+          stripProfileDiagnostics(step.text),
+          "core",
+          `response of '${step.name}'`,
+        );
       }
     });
   });

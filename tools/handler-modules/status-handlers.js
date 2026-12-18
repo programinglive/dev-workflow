@@ -8,6 +8,9 @@ import { handleCommitAndPush } from "./commit-handlers.js";
 import { openItems, openDeferredItems, openItemsBeforeCommit, renderChecklist, renderOutstanding, summarize } from "./dod.js";
 import { evaluateDocGate, isGateSatisfied, formatRelativeAge, renderDocGateFailure } from "./docs.js";
 import { getToolProfile, isToolAllowedInProfile } from "../../src/tool-profiles.js";
+import { formatProfileDiagnostics } from "../../src/profile-diagnostics.js";
+import { getFlowState, flowStatusNote } from "../../src/flow-state.js";
+import { getAllToolDefinitions } from "../definitions.js";
 import { existsSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
@@ -57,7 +60,7 @@ async function evaluateDocumentationGate(workflowState, context) {
 
 /**
  * @zettly-code DWF-TASK-CONTEXT-015
- * @purpose Surface a compact findings/solution/related-files summary in workflow status.
+ * @purpose Surface compact task context, profile diagnostics, and truthful flow-state status.
  */
 export async function handleGetWorkflowStatus(workflowState) {
   const status = workflowState.state;
@@ -122,13 +125,10 @@ export async function handleGetWorkflowStatus(workflowState) {
         renderChecklist(dodItems, status.dodRevision);
   const contextSummary = summarizeTaskContext(status.taskContext || null, status.documentationFiles || []);
 
-  // A Mermaid string is not a canvas. When the code exists but the Zettly
-  // drawing does not, the monitor has nothing to show, so say it here instead
-  // of printing a green check that hides the missing flow.
-  const flowNote =
-    status.featureFlowCreated && !status.zettly?.externalLinks?.drawing?.id
-      ? " (Mermaid tersimpan, drawing Zettly belum ada - jalankan 'create_feature_flow')"
-      : "";
+  // A Mermaid string is not a canvas. Distinguish a missing flow from a flow
+  // saved locally whose Zettly drawing sync is still pending, so the status
+  // never tells an agent to re-create a flow that already exists.
+  const flowNote = flowStatusNote(getFlowState(status));
 
   const planBlock = renderPlanFull(status.plan);
   const buildBlock = formatBuildStatusBlock(status.activeBuild, status.buildHistory);
@@ -202,7 +202,9 @@ ${dodBlock}
 
 ${planBlock}${buildBlock ? `\n\n${buildBlock}` : ""}${mcpBlock ? `\n\n${mcpBlock}` : ""}
 
-Next step: ${nextStep}${opsNote}${sharedWarning}${strandedNote}`
+Next step: ${nextStep}${opsNote}${sharedWarning}${strandedNote}
+
+${formatProfileDiagnostics(getToolProfile(), getAllToolDefinitions().length)}`
   );
 }
 

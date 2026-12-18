@@ -14,6 +14,7 @@ import { safeLog, securityOutputFilter } from '../../security/sanitizer.js';
 import { withEnglishGuidance } from '../../workflow-guidance.js';
 import { getAllToolDefinitions } from '../definitions.js';
 import { isToolAllowedInProfile, unavailabilityMessage, getToolProfile } from '../../src/tool-profiles.js';
+import { getFlowState, flowReminder, isJsonPayload } from '../../src/flow-state.js';
 import { applyAliasArguments, isHistoryViewAllowed, resolveDeprecatedAlias } from '../../src/tool-consolidation.js';
 import { formatTokenRange, getSessionUsage, profileTokenReport, recordToolResponse } from '../../src/token-meter.js';
 import { syncZettlyTask, flushZettlyOutbox } from '../../zettly-workflow.js';
@@ -684,22 +685,19 @@ export async function handleToolCall(context) {
     // Refusals count too: a "⚠️ create the flow first" reply is precisely the
     // moment the agent must be told how to fix it, so do not filter on the glyph.
     // Once create_feature_flow has recorded the Mermaid (featureFlowCreated),
-    // the reminder stops even if the Zettly drawing sync is still pending:
-    // the step the agent can act on is done, and nagging about the external
-    // drawing link trained agents to ignore every later warning.
+    // the reminder switches to a truthful pending-sync note instead of asking
+    // the agent to re-create a flow that already exists. Only a missing flow
+    // still receives the create_feature_flow instruction.
     if (context.workflowState && !response?.isError) {
       const st = context.workflowState.state || {};
-      const drawingId = st.zettly?.externalLinks?.drawing?.id;
-      const flowRecorded = st.featureFlowCreated === true;
       const skip = new Set(['create_feature_flow','get_workflow_status','focus','get_integration_status','start_task']);
-      if (st.currentPhase && st.currentPhase !== 'idle' && !drawingId && !flowRecorded && !skip.has(name)) {
+      if (st.currentPhase && st.currentPhase !== 'idle' && !skip.has(name)) {
         const text = response?.content?.[0]?.text;
         // Machine-readable payloads must stay parseable; the reminder would
         // corrupt JSON that callers parse directly.
-        if (typeof text === 'string' && !/^\s*[[{]/.test(text)) {
-          response.content[0].text = text +
-            "\n\n⚠️ FLOW BELUM ADA DI MONITOR: drawing Zettly belum dibuat. " +
-            "Jalankan 'create_feature_flow' { mermaidCode, description } sekarang supaya konteksnya lengkap.";
+        const reminder = flowReminder(getFlowState(st));
+        if (reminder && typeof text === 'string' && !isJsonPayload(text)) {
+          response.content[0].text = text + "\n\n⚠️ " + reminder;
         }
       }
     }
