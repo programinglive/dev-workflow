@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [4.1.9](https://github.com/programinglive/dev-workflow/compare/v4.1.8...v4.1.9) (2026-12-18)
+
+
+### 🧹 Chores
+
+* **release:** restore default verify command ([118dda0](https://github.com/programinglive/dev-workflow/commit/118dda0ffce840ce6a3913603f70ed7f9acd20f1))
+
+
+### 📝 Documentation
+
+* **task:** note invalid context is rejected before mutation ([c1134e3](https://github.com/programinglive/dev-workflow/commit/c1134e30c2a05a218564ef0dbbb2a05aeecd5a48))
+
+
+### ✨ Features
+
+* **zettly:** place dev-workflow tasks on the calendar ([006cbad](https://github.com/programinglive/dev-workflow/commit/006cbad55ec3b32ca64f4f4c14e97c87fd682aa9))
+
+
+### 🐛 Bug Fixes
+
+* **managed:** mandate SSH config Host aliases fleet-wide ([2a8220d](https://github.com/programinglive/dev-workflow/commit/2a8220d4e78aee7b9342e0b10ec5e24399a6f8c3))
+* **workflow:** stop false refine, scanner, and flow warnings ([9726cd0](https://github.com/programinglive/dev-workflow/commit/9726cd0f12c1e5b1928f9921c4f18cf82d8ce428))
+
 ### [4.1.8](https://github.com/programinglive/dev-workflow/compare/v4.1.7...v4.1.8) (2026-12-15)
 
 
