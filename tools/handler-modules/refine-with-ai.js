@@ -13,6 +13,32 @@ const MAX_CONTEXT = 8000;
 // the state file without bound. Ten revisions covers a real working session.
 const MAX_HISTORY = 10;
 
+const BUG_CONTEXT_LABELS = ['symptom', 'reproduction', 'observed', 'expected', 'evidence', 'constraints'];
+
+function bugContextFromNewContext(newContext) {
+  const sections = {};
+  let current = null;
+  for (const line of String(newContext || '').split(/\r?\n/)) {
+    const match = line.match(/^\s*(symptom|reproduction(?: steps)?|observed(?: behavior)?|expected(?: behavior)?|evidence|constraints)\s*[:\-]\s*(.*)$/i);
+    if (match) {
+      const label = match[1].toLowerCase().replace(/ steps$/, '').replace(/ behavior$/, '');
+      current = label;
+      sections[label] = sections[label] ? `${sections[label]}\n${match[2]}` : match[2];
+    } else if (current && line.trim()) {
+      sections[current] = `${sections[current]}\n${line}`;
+    }
+  }
+  if (BUG_CONTEXT_LABELS.some(label => !sections[label]?.trim())) return null;
+  return validatedBugContext({
+    symptom: sections.symptom,
+    reproduction: sections.reproduction.split(/\r?\n|;\s+|,\s+(?=(?:then|apply|create|open)\b)| -> | then /i).map(step => step.trim()).filter(Boolean),
+    observed: sections.observed,
+    expected: sections.expected,
+    evidence: sections.evidence,
+    constraints: sections.constraints,
+  });
+}
+
 function validatedBugContext(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const fields = ['symptom', 'observed', 'expected', 'evidence', 'constraints'];
@@ -44,7 +70,10 @@ export async function handleRefineWithAi(args, workflowState) {
   if (description.length < 20 || description.length > 2000 || newContext.length < 10 || newContext.length > 4000 || !plan.ok || !dod.ok) {
     return { ...textResponse(`Provide a complete revised description, new context, plan, and definition of done. ${plan.error || dod.error || ''}`), isError: true };
   }
-  const bugContext = args.bugContext === undefined ? null : validatedBugContext(args.bugContext);
+  let bugContext = args.bugContext === undefined ? null : validatedBugContext(args.bugContext);
+  if (!bugContext && args.bugContext === undefined) {
+    bugContext = bugContextFromNewContext(newContext);
+  }
   if ((state.taskType === 'bugfix' || args.bugContext !== undefined) && !bugContext) {
     return { ...textResponse('Bugfix refinement requires symptom, reproduction steps, observed and expected behavior, evidence, and constraints.'), isError: true };
   }

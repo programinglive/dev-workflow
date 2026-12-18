@@ -678,16 +678,21 @@ export async function handleToolCall(context) {
     }
 
 
-    // While the Zettly drawing is missing, every reply carries the reminder.
+    // While the feature flow itself is missing, every reply carries the reminder.
     // An agent that never sees this works through the whole task with a plan the
     // monitor cannot show, which is exactly how the flow went missing before.
     // Refusals count too: a "⚠️ create the flow first" reply is precisely the
     // moment the agent must be told how to fix it, so do not filter on the glyph.
+    // Once create_feature_flow has recorded the Mermaid (featureFlowCreated),
+    // the reminder stops even if the Zettly drawing sync is still pending:
+    // the step the agent can act on is done, and nagging about the external
+    // drawing link trained agents to ignore every later warning.
     if (context.workflowState && !response?.isError) {
       const st = context.workflowState.state || {};
       const drawingId = st.zettly?.externalLinks?.drawing?.id;
+      const flowRecorded = st.featureFlowCreated === true;
       const skip = new Set(['create_feature_flow','get_workflow_status','focus','get_integration_status','start_task']);
-      if (st.currentPhase && st.currentPhase !== 'idle' && !drawingId && !skip.has(name)) {
+      if (st.currentPhase && st.currentPhase !== 'idle' && !drawingId && !flowRecorded && !skip.has(name)) {
         const text = response?.content?.[0]?.text;
         // Machine-readable payloads must stay parseable; the reminder would
         // corrupt JSON that callers parse directly.

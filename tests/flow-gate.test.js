@@ -122,3 +122,20 @@ test("tidak ada pengingat saat drawing sudah ada", async () => {
     assert.doesNotMatch(text, /FLOW BELUM ADA DI MONITOR/i);
   });
 });
+
+test("no reminder once the Mermaid flow is recorded even if the drawing is not linked yet", async () => {
+  await withState(async (state, repo) => {
+    state.state.currentPhase = "coding";
+    state.state.taskDescription = "Flow gate probe";
+    state.state.projectDir = repo;
+    state.state.featureFlowCreated = true;
+    state.state.mermaidCode = "graph TD\n  A --> B";
+    state.state.zettly = { todoId: 900, externalLinks: {} };
+
+    const response = await call("mark_bug_fixed", { summary: "fixed" }, state);
+    const text = response.content[0].text;
+
+    assert.doesNotMatch(text, /FLOW BELUM ADA DI MONITOR/i);
+    assert.doesNotMatch(text, /FLOW NOT YET VISIBLE IN THE MONITOR/i);
+  });
+});

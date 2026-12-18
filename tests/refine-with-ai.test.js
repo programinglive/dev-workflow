@@ -107,6 +107,24 @@ test('bugfix refinement requires a concrete investigation brief', async () => {
   assert.deepEqual(workflow.state, before);
 });
 
+test('bugfix refinement accepts a bug investigation embedded in newContext', async () => {
+  const workflow = fixture();
+  workflow.state.taskType = 'bugfix';
+  const embedded = [
+    'Symptom: Checkout rejects an expired coupon without identifying the coupon.',
+    'Reproduction: create an expired coupon, then apply it in guest checkout.',
+    'Observed: checkout returns a generic error.',
+    'Expected: the expired coupon is identified and the cart is kept.',
+    'Evidence: checkout trace dated 2026-11-11 plus the failing regression.',
+    'Constraints: preserve valid coupon behavior and cart state.'
+  ].join('\n');
+  const response = await handleRefineWithAi({ ...revised, newContext: embedded }, workflow);
+  assert.equal(response.isError, undefined);
+  assert.match(workflow.state.refinement.bugContext.symptom, /expired coupon/i);
+  assert.match(workflow.state.refinement.bugContext.reproduction.join(' '), /guest checkout/i);
+  assert.match(workflow.state.refinement.bugContext.evidence, /regression/i);
+});
+
 test('bugfix refinement saves reproduction, expected and observed behavior, evidence, and constraints', async () => {
   const workflow = fixture();
   workflow.state.taskType = 'bugfix';

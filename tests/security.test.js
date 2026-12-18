@@ -88,6 +88,16 @@ test('Date subclasses cannot smuggle secrets through inherited serializers',()=>
   assert.throws(()=>assertSafeKnowledge({value:new UnsafeDate()}),{code:'SECRET_CONTENT_DENIED'});
 });
 
+test('benign approval wording is not treated as a credential assignment',()=>{
+  for (const text of [
+    'Proposal presented in-session: attach nothing. Role attach would newly authorize current non-holders.',
+    'Writes performed during audit: none. Direct grants changed: none.',
+    'Future data changes gated on explicit owner approval after a fresh verified backup.',
+    'approval: attach nothing to any role',
+    'token count is 100 and password policy requires rotation'
+  ]) assert.deepEqual(scanSecrets(text), [], text);
+});
+
 test('serialized SecretReference metadata remains allowed and malformed references do not',()=>{
   const metadata=JSON.parse(JSON.stringify(new SecretReference('env://PROJECT_DATABASE_URL')));
   assert.doesNotThrow(()=>assertSafeKnowledge({secret_ref:metadata}));
