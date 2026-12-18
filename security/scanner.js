@@ -81,6 +81,12 @@ export function secretSpans(text, { runtime = true } = {}) {
       // value assigned to `id-token` is still scanned as a possible secret.
       if(type==='sensitive_assignment' && /^id-token$/i.test(match[1]) &&
         /^(?:read|write|none)$/i.test(value.replace(/^[\s`]+|[\s`]+$/g, ''))) continue;
+      // Ordinary prose labels such as "presented in-session:" are not session
+      // credentials. Exempt only when the captured name ends with the bare word
+      // `session` as a prose word and the separator is a colon (not `=`):
+      // SESSION=..., session=..., and session_id=... still scan normally.
+      if(type==='sensitive_assignment' && /(?:^|[-_\s])session$/i.test(match[1]) &&
+        /[:]\s/.test(match[0]) && !match[0].includes('=')) continue;
       if (isSafeValue(value)) continue;
       if(type==='authorization' && /^(Bearer|Basic|Token)\s+/i.test(value)) start+=value.match(/^\S+\s+/)[0].length;
       found.push({start,end,type,severity:type==='private_key'?'critical':'high'});
