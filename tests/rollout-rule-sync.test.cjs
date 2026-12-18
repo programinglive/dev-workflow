@@ -29,6 +29,13 @@ test('workflow-guidance exports CLI-First, Mandatory Mermaid Flow, Pareto Priori
   assert.match(guidanceSource, /Mobile-First Web Architecture/);
 });
 
+test('managed rollout rule block mandates calendar work-log placement', () => {
+  const rolloutSource = fs.readFileSync(path.join(__dirname, '..', 'managed', 'rollout.cjs'), 'utf8');
+  assert.match(rolloutSource, /Calendar work log/);
+  assert.match(rolloutSource, /due_date/);
+  assert.match(rolloutSource, /Asia\/Jakarta/);
+});
+
 test('managed rollout rule block enforces Mobile-First Web Architecture', () => {
   const rolloutSource = fs.readFileSync(path.join(__dirname, '..', 'managed', 'rollout.cjs'), 'utf8');
   assert.match(rolloutSource, /Mobile-First Web Architecture/);

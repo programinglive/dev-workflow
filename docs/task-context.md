@@ -14,6 +14,8 @@ state, rendered into the synced Zettly Todo block and outcome entry, summarized
 in workflow status, and preserved in completed-task history. Existing calls
 without `context` remain valid.
 
-Calendar placement is unchanged: it still comes from the Todo due date and
-priority-plan state, not from this context block. Invalid context is rejected
-before any workflow or Zettly mutation happens.
+Calendar placement is mandatory and context-independent: dev-workflow puts new
+Todos and active Todos missing a due date on the current Asia/Jakarta work date
+without overwriting explicit deadlines. Zettly renders completed Todos on their
+Asia/Jakarta completion date. Invalid context is rejected before any workflow
+or Zettly mutation happens.

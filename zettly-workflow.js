@@ -17,6 +17,19 @@ import {renderTaskContext} from './src/task-context.js';
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const TERMINAL=['completed','cancelled','closed_with_exceptions'];
+const JAKARTA_TIME_ZONE='Asia/Jakarta';
+
+/**
+ * @zettly-code DWF-CALENDAR-001
+ * @purpose Resolve a timestamp to its Asia/Jakarta calendar date so dev-workflow Todos land on the owner's actual work day.
+ */
+export function jakartaDate(value=Date.now()) {
+  const date=value instanceof Date?value:new Date(value);
+  const valid=Number.isFinite(date.getTime())?date:new Date();
+  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:JAKARTA_TIME_ZONE,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(valid);
+  const pick=type=>parts.find(part=>part.type===type)?.value||'';
+  return `${pick('year')}-${pick('month')}-${pick('day')}`;
+}
 
 export function validateZettlyTaskArguments(args={}) {
   const sourceError=validateTaskSource(args.source,args.zettlyTodoId);if(sourceError)return sourceError;
@@ -150,6 +163,10 @@ function mergeBlock(description,state,block) {
   const without=String(description||'').replace(new RegExp(`<!-- dev-workflow:${id}:start -->[\\s\\S]*?<!-- dev-workflow:${id}:end -->`,'g'),'').trim();
   return without?without+'\n\n'+block:block;
 }
+/**
+ * @zettly-code DWF-CALENDAR-002
+ * @purpose Synchronize a workflow task to Zettly while keeping every new Todo on the calendar and preserving explicit due dates.
+ */
 async function syncState(workflowState,state,status,args,options) {
   ensureIdentity(state);
   const guard=ownershipGuard(workflowState);
@@ -160,7 +177,7 @@ async function syncState(workflowState,state,status,args,options) {
   if(options.todoId){if(Number(state.zettly.todoId)!==Number(options.todoId))state.zettlyContext=null;state.zettly.todoId=Number(options.todoId);}
   const block=blockFor(state,status,args);
   const payloadHash=hash([block,status]);
-  if(!options.force&&Number.isSafeInteger(state.zettly.todoId)&&state.zettly.todoId>0&&state.zettly.lastPayloadHash===payloadHash&&!state.zettly.pending)return {ok:true,note:`Zettly Todo #${state.zettly.todoId} is linked.`};
+  if(!options.force&&Number.isSafeInteger(state.zettly.todoId)&&state.zettly.todoId>0&&state.zettly.lastPayloadHash===payloadHash&&!state.zettly.pending&&state.zettly.dueDateChecked===true)return {ok:true,note:`Zettly Todo #${state.zettly.todoId} is linked.`};
   try {
     let todo;
     if(state.zettly.todoId) {
@@ -180,7 +197,7 @@ async function syncState(workflowState,state,status,args,options) {
         try {
           const tagNames=deriveTags({taskDescription:state.taskDescription,taskType:state.taskType,projectDir:state.projectDir,taskOrigin:buildTaskProvenance(state)});
           const tagIds=await ensureTags({client,names:tagNames});
-          created=await client.request('POST','/todos',{type:'todo',title:String(sanitize(state.taskDescription)).slice(0,255),description:block,...(state.focus?.id?{focus_id:Number(state.focus.id)}:{}),...(tagIds.length?{tag_ids:tagIds}:{})});
+          created=await client.request('POST','/todos',{type:'todo',title:String(sanitize(state.taskDescription)).slice(0,255),description:block,due_date:jakartaDate(),...(state.focus?.id?{focus_id:Number(state.focus.id)}:{}),...(tagIds.length?{tag_ids:tagIds}:{})});
         }
         catch(error){if(error.status&&error.status<500)state.zettly.createAttempted=false;throw error;}
         todo=created.data;
@@ -194,8 +211,11 @@ async function syncState(workflowState,state,status,args,options) {
     const isTerminal=TERMINAL.includes(status);
     const allDodProven=Array.isArray(state.definitionOfDone)&&state.definitionOfDone.length>0&&state.definitionOfDone.every(item=>item.status==='done'||item.status==='waived');
     const shouldComplete=status==='completed'||(status==='closed_with_exceptions'&&allDodProven);
-    const body={description,...(shouldComplete?{is_completed:true}:{})};
-    if(todo.description!==description||(shouldComplete&&!todo.is_completed))await client.request('PATCH',`/todos/${todo.id}`,body);
+    const existingDueDate=String(todo.due_date||'').slice(0,10);
+    const needsDueDate=!isTerminal&&!existingDueDate;
+    const body={description,...(shouldComplete?{is_completed:true}:{}),...(needsDueDate?{due_date:jakartaDate()}:{})};
+    if(todo.description!==description||(shouldComplete&&!todo.is_completed)||needsDueDate)await client.request('PATCH',`/todos/${todo.id}`,body);
+    state.zettly.dueDateChecked=true;
     if(!isTerminal&&state.focus?.id&&!state.zettly.priorityPromoted&&options.env?.NODE_TEST_CONTEXT===undefined&&!options.client){
       state.zettly.priorityPromoted=true;
       const isUrgent=state.taskType==='bugfix'||/\b(urgent|p0|hotfix|incident|security|critical|blocker|broken|outage)\b/i.test(String(state.currentTask||''));
@@ -238,12 +258,16 @@ function outcomeContent(state,status,args) {
   const taskContext=renderTaskContext(state.taskContext||null,state.documentationFiles||[]);
   return [`[Dev Workflow outcome ID: ${state.workflowTaskId}; status: ${status}]`,`Status: ${status}`,`Task: ${safe.task}`,`Project: ${safe.project}`,`Commit: ${safe.commit}`,`Documentation: ${safe.files.join(', ')}`,taskContext?`Task context:\n${taskContext}`:'',externalLinkSummary(state),...sessions.map(line=>`AI session: ${line}`),...safe.dod.map(item=>`${item.status}: ${item.text}${item.evidence?' — '+item.evidence:''}`),safe.reason?`Reason: ${safe.reason}`:'',safe.next.length?`Next action: ${safe.next.join('; ')}`:''].filter(Boolean).join('\n');
 }
+/**
+ * @zettly-code DWF-CALENDAR-003
+ * @purpose Flush one queued terminal sync and anchor its linked outcome entry to the Asia/Jakarta completion date.
+ */
 async function flushItem(workflowState,item,options) {
   const guard=ownershipGuard(workflowState);
   const result=await syncState(workflowState,item.snapshot,item.status,item.args,options);
   if(!result.ok)return result;
   const client=checkedClient(await clientFor(options),guard);
-  const date=item.createdAt.slice(0,10);
+  const date=jakartaDate(item.createdAt);
   try {
     const marker=`[Dev Workflow outcome ID: ${item.snapshot.workflowTaskId}; status: ${item.status}]`;
     const existing=await client.request('GET',`/journal/entries?date=${date}&kind=outcome`);
