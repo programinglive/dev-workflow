@@ -5,6 +5,7 @@
 import { textResponse } from './shared.js';
 import { validatePlanSteps, normalizePlan, createPlan } from './plan.js';
 import { normalizeDodEntries, nextItemId } from './dod.js';
+import { normalizeTaskContext, mergeTaskContext, renderTaskContext } from '../../src/task-context.js';
 
 const MAX_CONTEXT = 8000;
 
@@ -38,6 +39,14 @@ function bugContextFromNewContext(newContext) {
     constraints: sections.constraints,
   });
 }
+/**
+
+ * @zettly-code DWF-TASK-CONTEXT-019
+
+ * @purpose Validate structured bug investigation context before refinement.
+
+ */
+
 
 function validatedBugContext(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
@@ -53,6 +62,10 @@ function validatedBugContext(value) {
   };
 }
 
+/**
+ * @zettly-code DWF-TASK-CONTEXT-011
+ * @purpose Merge refined structured context into the canonical task and its Zettly Todo.
+ */
 export async function handleRefineWithAi(args, workflowState) {
   const state = workflowState?.state;
   if (!state || state.currentPhase === 'idle' || !state.workflowTaskId) {
@@ -77,6 +90,14 @@ export async function handleRefineWithAi(args, workflowState) {
   if ((state.taskType === 'bugfix' || args.bugContext !== undefined) && !bugContext) {
     return { ...textResponse('Bugfix refinement requires symptom, reproduction steps, observed and expected behavior, evidence, and constraints.'), isError: true };
   }
+  const contextUpdate = normalizeTaskContext(args.context);
+  if (!contextUpdate.ok) {
+    return { ...textResponse(contextUpdate.error), isError: true };
+  }
+  const mergedTaskContext = mergeTaskContext(state.taskContext || null, contextUpdate.context);
+  if (!mergedTaskContext.ok) {
+    return { ...textResponse(mergedTaskContext.error), isError: true };
+  }
 
   const oldPlan = normalizePlan(state.plan);
   const doneSteps = new Map(oldPlan.filter(item => item.status === 'done').map(item => [item.text.toLowerCase(), item]));
@@ -88,6 +109,7 @@ export async function handleRefineWithAi(args, workflowState) {
   const previous = state.refinement || {};
   const sameContext = previous.lastContext === newContext;
   if (sameContext && state.taskDescription === description &&
+      renderTaskContext(state.taskContext || null) === renderTaskContext(mergedTaskContext.context) &&
       oldPlan.map(item => item.text).join('\n') === plan.items.join('\n') &&
       oldDod.map(item => item.text).join('\n') === dod.entries.map((entry) => entry.text).join('\n') &&
       JSON.stringify(previous.bugContext || null) === JSON.stringify(bugContext)) {
@@ -134,8 +156,9 @@ export async function handleRefineWithAi(args, workflowState) {
     description,
     newContext,
     plan: plan.items,
-    definitionOfDone: dod.items,
+    definitionOfDone: dodTexts,
     ...(bugContext ? {bugContext} : {}),
+    ...(mergedTaskContext.context ? {taskContext: mergedTaskContext.context} : {}),
   });
 
   const before = {
@@ -143,12 +166,14 @@ export async function handleRefineWithAi(args, workflowState) {
     plan: state.plan,
     definitionOfDone: state.definitionOfDone,
     refinement: state.refinement,
+    taskContext: state.taskContext,
     readyCheckCompleted: state.readyCheckCompleted,
     readyToCommit: state.readyToCommit,
   };
   state.taskDescription = description;
   state.plan = revisedPlan;
   state.definitionOfDone = revisedDod;
+  state.taskContext = mergedTaskContext.context;
   state.refinement = {
     previousDescription: originalDescription,
     context,
@@ -173,5 +198,6 @@ export async function handleRefineWithAi(args, workflowState) {
     throw error;
   }
   const investigation = bugContext ? `\nBug investigation:\nSymptom: ${bugContext.symptom}\nReproduction: ${bugContext.reproduction.join(' -> ')}\nObserved: ${bugContext.observed}\nExpected: ${bugContext.expected}\nEvidence: ${bugContext.evidence}\nConstraints: ${bugContext.constraints}` : '';
-  return textResponse(`Refined canonical task ${state.workflowTaskId} (revision ${state.refinement.revision}).\nDescription: ${description}\nPrior description: ${originalDescription}\nContext: ${context}${investigation}\nPlan:\n${revisedPlan.map(item => `- [${item.status === 'done' ? 'x' : ' '}] ${item.text}`).join('\n')}\nDefinition of done:\n${revisedDod.map(item => `- [${item.status === 'done' ? 'x' : ' '}] ${item.text}`).join('\n')}\nNext: follow the revised plan and preserve the linked Todo #${state.zettly?.todoId || 'pending'}.`);
+  const renderedTaskContext = renderTaskContext(mergedTaskContext.context);
+  return textResponse(`Refined canonical task ${state.workflowTaskId} (revision ${state.refinement.revision}).\nDescription: ${description}\nPrior description: ${originalDescription}\nContext: ${context}${investigation}${renderedTaskContext ? `\nTask context:\n${renderedTaskContext}` : ''}\nPlan:\n${revisedPlan.map(item => `- [${item.status === 'done' ? 'x' : ' '}] ${item.text}`).join('\n')}\nDefinition of done:\n${revisedDod.map(item => `- [${item.status === 'done' ? 'x' : ' '}] ${item.text}`).join('\n')}\nNext: follow the revised plan and preserve the linked Todo #${state.zettly?.todoId || 'pending'}.`);
 }

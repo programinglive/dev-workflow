@@ -64,6 +64,7 @@ import {
 import { runPreflight } from "../../preflight.js";
 import path from "node:path";
 import { assignWorkflowIdentity, validateZettlyTaskArguments, closeZettlyTask } from '../../zettly-workflow.js';
+import { normalizeTaskContext } from '../../src/task-context.js';
 import { recommendMcpTools, formatMcpRecommendations, formatFullMcpCatalog } from "../../mcp-index.js";
 import { normalizeBuildState, formatBuildStatusBlock } from "../../build-monitor.js";
 import {
@@ -274,6 +275,10 @@ export async function handleStartTask(args, workflowState, git, zettlyOptions = 
   return await handleStartTaskSerialized(args, workflowState, git, zettlyOptions);
 }
 
+/**
+ * @zettly-code DWF-TASK-CONTEXT-010
+ * @purpose Persist the optional structured task context captured at task start.
+ */
 async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions = {}) {
   const env = zettlyOptions?.env || process.env;
   // `task` is a natural alias for `description`. Accepting it as an unknown key
@@ -359,6 +364,16 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
     );
   }
 
+  // Structured context is optional and backward compatible, but an invalid
+  // payload must fail before any state, lock or Zettly mutation happens.
+  const taskContextCheck = normalizeTaskContext(args.context);
+  if (!taskContextCheck.ok) {
+    return textResponse(
+      `⚠️ ${taskContextCheck.error}\n\n` +
+        `Task NOT started; the previous workflow was not changed.`
+    );
+  }
+
   // Validate projectDir BEFORE reset(): a task without a project is rejected outright.
   const project = resolveTaskProject(args);
   if (!project.ok) {
@@ -414,6 +429,14 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
     }
     return foreignTask;
   };
+
+  /**
+
+   * @zettly-code DWF-TASK-CONTEXT-028
+
+   * @purpose Explain why a foreign live task blocks a new task transition.
+
+   */
 
   const formatForeignTaskRefusal = (foreignTask) => {
     const seen = Number.isFinite(foreignTask.ownerSeenAt)
@@ -698,6 +721,14 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
   let sqliteCommitted = false;
   const warnings = [];
 
+  /**
+
+   * @zettly-code DWF-TASK-CONTEXT-022
+
+   * @purpose Roll back focus bindings when a task transition fails before commit.
+
+   */
+
   const rollbackPreCommit = async (reason) => {
     let focusRollbackError = null;
     if (claimedNewFocus && hasRequestedFocus) {
@@ -924,6 +955,7 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
         }));
         workflowState.state.dodSource = "manual";
         workflowState.state.dodRevision = 0;
+        workflowState.state.taskContext = taskContextCheck.context;
         workflowState.state.preflight = preflight;
         workflowState.state.testsSkipped = false;
         workflowState.state.testsSkippedReason = "";

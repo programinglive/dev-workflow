@@ -7,7 +7,7 @@
 > **Let agents write code. Make every change accountable.**  
 > **Local-first, MIT-licensed, zero external accounts required.**
 
-Current release: <!-- VERSION -->4.1.7<!-- /VERSION -->. Per-release details live in the [CHANGELOG](CHANGELOG.md).
+Current release: <!-- VERSION -->4.1.8<!-- /VERSION -->. Per-release details live in the [CHANGELOG](CHANGELOG.md).
 
 ---
 
@@ -208,6 +208,10 @@ Choose your MCP client guide:
 
 After connecting, walk through your first governed task in [docs/getting-started/first-task.md](docs/getting-started/first-task.md).
 
+### SSH targets: always use `~/.ssh/config` Host aliases
+
+Every fleet and POS device has a different login user, so agents must never SSH to a bare hostname, MagicDNS name, or IP with an assumed local user — that silently falls back to the local account and fails (for example, `timeless-fatmawati` without an alias denies auth, while the alias `timeless-fatmawati-pos`, User `HP`, works). Before the first connection to any target, run `ssh -G <alias>` and confirm user/hostname/identityfile match the intended device; if the alias is missing, add it to `~/.ssh/config` first with the correct `User` and `IdentityFile` instead of guessing `user@host`. This rule is part of the managed rule block (`MANAGED_RULE_BLOCK` in `managed/rollout.cjs`) and syncs fleet-wide via `node managed/rollout.cjs --rules-only`.
+
 ---
 
 ## Capability Layers (Core vs Optional)
@@ -234,6 +238,7 @@ devwf zettly disconnect --confirm
 
 - Per-user credentials only (never stored in shell history; uses interactive prompt, `--token-stdin`, or `ZETTLY_API_TOKEN`).
 - Disconnecting preserves all local SQLite history and leaves remote Todos untouched.
+- `start_task` and `refine_with_ai` accept an optional bounded `context` object (`findings`, `solution`, `relatedFiles`, `evidence`, `constraints`, `relatedTodos`). It is rendered into the synced Todo/outcome and summarized in workflow status, capped at 2,400 rendered characters so future sessions reuse the findings without re-reading raw files or logs. Calendar placement is mandatory and context-independent: a new synced Todo gets `due_date` set to the current Asia/Jakarta work date, an existing active Todo with no `due_date` is filled with that date, and explicit due dates or deadlines are never overwritten. Completed Todos appear on the Zettly calendar on their Asia/Jakarta `completed_at` date. Related Todo ids are stored as references only; their remote content is not fetched during synchronization.
 
 ### Optional Android Companion
 **DevWorkflow Android Companion** is an optional remote engineering cockpit for supported Android devices (adaptive layouts for phones and tablets). See [docs/integrations/android-companion.md](docs/integrations/android-companion.md).
@@ -280,6 +285,7 @@ devwf zettly disconnect --confirm
 - `commit_and_push` no longer demands a test file when the working tree is documentation-only (markdown or `docs/` paths).
 - `release_claim` closes an orphaned session claim immediately instead of waiting out the 15-minute staleness window; `list_active_sessions` folds duplicate `proc-` cards under their real `ses-` session.
 - Every `complete_task` also writes a compact Markdown handoff pack to `.dev-workflow/chat-packs/` and publishes it as a Zettly Note (`[AI Chat Pack] <title>`) for copy-paste into other assistants.
+- **Calendar work log:** New Zettly Todos created by dev-workflow get `due_date` set to the current Asia/Jakarta work date, and active Todos with no due date are filled the same way; explicit deadlines are preserved. Zettly renders completed Todos on their Asia/Jakarta `completed_at` date, so every completed task records the day it actually finished.
 - Tool profile: `DEVWF_TOOL_PROFILE` selects the catalog (core/standard/full); a full-profile session pays the catalog tax in exchange for waiver, force-complete, handoff, focus, and Sentry tools — device configs here run `full` intentionally.
 - Governance: `force_complete_task` authorizes with a distinct owner ticket alone; `DEVWF_GOVERNANCE_OVERRIDE_TOKEN` becomes an additional check when configured, and `ownerApprovalRef` is accepted as an `approvalTicket` alias.
 - After a host restart kills the kernel mutex, the next tool call re-acquires the worktree capability once (bounded 5s race) before falling back to the manual recovery hint.

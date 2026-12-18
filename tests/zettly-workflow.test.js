@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {syncZettlyTask,closeZettlyTask,flushZettlyOutbox,assignWorkflowIdentity} from '../zettly-workflow.js';
+import {syncZettlyTask,closeZettlyTask,flushZettlyOutbox,assignWorkflowIdentity,jakartaDate} from '../zettly-workflow.js';
 
 const env={DEVWF_ZETTLY_SYNC:'1',DEVWF_MACHINE:'test-device'};
 function workflow() {
@@ -31,6 +31,56 @@ test('start creates one linked Todo and repeated progress reuses it',async()=>{
  const snapshot=structuredClone(state.state);
  assignWorkflowIdentity(state.state,snapshot,{description:snapshot.taskDescription});
  assert.equal(state.state.workflowTaskId,identity);
+});
+
+test('new dev-workflow Todos are placed on today Jakarta calendar date',async()=>{
+ const state=workflow(),client=api();assignWorkflowIdentity(state.state,null,{});
+ const result=await syncZettlyTask(state,{env,client});
+ assert.equal(result.ok,true);
+ const post=client.calls.find(call=>call.method==='POST'&&call.route==='/todos');
+ assert.equal(post.body.due_date,jakartaDate());
+ assert.equal(client.tasks.get(1).due_date,jakartaDate());
+});
+
+test('active sync fills a missing due_date while preserving an explicit deadline',async()=>{
+ const state=workflow(),client=api();
+ client.tasks.set(42,{id:42,title:'Missing due date',description:'Owner context',is_completed:false,due_date:null});
+ client.tasks.set(43,{id:43,title:'Explicit deadline',description:'Owner context',is_completed:false,due_date:'2030-01-15'});
+ assignWorkflowIdentity(state.state,null,{zettlyTodoId:42});
+ await syncZettlyTask(state,{env,client});
+ assert.equal(client.tasks.get(42).due_date,jakartaDate());
+ for(const call of client.calls)if(call.method==='PATCH'&&call.route==='/todos/42')assert.equal(call.body.due_date,jakartaDate());
+ const explicitState=workflow();
+ assignWorkflowIdentity(explicitState.state,null,{zettlyTodoId:43});
+ await syncZettlyTask(explicitState,{env,client});
+ assert.equal(client.tasks.get(43).due_date,'2030-01-15');
+ assert.equal(client.calls.some(call=>call.method==='PATCH'&&call.route==='/todos/43'&&Object.hasOwn(call.body,'due_date')),false);
+});
+
+test('terminal completion preserves an explicit due_date deadline',async()=>{
+ const state=workflow(),client=api();
+ client.tasks.set(43,{id:43,title:'Explicit deadline',description:'Owner context',is_completed:false,due_date:'2030-01-15'});
+ assignWorkflowIdentity(state.state,null,{zettlyTodoId:43});
+ await syncZettlyTask(state,{env,client});
+ state.state.definitionOfDone[0].status='done';state.state.definitionOfDone[0].evidence='Verified';
+ await closeZettlyTask(state,'completed',{commitMessage:'feat: calendar placement'},{env,client});
+ assert.equal(client.tasks.get(43).is_completed,true);
+ assert.equal(client.tasks.get(43).due_date,'2030-01-15');
+});
+
+test('an older synced Todo without due_date is filled even when the description hash is unchanged',async()=>{
+ const state=workflow(),client=api();assignWorkflowIdentity(state.state,null,{});
+ await syncZettlyTask(state,{env,client});
+ client.tasks.get(1).due_date=null;
+ delete state.state.zettly.dueDateChecked;
+ await syncZettlyTask(state,{env,client});
+ assert.equal(client.tasks.get(1).due_date,jakartaDate());
+});
+
+test('jakartaDate resolves the owner work date at the UTC day boundary',()=>{
+ assert.equal(jakartaDate('2026-12-18T16:59:59Z'),'2026-12-18');
+ assert.equal(jakartaDate('2026-12-18T17:00:00Z'),'2026-12-19');
+ assert.equal(jakartaDate('2026-12-18T23:59:59Z'),'2026-12-19');
 });
 
 test('refined context updates the existing Todo block without creating another Todo',async()=>{

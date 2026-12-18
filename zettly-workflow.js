@@ -12,10 +12,24 @@ import {validateTaskSource,originForTask,buildTaskProvenance} from './task-prove
 import {renderAiSessions} from './ai-sessions.js';
 import {renderCheckpointElement} from './tools/handler-modules/checkpoint-block.js';
 import {deriveTags,ensureTags} from './zettly-tags.js';
+import {renderTaskContext} from './src/task-context.js';
 
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const TERMINAL=['completed','cancelled','closed_with_exceptions'];
+const JAKARTA_TIME_ZONE='Asia/Jakarta';
+
+/**
+ * @zettly-code DWF-CALENDAR-001
+ * @purpose Resolve a timestamp to its Asia/Jakarta calendar date so dev-workflow Todos land on the owner's actual work day.
+ */
+export function jakartaDate(value=Date.now()) {
+  const date=value instanceof Date?value:new Date(value);
+  const valid=Number.isFinite(date.getTime())?date:new Date();
+  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:JAKARTA_TIME_ZONE,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(valid);
+  const pick=type=>parts.find(part=>part.type===type)?.value||'';
+  return `${pick('year')}-${pick('month')}-${pick('day')}`;
+}
 
 export function validateZettlyTaskArguments(args={}) {
   const sourceError=validateTaskSource(args.source,args.zettlyTodoId);if(sourceError)return sourceError;
@@ -69,6 +83,14 @@ function checkedClient(client,guard) {
 }
 function isStateFailure(error) {return ['STATE_CONFLICT','STATE_UNAVAILABLE','SECRET_CONTENT_DENIED'].includes(error?.code);}
 
+/**
+
+ * @zettly-code DWF-TASK-CONTEXT-034
+
+ * @purpose Ensure a stable workflow identity before Zettly synchronization.
+
+ */
+
 function ensureIdentity(state) {
   if(!state.workflowTaskId)state.workflowTaskId='workflow-'+hash([state.taskDescription,state.projectDir,state.taskStartedAt||'']).slice(0,32);
   state.zettly||={taskId:state.workflowTaskId,todoId:null};
@@ -88,6 +110,10 @@ function pending(state,error) {
       ? `Retry with sync_zettly_task; do not create a duplicate Todo.`
       : `Do not create a duplicate Todo.`)};
 }
+/**
+ * @zettly-code DWF-TASK-CONTEXT-012
+ * @purpose Render structured findings, solution, related files and evidence into the synced Zettly Todo block.
+ */
 function blockFor(state,status,args={}) {
   const safe=sanitize({task:state.taskDescription,project:state.projectDir,phase:status,plan:state.plan||[],dod:state.definitionOfDone||[],commit:args.commitMessage||state.lastCommitMessage||'',next:args.nextSteps||[],reason:args.reason||''});
   const id=escape(state.workflowTaskId);
@@ -95,6 +121,7 @@ function blockFor(state,status,args={}) {
   const dod=safe.dod.map(item=>`[${item.status==='done'?'x':item.status==='waived'?'-':' '}] ${item.text}${item.evidence?' — '+item.evidence:''}`).join('\n');
   const refinement=sanitize(state.refinement||{});
   const bug=refinement.bugContext?`Symptom: ${refinement.bugContext.symptom}\nReproduction: ${refinement.bugContext.reproduction.join(' -> ')}\nObserved: ${refinement.bugContext.observed}\nExpected: ${refinement.bugContext.expected}\nEvidence: ${refinement.bugContext.evidence}\nConstraints: ${refinement.bugContext.constraints}`:'';
+  const taskContext=renderTaskContext(state.taskContext||null,state.documentationFiles||[]);
   const links=externalLinkSummary(state);
   const sessions=renderAiSessions(state);
   // The checkpoint element travels inside the same block so mergeBlock keeps it.
@@ -108,7 +135,7 @@ function blockFor(state,status,args={}) {
     commits:state.checkpoint?.commits??[],
     handover:state.checkpoint?.handover??null,
   });
-  return `<!-- dev-workflow:${id}:start --><section data-dev-workflow-id="${id}"><h3>Dev Workflow</h3><p>Task ID: <code>${id}</code></p><p>Project: ${escape(safe.project)}</p><p>Status: ${escape(status)}</p><p>Implementation language: English</p>${links?`<h4>Connected work</h4><pre>${escape(links)}</pre>`:''}${sessions.length?`<h4>AI sessions</h4><pre>${escape(sessions.join('\n'))}</pre>`:''}${refinement.context?`<h4>Refined task context</h4><pre>${escape(refinement.context)}</pre>`:''}${bug?`<h4>Bug investigation</h4><pre>${escape(bug)}</pre>`:''}<h4>Plan</h4><pre>${escape(plan)}</pre><h4>Definition of done</h4><pre>${escape(dod)}</pre>${safe.commit?`<p>Commit: ${escape(safe.commit)}</p>`:''}${safe.reason?`<p>Reason: ${escape(safe.reason)}</p>`:''}${safe.next.length?`<h4>Next action</h4><pre>${escape(safe.next.join('\n'))}</pre>`:''}${checkpoint}</section><!-- dev-workflow:${id}:end -->`;
+  return `<!-- dev-workflow:${id}:start --><section data-dev-workflow-id="${id}"><h3>Dev Workflow</h3><p>Task ID: <code>${id}</code></p><p>Project: ${escape(safe.project)}</p><p>Status: ${escape(status)}</p><p>Implementation language: English</p>${links?`<h4>Connected work</h4><pre>${escape(links)}</pre>`:''}${sessions.length?`<h4>AI sessions</h4><pre>${escape(sessions.join('\n'))}</pre>`:''}${refinement.context?`<h4>Refined task context</h4><pre>${escape(refinement.context)}</pre>`:''}${bug?`<h4>Bug investigation</h4><pre>${escape(bug)}</pre>`:''}${taskContext?`<h4>Task context</h4><pre>${escape(taskContext)}</pre>`:''}<h4>Plan</h4><pre>${escape(plan)}</pre><h4>Definition of done</h4><pre>${escape(dod)}</pre>${safe.commit?`<p>Commit: ${escape(safe.commit)}</p>`:''}${safe.reason?`<p>Reason: ${escape(safe.reason)}</p>`:''}${safe.next.length?`<h4>Next action</h4><pre>${escape(safe.next.join('\n'))}</pre>`:''}${checkpoint}</section><!-- dev-workflow:${id}:end -->`;
 }
 function externalLinkSummary(state) {
   const links=sanitize(state.zettly?.externalLinks||{});
@@ -136,6 +163,10 @@ function mergeBlock(description,state,block) {
   const without=String(description||'').replace(new RegExp(`<!-- dev-workflow:${id}:start -->[\\s\\S]*?<!-- dev-workflow:${id}:end -->`,'g'),'').trim();
   return without?without+'\n\n'+block:block;
 }
+/**
+ * @zettly-code DWF-CALENDAR-002
+ * @purpose Synchronize a workflow task to Zettly while keeping every new Todo on the calendar and preserving explicit due dates.
+ */
 async function syncState(workflowState,state,status,args,options) {
   ensureIdentity(state);
   const guard=ownershipGuard(workflowState);
@@ -146,7 +177,7 @@ async function syncState(workflowState,state,status,args,options) {
   if(options.todoId){if(Number(state.zettly.todoId)!==Number(options.todoId))state.zettlyContext=null;state.zettly.todoId=Number(options.todoId);}
   const block=blockFor(state,status,args);
   const payloadHash=hash([block,status]);
-  if(!options.force&&Number.isSafeInteger(state.zettly.todoId)&&state.zettly.todoId>0&&state.zettly.lastPayloadHash===payloadHash&&!state.zettly.pending)return {ok:true,note:`Zettly Todo #${state.zettly.todoId} is linked.`};
+  if(!options.force&&Number.isSafeInteger(state.zettly.todoId)&&state.zettly.todoId>0&&state.zettly.lastPayloadHash===payloadHash&&!state.zettly.pending&&state.zettly.dueDateChecked===true)return {ok:true,note:`Zettly Todo #${state.zettly.todoId} is linked.`};
   try {
     let todo;
     if(state.zettly.todoId) {
@@ -166,7 +197,7 @@ async function syncState(workflowState,state,status,args,options) {
         try {
           const tagNames=deriveTags({taskDescription:state.taskDescription,taskType:state.taskType,projectDir:state.projectDir,taskOrigin:buildTaskProvenance(state)});
           const tagIds=await ensureTags({client,names:tagNames});
-          created=await client.request('POST','/todos',{type:'todo',title:String(sanitize(state.taskDescription)).slice(0,255),description:block,...(state.focus?.id?{focus_id:Number(state.focus.id)}:{}),...(tagIds.length?{tag_ids:tagIds}:{})});
+          created=await client.request('POST','/todos',{type:'todo',title:String(sanitize(state.taskDescription)).slice(0,255),description:block,due_date:jakartaDate(),...(state.focus?.id?{focus_id:Number(state.focus.id)}:{}),...(tagIds.length?{tag_ids:tagIds}:{})});
         }
         catch(error){if(error.status&&error.status<500)state.zettly.createAttempted=false;throw error;}
         todo=created.data;
@@ -180,8 +211,11 @@ async function syncState(workflowState,state,status,args,options) {
     const isTerminal=TERMINAL.includes(status);
     const allDodProven=Array.isArray(state.definitionOfDone)&&state.definitionOfDone.length>0&&state.definitionOfDone.every(item=>item.status==='done'||item.status==='waived');
     const shouldComplete=status==='completed'||(status==='closed_with_exceptions'&&allDodProven);
-    const body={description,...(shouldComplete?{is_completed:true}:{})};
-    if(todo.description!==description||(shouldComplete&&!todo.is_completed))await client.request('PATCH',`/todos/${todo.id}`,body);
+    const existingDueDate=String(todo.due_date||'').slice(0,10);
+    const needsDueDate=!isTerminal&&!existingDueDate;
+    const body={description,...(shouldComplete?{is_completed:true}:{}),...(needsDueDate?{due_date:jakartaDate()}:{})};
+    if(todo.description!==description||(shouldComplete&&!todo.is_completed)||needsDueDate)await client.request('PATCH',`/todos/${todo.id}`,body);
+    state.zettly.dueDateChecked=true;
     if(!isTerminal&&state.focus?.id&&!state.zettly.priorityPromoted&&options.env?.NODE_TEST_CONTEXT===undefined&&!options.client){
       state.zettly.priorityPromoted=true;
       const isUrgent=state.taskType==='bugfix'||/\b(urgent|p0|hotfix|incident|security|critical|blocker|broken|outage)\b/i.test(String(state.currentTask||''));
@@ -197,6 +231,14 @@ async function syncState(workflowState,state,status,args,options) {
   } catch(error) {if(isStateFailure(error))throw error;const result=pending(state,error);await persist(workflowState,guard);return result;}
 }
 
+/**
+
+ * @zettly-code DWF-TASK-CONTEXT-024
+
+ * @purpose Synchronize the active workflow state, including task context, to the linked Zettly Todo.
+
+ */
+
 export async function syncZettlyTask(workflowState,options={}) {
   // An explicitly injected client already chose its transport; only the
   // self-resolving path is gated by the sync flag and the test context.
@@ -206,17 +248,26 @@ export async function syncZettlyTask(workflowState,options={}) {
   if(!state.taskDescription)return {ok:true,note:''};
   return syncState(workflowState,state,state.currentPhase||'coding',{},options);
 }
+/**
+ * @zettly-code DWF-TASK-CONTEXT-013
+ * @purpose Include the bounded task context and related files in the durable Zettly outcome entry.
+ */
 function outcomeContent(state,status,args) {
   const safe=sanitize({task:state.taskDescription,project:state.projectDir,commit:args.commitMessage||state.lastCommitMessage||'',dod:state.definitionOfDone||[],files:state.documentationFiles||[],next:args.nextSteps||[],reason:args.reason||''});
   const sessions=renderAiSessions(state);
-  return [`[Dev Workflow outcome ID: ${state.workflowTaskId}; status: ${status}]`,`Status: ${status}`,`Task: ${safe.task}`,`Project: ${safe.project}`,`Commit: ${safe.commit}`,`Documentation: ${safe.files.join(', ')}`,externalLinkSummary(state),...sessions.map(line=>`AI session: ${line}`),...safe.dod.map(item=>`${item.status}: ${item.text}${item.evidence?' — '+item.evidence:''}`),safe.reason?`Reason: ${safe.reason}`:'',safe.next.length?`Next action: ${safe.next.join('; ')}`:''].filter(Boolean).join('\n');
+  const taskContext=renderTaskContext(state.taskContext||null,state.documentationFiles||[]);
+  return [`[Dev Workflow outcome ID: ${state.workflowTaskId}; status: ${status}]`,`Status: ${status}`,`Task: ${safe.task}`,`Project: ${safe.project}`,`Commit: ${safe.commit}`,`Documentation: ${safe.files.join(', ')}`,taskContext?`Task context:\n${taskContext}`:'',externalLinkSummary(state),...sessions.map(line=>`AI session: ${line}`),...safe.dod.map(item=>`${item.status}: ${item.text}${item.evidence?' — '+item.evidence:''}`),safe.reason?`Reason: ${safe.reason}`:'',safe.next.length?`Next action: ${safe.next.join('; ')}`:''].filter(Boolean).join('\n');
 }
+/**
+ * @zettly-code DWF-CALENDAR-003
+ * @purpose Flush one queued terminal sync and anchor its linked outcome entry to the Asia/Jakarta completion date.
+ */
 async function flushItem(workflowState,item,options) {
   const guard=ownershipGuard(workflowState);
   const result=await syncState(workflowState,item.snapshot,item.status,item.args,options);
   if(!result.ok)return result;
   const client=checkedClient(await clientFor(options),guard);
-  const date=item.createdAt.slice(0,10);
+  const date=jakartaDate(item.createdAt);
   try {
     const marker=`[Dev Workflow outcome ID: ${item.snapshot.workflowTaskId}; status: ${item.status}]`;
     const existing=await client.request('GET',`/journal/entries?date=${date}&kind=outcome`);
@@ -235,6 +286,10 @@ async function flushItem(workflowState,item,options) {
     return {ok:true,journalId,note:`Zettly Todo #${item.snapshot.zettly.todoId} and linked outcome #${journalId} synchronized (${item.status}).`};
   } catch(error) {if(isStateFailure(error))throw error;const failed=pending(item.snapshot,error);await persist(workflowState,guard);return failed;}
 }
+/**
+ * @zettly-code DWF-TASK-CONTEXT-014
+ * @purpose Preserve structured task context through terminal Zettly synchronization.
+ */
 export async function closeZettlyTask(workflowState,status,args={},options={}) {
   if(!zettlySyncEnabled(options.env||process.env))return {ok:true,disabled:true,note:''};
   if(!TERMINAL.includes(status)||!workflowState.state.taskDescription)return {ok:true,note:''};
@@ -243,7 +298,7 @@ export async function closeZettlyTask(workflowState,status,args={},options={}) {
   const queue=workflowState.state.zettlyOutbox||=[];
   let item=queue.find(entry=>entry.snapshot.workflowTaskId===workflowState.state.workflowTaskId);
   const state=workflowState.state;
-  const snapshot=structuredClone({taskDescription:state.taskDescription,taskType:state.taskType,projectDir:state.projectDir,taskStartedAt:state.taskStartedAt,workflowTaskId:state.workflowTaskId,zettly:state.zettly,definitionOfDone:state.definitionOfDone||[],plan:state.plan||[],documentationFiles:state.documentationFiles||[],lastCommitMessage:state.lastCommitMessage});
+  const snapshot=structuredClone({taskDescription:state.taskDescription,taskType:state.taskType,projectDir:state.projectDir,taskStartedAt:state.taskStartedAt,workflowTaskId:state.workflowTaskId,zettly:state.zettly,definitionOfDone:state.definitionOfDone||[],plan:state.plan||[],documentationFiles:state.documentationFiles||[],taskContext:state.taskContext||null,refinement:state.refinement||{},lastCommitMessage:state.lastCommitMessage});
   if(!item){item={snapshot,status,args:structuredClone(args),createdAt:new Date().toISOString()};queue.push(item);}
   else {
     const queuedLink=item.snapshot.zettly||{};

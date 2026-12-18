@@ -308,6 +308,14 @@ async function verifyPushed(git, branch) {
   };
 }
 
+/**
+
+ * @zettly-code DWF-TASK-CONTEXT-031
+
+ * @purpose Commit and push the governed task changes on the bound branch.
+
+ */
+
 export async function handleCommitAndPush(args, context) {
   const { workflowState, exec, git, utils } = context;
 
@@ -457,6 +465,14 @@ export async function handleCommitAndPush(args, context) {
 
   // Label laporan memakai repo yang benar-benar dipakai git bila diketahui.
   const repoName = gitToplevel || repoLabel();
+
+  /**
+
+   * @zettly-code DWF-TASK-CONTEXT-026
+
+   * @purpose Run a fenced operation under the active worktree capability.
+
+   */
 
   const runFenced = (op, fn) =>
     typeof workflowState._withOwnershipFence === "function"
@@ -923,6 +939,7 @@ export async function handleCompleteTask(args, workflowState, context = {}) {
     },
     recommendations,
     aiSuggestions,
+    taskContext: workflowState.state.taskContext || null,
   };
 
   workflowState.addToHistory(entry);

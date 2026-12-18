@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [4.1.8](https://github.com/programinglive/dev-workflow/compare/v4.1.7...v4.1.8) (2026-12-15)
+
+
+### ✨ Features
+
+* **cicd:** add coding-agent VM watchdog and delegated monitor ([b997875](https://github.com/programinglive/dev-workflow/commit/b9978754ca5535607bf1023d64b4a1c47244faf9))
+* **task:** add bounded structured context to start_task sync ([01ff0c6](https://github.com/programinglive/dev-workflow/commit/01ff0c69ddf67afc7b2b2d90f26300e999f38347))
+
+
+### 📝 Documentation
+
+* **task:** add structured task context guide ([1cb6d7a](https://github.com/programinglive/dev-workflow/commit/1cb6d7aec9c5b776a14c3e9c9fbef77fbf486257))
+* **task:** clarify calendar placement for structured context ([5bbc6e4](https://github.com/programinglive/dev-workflow/commit/5bbc6e44755939f93416ddbd4975e8086074df26))
+* **task:** note related Todo ids are references only ([ffb7bf9](https://github.com/programinglive/dev-workflow/commit/ffb7bf9b077eface55428debd201f44c1e2d1c43))
+
+
+### 🧹 Chores
+
+* **release:** scope verify command for v4.1.8 cut ([9a8ac4e](https://github.com/programinglive/dev-workflow/commit/9a8ac4ee9fad7adf18179f4cacc176e79f49c024))
+
 ### [4.1.7](https://github.com/programinglive/dev-workflow/compare/v4.1.6...v4.1.7) (2026-12-14)
 
 

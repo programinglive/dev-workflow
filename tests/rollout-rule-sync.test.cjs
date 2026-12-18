@@ -29,11 +29,27 @@ test('workflow-guidance exports CLI-First, Mandatory Mermaid Flow, Pareto Priori
   assert.match(guidanceSource, /Mobile-First Web Architecture/);
 });
 
+test('managed rollout rule block mandates calendar work-log placement', () => {
+  const rolloutSource = fs.readFileSync(path.join(__dirname, '..', 'managed', 'rollout.cjs'), 'utf8');
+  assert.match(rolloutSource, /Calendar work log/);
+  assert.match(rolloutSource, /due_date/);
+  assert.match(rolloutSource, /Asia\/Jakarta/);
+});
+
 test('managed rollout rule block enforces Mobile-First Web Architecture', () => {
   const rolloutSource = fs.readFileSync(path.join(__dirname, '..', 'managed', 'rollout.cjs'), 'utf8');
   assert.match(rolloutSource, /Mobile-First Web Architecture/);
   assert.match(rolloutSource, /360-390px/);
   assert.match(rolloutSource, /44x44px/);
+});
+
+test('managed rollout rule block mandates SSH config Host aliases (never bare hostname with assumed local user)', () => {
+  const rolloutSource = fs.readFileSync(path.join(__dirname, '..', 'managed', 'rollout.cjs'), 'utf8');
+  assert.match(rolloutSource, /SSH targets: always use the ~\/\.ssh\/config Host alias/);
+  assert.match(rolloutSource, /never a bare hostname/);
+  assert.match(rolloutSource, /ssh -G <alias>/);
+  assert.match(rolloutSource, /timeless-fatmawati-pos/);
+  assert.match(rolloutSource, /ministry-pos/);
 });
 
 test('managed rollout rule block enforces Business-Process-First, Daily Sentry Zero, and UI/UX-Last priority hierarchy', () => {
