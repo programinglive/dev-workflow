@@ -284,15 +284,20 @@ function forceRestartRemote(device) {
  * @zettly-code ZC-DW-RESTART-FORCE-005
  * @purpose Persist devices that could not be restarted so a background watcher retries them until they answer.
  * @domain tooling
- * @bug-fix BUG-FLEET-RESTART-SKIP
- * @root-cause An offline device was forgotten after one failed SSH attempt, so the fix never reached it.
- * @fix Store pending devices with attempt counts and retry metadata, and clear them as soon as a retry succeeds.
+ * @bug-fix BUG-FLEET-RESTART-PENDING-PATH
+ * @root-cause When the platform DevWorkflow state directory did not exist yet, path.join('', 'restart-pending.json') resolved to a path relative to the caller's working directory, writing the pending file into the repository root and tying retries to the watcher's CWD.
+ * @fix Resolve the pending file to an absolute path: explicit env override, then the platform state root, then DEVWF_PROFILE_DIR or ~/.devworkflow.
  * @related managed/rollout.cjs, tests/restart-devices-liveness.test.cjs
  * @tests tests/restart-devices-liveness.test.cjs
  */
-function pendingFile() {
-  return process.env.DEVWF_RESTART_PENDING_FILE
-    || path.join(platformStateBaseDirLocal(), 'restart-pending.json');
+function pendingFile(env = process.env) {
+  if (env.DEVWF_RESTART_PENDING_FILE) return path.resolve(env.DEVWF_RESTART_PENDING_FILE);
+  const base = platformStateBaseDirLocal(env);
+  if (base) return path.join(base, 'restart-pending.json');
+  const fallback = env.DEVWF_PROFILE_DIR && env.DEVWF_PROFILE_DIR.trim()
+    ? path.resolve(env.DEVWF_PROFILE_DIR.trim())
+    : path.join(os.homedir(), '.devworkflow');
+  return path.join(fallback, 'restart-pending.json');
 }
 
 /**

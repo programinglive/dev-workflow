@@ -151,6 +151,29 @@ test('restart-devices defaults to all devices without requiring --all', () => {
   assert.equal(parseArgs(['--watch', '--interval-ms', '60000']).intervalMs, 60000);
 });
 
+test('pending restart file always resolves to an absolute path, never the caller CWD', () => {
+  const previous = {
+    pending: process.env.DEVWF_RESTART_PENDING_FILE,
+    profile: process.env.DEVWF_PROFILE_DIR,
+  };
+  delete process.env.DEVWF_RESTART_PENDING_FILE;
+  const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dwf-pending-profile-'));
+  process.env.DEVWF_PROFILE_DIR = profileDir;
+  try {
+    const { pendingFile } = require('../managed/restart-devices.cjs');
+    const resolved = pendingFile(process.env);
+    assert.ok(path.isAbsolute(resolved), `expected absolute path, got ${resolved}`);
+    assert.equal(path.dirname(resolved), path.resolve(profileDir));
+    assert.equal(path.basename(resolved), 'restart-pending.json');
+  } finally {
+    if (previous.pending === undefined) delete process.env.DEVWF_RESTART_PENDING_FILE;
+    else process.env.DEVWF_RESTART_PENDING_FILE = previous.pending;
+    if (previous.profile === undefined) delete process.env.DEVWF_PROFILE_DIR;
+    else process.env.DEVWF_PROFILE_DIR = previous.profile;
+    fs.rmSync(profileDir, { recursive: true, force: true });
+  }
+});
+
 test('pending restart store is durable and removable', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dwf-restart-pending-'));
   const previous = process.env.DEVWF_RESTART_PENDING_FILE;
