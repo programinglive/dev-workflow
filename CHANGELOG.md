@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [4.3.2](https://github.com/programinglive/dev-workflow/compare/v4.3.1...v4.3.2) (2026-12-19)
+
+
+### 🐛 Bug Fixes
+
+* **managed:** force-restart every fleet device after any DevWorkflow fix ([d843d5c](https://github.com/programinglive/dev-workflow/commit/d843d5c8e16d5f305f7d179f25378e027d82ddf1))
+
 ### [4.3.1](https://github.com/programinglive/dev-workflow/compare/v4.3.0...v4.3.1) (2026-12-19)
 
 

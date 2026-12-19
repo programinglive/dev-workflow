@@ -15,6 +15,7 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 4.3.2 | 2026-12-19 | **managed:** force-restart every fleet device after any DevWorkflow fix (d843d5c) |
 | 4.3.1 | 2026-12-19 | **zettly:** use filtered Todo lookup for sync on large accounts (afbbe8c) |
 | 4.3.0 | 2026-12-19 | **ci:** guard generated catalog in CI and harden flow notices (e13d733) |
 | 4.2.0 | 2026-12-19 | **guidance:** expose profile diagnostics and truthful flow state (0dd7242) |
@@ -118,6 +119,14 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 
 
+
+
+## 4.3.2
+
+Released on **2026-12-19**.
+
+- **managed:** force-restart every fleet device after any DevWorkflow fix (d843d5c)
+- **zettly:** use filtered Todo lookup for sync on large accounts (afbbe8c)
 
 ## 4.3.1
 
