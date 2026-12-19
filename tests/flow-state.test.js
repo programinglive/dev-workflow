@@ -49,6 +49,15 @@ test("getFlowState tolerates old or partial task state shapes", () => {
   assert.equal(getFlowState({ featureFlowCreated: true }, { zettlyEnabled: false }), FLOW_STATE.LOCAL_ONLY);
 });
 
+test("a present drawing id wins over a disabled Zettly flag", () => {
+  const state = getFlowState(
+    { featureFlowCreated: true, zettly: { externalLinks: { drawing: { id: 901 } } } },
+    { zettlyEnabled: false },
+  );
+  assert.equal(state, FLOW_STATE.SYNCED);
+  assert.equal(flowReminder(state), null);
+});
+
 test("isJsonPayload detects JSON objects and arrays and rejects plain or malformed text", () => {
   assert.equal(isJsonPayload('{"a":1}'), true);
   assert.equal(isJsonPayload("[1,2]"), true);

@@ -161,6 +161,11 @@ test("WEB-13..WEB-18: GitHub Actions release and web deploy workflows invoke rel
   assert.ok(webDeploy.includes("/use-cases/"));
   assert.ok(webDeploy.includes("/docs/"));
   assert.ok(webDeploy.includes("audit_code"));
+
+  const ciWorkflow = fs.readFileSync(path.join(REPO_ROOT, ".github", "workflows", "ci.yml"), "utf8");
+  assert.ok(ciWorkflow.includes("catalog-guard"));
+  assert.ok(ciWorkflow.includes("generate-docs-data.mjs"));
+  assert.ok(ciWorkflow.includes("git diff --exit-code -- web/lib/catalog.generated.ts"));
 });
 
 // ============================================================================

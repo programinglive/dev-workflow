@@ -693,20 +693,35 @@ export async function handleToolCall(context) {
       const st = context.workflowState.state || {};
       const skip = new Set(['create_feature_flow','get_workflow_status','focus','get_integration_status','start_task']);
       if (st.currentPhase && st.currentPhase !== 'idle' && !skip.has(name)) {
-        const text = response?.content?.[0]?.text;
         // Machine-readable payloads must stay parseable; the reminder would
         // corrupt JSON that callers parse directly or structured payloads.
         const zettlyEnabled = zettlySyncEnabled(context.zettlyOptions?.env || process.env);
         const flowState = getFlowState(st, { zettlyEnabled });
+        if (flowState === FLOW_STATE.SYNCED && st.flowPendingNoticeShown === true) {
+          st.flowPendingNoticeShown = false;
+          if (typeof context.workflowState.save === 'function') {
+            try { await context.workflowState.save(); } catch { /* best effort reset */ }
+          }
+        }
         const reminder = flowReminder(flowState);
-        if (reminder && shouldAppendReminder({ text, structuredContent: response?.structuredContent })) {
-          const pendingAlreadyShown = flowState === FLOW_STATE.LOCAL_PENDING_SYNC && st.flowPendingNoticeShown === true;
-          if (!pendingAlreadyShown) {
-            response.content[0].text = text + "\n\n⚠️ " + reminder;
-            if (flowState === FLOW_STATE.LOCAL_PENDING_SYNC) {
-              st.flowPendingNoticeShown = true;
-              if (typeof context.workflowState.save === 'function') {
-                try { await context.workflowState.save(); } catch { /* best effort one-shot marker */ }
+        if (reminder) {
+          const content = Array.isArray(response?.content) ? response.content : [];
+          let targetPart = null;
+          for (let index = content.length - 1; index >= 0; index -= 1) {
+            if (typeof content[index]?.text === 'string') {
+              targetPart = content[index];
+              break;
+            }
+          }
+          if (targetPart && shouldAppendReminder({ text: targetPart.text, structuredContent: response?.structuredContent })) {
+            const pendingAlreadyShown = flowState === FLOW_STATE.LOCAL_PENDING_SYNC && st.flowPendingNoticeShown === true;
+            if (!pendingAlreadyShown) {
+              targetPart.text = targetPart.text + "\n\n⚠️ " + reminder;
+              if (flowState === FLOW_STATE.LOCAL_PENDING_SYNC) {
+                st.flowPendingNoticeShown = true;
+                if (typeof context.workflowState.save === 'function') {
+                  try { await context.workflowState.save(); } catch { /* best effort one-shot marker */ }
+                }
               }
             }
           }

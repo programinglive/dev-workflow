@@ -264,6 +264,29 @@ test("pending-sync reminder is shown once then status keeps the pending note", a
   });
 });
 
+test("pending-sync notice resets after the flow syncs and can show again later", async () => {
+  await withState(async (state, repo) => {
+    state.state.currentPhase = "coding";
+    state.state.taskDescription = "Flow gate notice reset";
+    state.state.projectDir = repo;
+    state.state.featureFlowCreated = true;
+    state.state.mermaidCode = "graph TD\n  A --> B";
+    state.state.zettly = { todoId: 900, externalLinks: {} };
+
+    const first = await call("mark_bug_fixed", { summary: "fixed" }, state);
+    assert.match(first.content[0].text, /FLOW SAVED LOCALLY/i);
+    assert.equal(state.state.flowPendingNoticeShown, true);
+
+    state.state.zettly.externalLinks = { drawing: { id: 901 } };
+    await call("mark_bug_fixed", { summary: "fixed" }, state);
+    assert.equal(state.state.flowPendingNoticeShown, false);
+
+    state.state.zettly.externalLinks = {};
+    const third = await call("mark_bug_fixed", { summary: "fixed" }, state);
+    assert.match(third.content[0].text, /FLOW SAVED LOCALLY/i);
+  });
+});
+
 test("local-only flow state with Zettly disabled produces no pending warning", async () => {
   const previous = process.env.DEVWF_ZETTLY_SYNC;
   process.env.DEVWF_ZETTLY_SYNC = "0";

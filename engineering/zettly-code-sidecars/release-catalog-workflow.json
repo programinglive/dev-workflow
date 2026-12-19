@@ -17,6 +17,23 @@
     ]
   },
   {
+    "id": "DWF-RELEASE-CATALOG-007",
+    "purpose": "Annotate the normal CI workflow that now runs the generated website catalog freshness guard on PR and main pushes.",
+    "domain": "release",
+    "bugFix": "The stale-catalog guard previously ran only at release time, so drift reached tags before failing.",
+    "rootCause": "Normal CI had no catalog-guard job.",
+    "fix": "Add catalog-guard to ci.yml to run generate-docs-data.mjs and git diff --exit-code -- web/lib/catalog.generated.ts.",
+    "targetFile": ".github/workflows/ci.yml",
+    "entity": ".github/workflows/ci.yml",
+    "related": [
+      "DWF-RELEASE-CATALOG-003"
+    ],
+    "tests": [
+      "tests/release-recovery-and-two-stage-governance.test.js",
+      "tests/ci-workflow-hardening.test.js"
+    ]
+  },
+  {
     "id": "DWF-RELEASE-CATALOG-005",
     "purpose": "Annotate the website catalog generator entrypoint that now always uses the canonical full tool catalog.",
     "domain": "release",

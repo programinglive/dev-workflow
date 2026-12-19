@@ -6,6 +6,7 @@ import {
   formatProfileDiagnostics,
   getProfileDiagnostics,
 } from "../src/profile-diagnostics.js";
+import { profileToolCount } from "../src/tool-profiles.js";
 
 const TOOL_COUNT = getAllToolDefinitions().length;
 
@@ -58,4 +59,8 @@ test("every managed expected tool exists in the canonical catalog", () => {
   for (const name of MANAGED_EXPECTED_TOOLS) {
     assert.ok(catalog.has(name), `managed expected tool missing from catalog: ${name}`);
   }
+});
+
+test("canonical tool count equals the full profile tool count", () => {
+  assert.equal(profileToolCount("full", TOOL_COUNT), TOOL_COUNT);
 });
