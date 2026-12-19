@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [4.3.3](https://github.com/programinglive/dev-workflow/compare/v4.3.2...v4.3.3) (2026-12-19)
+
+
+### 🐛 Bug Fixes
+
+* **managed:** keep pending fleet restart list outside the working tree ([cf72c4b](https://github.com/programinglive/dev-workflow/commit/cf72c4bee319eb3cd2ddefd16acc2184a5e27ef4))
+
 ### [4.3.2](https://github.com/programinglive/dev-workflow/compare/v4.3.1...v4.3.2) (2026-12-19)
 
 
