@@ -253,8 +253,8 @@ sudo install -o devwf-releases -g devwf-releases -m 640 \
   managed/protocol.cjs managed/release-server.cjs /opt/devwf-managed/
 sudo systemctl restart devwf-managed
 
-# 3. verify
-curl -s -H "authorization: Bearer $TOKEN" http://127.0.0.1:3101/v1/current
+# 3. verify (pass the release auth header from the device config, never in shell history)
+curl -s --config "$HOME/.config/devwf/release.curl" http://127.0.0.1:3101/v1/current
 ```
 
 Devices pick the new manifest up on their next start. The version appears in
