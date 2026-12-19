@@ -69,6 +69,7 @@ import { runPreflight } from "../../preflight.js";
 import path from "node:path";
 import { assignWorkflowIdentity, validateZettlyTaskArguments, closeZettlyTask } from '../../zettly-workflow.js';
 import { normalizeTaskContext } from '../../src/task-context.js';
+import { buildTaskContract } from '../../src/task-kinds.js';
 import { recommendMcpTools, formatMcpRecommendations, formatFullMcpCatalog } from "../../mcp-index.js";
 import { normalizeBuildState, formatBuildStatusBlock } from "../../build-monitor.js";
 import {
@@ -944,6 +945,7 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
           handover: null,
         };
         workflowState.state.taskType = args.type;
+        workflowState.state.contract = buildTaskContract("code");
         workflowState.state.plan = planDerived
           ? createPlan(dodCheck.entries.map((entry) => `Complete: ${entry.text}`))
           : createPlan(planCheck.items);
