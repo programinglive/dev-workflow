@@ -138,7 +138,28 @@ export function getAllToolDefinitions() {
           },
           projectDir: {
             type: "string",
-            description: "Absolute repository path; pinned for every git operation.",
+            description: "Absolute repository path; pinned for every git operation. Used by kind 'code' only.",
+          },
+          kind: {
+            type: "string",
+            enum: ["code", "environment"],
+            description:
+              "Task kind. 'code' (default) requires a Git repository. 'environment' records a declarative filesystem scope outside Git with a server-computed baseline manifest; no Git repository, commit, tests, docs or release gate applies.",
+          },
+          scope: {
+            type: "object",
+            properties: {
+              paths: {
+                type: "array",
+                items: { type: "string", minLength: 1 },
+                minItems: 1,
+                maxItems: 20,
+                description:
+                  "Files or directories (tilde allowed) covered by an environment task. Symlinks are resolved or excluded, Git work trees and protected paths are refused.",
+              },
+            },
+            required: ["paths"],
+            additionalProperties: false,
           },
           taskId: {type:'string',minLength:3,maxLength:128,pattern:'^[A-Za-z0-9][A-Za-z0-9._:-]+$',description:'Existing task id to continue.'},
           zettlyTodoId: {type:'integer',minimum:1,description:'Existing Zettly Todo to link.'},

@@ -69,7 +69,12 @@ import { runPreflight } from "../../preflight.js";
 import path from "node:path";
 import { assignWorkflowIdentity, validateZettlyTaskArguments, closeZettlyTask } from '../../zettly-workflow.js';
 import { normalizeTaskContext } from '../../src/task-context.js';
-import { buildTaskContract } from '../../src/task-kinds.js';
+import { normalizeTaskKind, buildTaskContract } from '../../src/task-kinds.js';
+import {
+  validateEnvironmentScope,
+  ensureEnvironmentWorkspace,
+  isEnvironmentWorkspacePath,
+} from '../../src/environment-scope.js';
 import { recommendMcpTools, formatMcpRecommendations, formatFullMcpCatalog } from "../../mcp-index.js";
 import { normalizeBuildState, formatBuildStatusBlock } from "../../build-monitor.js";
 import {
@@ -379,10 +384,78 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
     );
   }
 
+  // Task kind is frozen at start_task. 'code' keeps the Git repository rules;
+  // 'environment' declares an out-of-repository filesystem scope with a
+  // server-computed baseline manifest anchored under a pseudo-project workspace.
+  let taskKind = "code";
+  let environmentScope = null;
+  try {
+    taskKind = normalizeTaskKind(args.kind);
+  } catch (error) {
+    return textResponse(
+      `⚠️ Refused: ${error.message}\n` +
+        `Supported kinds: code, environment.\n\n` +
+        `Task NOT started; the previous workflow was not changed.`
+    );
+  }
+  if (taskKind === "environment") {
+    if (typeof args.projectDir === "string" && args.projectDir.trim() !== "") {
+      return textResponse(
+        `⚠️ Refused: kind "environment" does not use projectDir.\n\n` +
+          `Declare the files covered by this task in 'scope.paths' instead; ` +
+          `environment tasks never borrow a Git repository.\n\n` +
+          `Task NOT started; the previous workflow was not changed.`
+      );
+    }
+    const scopeResult = validateEnvironmentScope(args.scope?.paths, {
+      env,
+      stateFile: workflowState.stateFile,
+      platform: process.platform,
+    });
+    if (!scopeResult.ok) {
+      return textResponse(
+        `⚠️ Refused (${scopeResult.code || "SCOPE_INVALID"}): ${scopeResult.message}\n\n` +
+          `Task NOT started; the previous workflow was not changed.`
+      );
+    }
+    let workspaceDir = "";
+    try {
+      workspaceDir = ensureEnvironmentWorkspace(scopeResult.paths, {
+        device: env.DEVWF_MACHINE || os.hostname() || "unknown",
+        env,
+      });
+    } catch (error) {
+      return textResponse(
+        `⚠️ Refused: the environment workspace could not be prepared (${error?.message || String(error)}).\n\n` +
+          `Task NOT started; the previous workflow was not changed.`
+      );
+    }
+    environmentScope = { paths: scopeResult.paths, baseline: scopeResult.baseline };
+    args = { ...args, projectDir: workspaceDir };
+  } else if (args.scope !== undefined) {
+    return textResponse(
+      `⚠️ Refused: 'scope' is only valid when kind is "environment". Remove 'scope' or pass kind: "environment".\n\n` +
+        `Task NOT started; the previous workflow was not changed.`
+    );
+  }
+
   // Validate projectDir BEFORE reset(): a task without a project is rejected outright.
   const project = resolveTaskProject(args);
   if (!project.ok) {
     return textResponse(project.message);
+  }
+  if (taskKind === "environment" && environmentScope) {
+    const baseline = environmentScope.baseline;
+    project.message =
+      `🌱 Task kind: environment (no Git repository, commit, tests, docs or release gate)\n` +
+      `📁 Environment workspace: ${project.dir}\n` +
+      `📂 Scope paths (${environmentScope.paths.length}):\n` +
+      environmentScope.paths.map((item) => `   - ${item}`).join("\n") +
+      `\n🧾 Baseline manifest: ${baseline.id} · ${baseline.fileCount} file(s) · ${baseline.totalBytes} byte(s)` +
+      (baseline.truncated
+        ? `\n   ⚠️ Baseline TRUNCATED (${baseline.truncatedReason} at ${baseline.truncatedAt}). Narrow scope.paths before completion.`
+        : "") +
+      `\n   Honest limitation: hashing covers only files inside the declared scope; writes outside it are not visible to the server.`;
   }
 
   // Resolve the target project identity and the target state file BEFORE lock validation.
@@ -494,7 +567,7 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
   }
   const sessionProject = readSessionProject({ stateFile: workflowState.stateFile });
   let sessionIdentity = null;
-  if (sessionProject) {
+  if (sessionProject && !isEnvironmentWorkspacePath(sessionProject.projectDir, { env })) {
     const observed = await captureRepositoryIdentity({ dir: sessionProject.projectDir });
     if (observed.isGitRepo) {
       sessionIdentity = {
@@ -509,15 +582,17 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
     }
   }
 
-  const switchDecision = evaluateProjectSwitch({
-    requested: requestedIdentity,
-    session: sessionIdentity,
-    allowProjectSwitch: args.allowProjectSwitch,
-    projectSwitchReason: args.projectSwitchReason,
-    allowWorkspaceTransition: args.allowWorkspaceTransition,
-    workspaceTransitionReason: args.workspaceTransitionReason,
-    focusId: args.focusId,
-  });
+  const switchDecision = taskKind === "environment"
+    ? { ok: true, switched: false, code: "ENVIRONMENT_SCOPE_TASK", match: "ENVIRONMENT_SCOPE" }
+    : evaluateProjectSwitch({
+        requested: requestedIdentity,
+        session: sessionIdentity,
+        allowProjectSwitch: args.allowProjectSwitch,
+        projectSwitchReason: args.projectSwitchReason,
+        allowWorkspaceTransition: args.allowWorkspaceTransition,
+        workspaceTransitionReason: args.workspaceTransitionReason,
+        focusId: args.focusId,
+      });
   if (!switchDecision.ok) {
     return textResponse(switchDecision.message);
   }
@@ -945,7 +1020,10 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
           handover: null,
         };
         workflowState.state.taskType = args.type;
-        workflowState.state.contract = buildTaskContract("code");
+        workflowState.state.contract = buildTaskContract(
+          taskKind,
+          environmentScope ? { scope: environmentScope } : {},
+        );
         workflowState.state.plan = planDerived
           ? createPlan(dodCheck.entries.map((entry) => `Complete: ${entry.text}`))
           : createPlan(planCheck.items);
@@ -962,7 +1040,7 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
         workflowState.state.dodSource = "manual";
         workflowState.state.dodRevision = 0;
         workflowState.state.taskContext = taskContextCheck.context;
-        workflowState.state.preflight = preflight;
+        workflowState.state.preflight = taskKind === "environment" ? null : preflight;
         workflowState.state.testsSkipped = false;
         workflowState.state.testsSkippedReason = "";
         workflowState.state.flowPendingNoticeShown = false;
@@ -979,12 +1057,14 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
           allowedOperations: ["read", "write", "commit", "push"],
         });
 
-        workflowState.state.governance = resolveInitialGovernance({
-          repository: requestedIdentity.remote || project.dir,
-          taskType: args.type,
-          description: workflowState.state.taskDescription || args.description || "",
-          governanceMode: "",
-        });
+        workflowState.state.governance = taskKind === "environment"
+          ? null
+          : resolveInitialGovernance({
+              repository: requestedIdentity.remote || project.dir,
+              taskType: args.type,
+              description: workflowState.state.taskDescription || args.description || "",
+              governanceMode: "",
+            });
 
         workflowState.state.dirtyAtStart = await captureDirtyAtStart(git);
         assignWorkflowIdentity(workflowState.state, previousTaskIdentity, args);
@@ -1296,7 +1376,7 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
     || "";
   const claimBlock = await describeActiveClaims({sessionKey: ownSessionKey});
 
-  const cliTip = args.type === "feature"
+  const cliTip = args.type === "feature" && taskKind !== "environment"
     ? `💡 Multiplatform / CLI-First Standard: Build core business logic into headless services/actions first and expose an executable CLI command before or alongside UI components. Verify CLI execution in your DoD.\n\n`
     : "";
 
@@ -1321,6 +1401,10 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
     return `\n\n📖 Preflight (bounded, read-only):\n   ${readme}\n   ${agents}\n   ${cli}${summary}\n   Fingerprint: ${fingerprint}\n   Evidence: ${record.preflightAt} · ${record.verification}`;
   })();
 
+  const workflowStepsBlock = taskKind === "environment"
+    ? `🌱 Environment task workflow:\n1. ✓ Start task & baseline manifest recorded (current)\n2. ⏳ Apply the environment change within the declared scope\n3. ⏳ Capture server-recorded verification output (next slice)\n4. ⏳ Prove each definition-of-done item\n5. ⏳ Complete task (server-computed manifest diff + sensitive scan)\n6. ✓ Workflow closed`
+    : `🎯 Be conscious about what you're coding!\n\nWorkflow Steps:\n1. ✓ Start task & Zettly Draw flow recorded (current)\n2. ⏳ Refine feature flow with 'create_feature_flow' if needed\n3. ⏳ Fix/implement the feature\n4. ⏳ Prove each definition-of-done item\n5. ⏳ Create tests\n6. ⏳ Run tests (must pass!)\n7. ⏳ Create documentation\n8. ⏳ Run 'check_ready_to_commit'\n9. ⏳ Run 'commit_and_push' (commits and pushes)\n10. ⏳ ${isToolAllowedInProfile("skip_release") ? "Run 'perform_release' or 'skip_release' (when no release is needed)" : "Run 'perform_release'"}\n11. ⏳ Complete task\n12. ✓ Workflow closed\n\nReminder: Focus on writing clean, maintainable code!`;
+
   return textResponse(
     `✅ Task Started: ${args.description}\n\n${project.message}${warningBlock}${claimBlock}${drawNote}\n\n` +
       cliTip +
@@ -1336,9 +1420,8 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
         : `${renderPlanFull(workflowState.state.plan)}\n\n`) +
       mcpBlock +
       preflightBlock +
-      `🎯 Be conscious about what you're coding!\n\nWorkflow Steps:\n1. ✓ Start task & Zettly Draw flow recorded (current)\n2. ⏳ Refine feature flow with 'create_feature_flow' if needed\n3. ⏳ Fix/implement the feature\n4. ⏳ Prove each definition-of-done item\n5. ⏳ Create tests\n6. ⏳ Run tests (must pass!)\n7. ⏳ Create documentation\n8. ⏳ Run 'check_ready_to_commit'\n9. ⏳ Run 'commit_and_push' (commits and pushes)\n10. ⏳ ${isToolAllowedInProfile("skip_release") ? "Run 'perform_release' or 'skip_release' (when no release is needed)" : "Run 'perform_release'"}\n11. ⏳ Complete task\n12. ✓ Workflow closed\n\nReminder: Focus on writing clean, maintainable code!
-
-🧭 ${formatProfileDiagnostics(getToolProfile(), getAllToolDefinitions().length)}`
+      `${workflowStepsBlock}\n\n` +
+      `🧭 ${formatProfileDiagnostics(getToolProfile(), getAllToolDefinitions().length)}`
   );
 }
 

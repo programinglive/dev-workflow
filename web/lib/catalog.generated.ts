@@ -2163,7 +2163,24 @@ export const GENERATED_CATALOG = {
         {
           "name": "projectDir",
           "type": "string",
-          "description": "Absolute repository path; pinned for every git operation.",
+          "description": "Absolute repository path; pinned for every git operation. Used by kind 'code' only.",
+          "required": false,
+          "enumValues": []
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "description": "Task kind. 'code' (default) requires a Git repository. 'environment' records a declarative filesystem scope outside Git with a server-computed baseline manifest; no Git repository, commit, tests, docs or release gate applies.",
+          "required": false,
+          "enumValues": [
+            "code",
+            "environment"
+          ]
+        },
+        {
+          "name": "scope",
+          "type": "object",
+          "description": "",
           "required": false,
           "enumValues": []
         },

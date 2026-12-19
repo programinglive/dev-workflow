@@ -76,12 +76,16 @@ export function gateApplies(taskOrKind, gate) {
 
 /**
  * @zettly-code DWF-TASK-KINDS-006
- * @purpose Build the immutable task contract persisted at start_task with kind and derived gates.
+ * @purpose Build the immutable task contract persisted at start_task with kind, derived gates and optional scope.
  */
-export function buildTaskContract(kind = "code") {
+export function buildTaskContract(kind = "code", options = {}) {
   const normalized = normalizeTaskKind(kind);
-  return {
+  const contract = {
     kind: normalized,
-    gates: { ...deriveGates(normalized) },
+    gates: Object.freeze({ ...deriveGates(normalized) }),
   };
+  if (options && typeof options === "object" && options.scope && typeof options.scope === "object") {
+    contract.scope = options.scope;
+  }
+  return contract;
 }
