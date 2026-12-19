@@ -928,7 +928,14 @@ export function getAllToolDefinitions() {
         properties: {
           commitMessage: {
             type: "string",
-            description: "The commit message used",
+            description: "The commit message used (or the completion summary for kind 'environment')",
+          },
+          noChangeReason: {
+            type: "string",
+            minLength: 5,
+            maxLength: 500,
+            description:
+              "For kind 'environment' with an empty scope manifest diff: why no file inside the declared scope changed. Ignored when the manifest has changes.",
           },
           resolveSentry: {
             type: "boolean",

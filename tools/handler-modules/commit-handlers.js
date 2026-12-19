@@ -9,6 +9,10 @@
  */
 import { textResponse, isReleaseSatisfied, formatChecklist, taskOwnedGovernanceInput, notApplicableResponse } from "./shared.js";
 import { getTaskKind } from "../../src/task-kinds.js";
+import {
+  evaluateEnvironmentCompletion,
+  buildEnvironmentCompletionSummary,
+} from "../../src/environment-completion.js";
 import { handleReadyCheck } from "./status-handlers.js";
 import { openItems, openDeferredItems, openItemsBeforeCommit, renderChecklist, renderOutstanding, summarize } from "./dod.js";
 import { containsTestFilesInStatus, isDocsOnlyStatus, parseStatusEntries } from "../../git-helpers.js";
@@ -831,13 +835,26 @@ export async function handleCompleteTask(args, workflowState, context = {}) {
     );
   }
 
+  const taskKind = getTaskKind(dodState);
+  let environmentCompletion = null;
+  if (taskKind === "environment") {
+    environmentCompletion = evaluateEnvironmentCompletion(dodState, args);
+    if (!environmentCompletion.ok) {
+      return textResponse(
+        `⚠️ Environment completion blocked [${environmentCompletion.code}]: ${environmentCompletion.message}\n\n` +
+          `Task NOT closed; no state was changed.`
+      );
+    }
+  }
+
   // Deployment gate: a project that ships through a release script must record
   // the tag that actually reached production. Direct uploads bypass CI/CD and
   // leave the MCP with no idea what is live, which is exactly how untagged files
   // ended up on production. `skip_release` with a written reason is the only
-  // escape hatch, and it is recorded.
+  // escape hatch, and it is recorded. Environment tasks never look up CI/CD or
+  // deployments; their release gate is not_applicable.
   const deploymentGateProjectDir = workflowState.state.projectDir || getActiveProjectDir() || "";
-  if (isDeployableProject(deploymentGateProjectDir) && !workflowState.state.releaseSkipped) {
+  if (taskKind !== "environment" && isDeployableProject(deploymentGateProjectDir) && !workflowState.state.releaseSkipped) {
     const deployment = workflowState.state.deployment;
     if (!deployment || !deployment.tag) {
       return textResponse(
@@ -860,7 +877,7 @@ export async function handleCompleteTask(args, workflowState, context = {}) {
   }
 
   // Central governance gate: enforce CLI-First and Documentation-as-Code policies.
-  if (dodState.governance && !context?.skipGovernanceGate) {
+  if (taskKind !== "environment" && dodState.governance && !context?.skipGovernanceGate) {
     const govBaseRef = resolveGovernanceBaseRef(dodState);
     const govInput = taskOwnedGovernanceInput(
       dodState,
@@ -901,12 +918,27 @@ export async function handleCompleteTask(args, workflowState, context = {}) {
 
   const aiSuggestions = suggestionsCheck.items;
 
-  // Sinyal diff butuh git. Tanpa itu, rekomendasi tetap dibuat dari state, dan
-  // output menyebut terus terang bahwa sinyal diff tidak terbaca.
+  // Diff signals need git. Without it, recommendations are built from state and
+  // the output states plainly that diff signals were skipped. Environment tasks
+  // use their server-computed scope manifest diff and never inspect git.
   let commitInspection = null;
   let diffNote = "";
+  let envSummaryBlock = "";
   const git = context?.git;
-  if (git && typeof git.inspectCommitDiff === "function") {
+  if (environmentCompletion) {
+    const done = environmentCompletion.diff;
+    const lines = [...done.added, ...done.modified, ...done.removed];
+    envSummaryBlock =
+      `\n\n🌱 Environment task completed (release gate: not_applicable)\n` +
+      `Scope manifest diff: ${done.added.length} added · ${done.modified.length} modified · ${done.removed.length} removed · ${done.unchanged} unchanged\n` +
+      (done.added.length ? `Added (${done.added.length}): ${done.added.slice(0, 10).join(", ")}${done.added.length > 10 ? ` (+${done.added.length - 10} more)` : ""}\n` : "") +
+      (done.modified.length ? `Modified (${done.modified.length}): ${done.modified.slice(0, 10).join(", ")}${done.modified.length > 10 ? ` (+${done.modified.length - 10} more)` : ""}\n` : "") +
+      (done.removed.length ? `Removed (${done.removed.length}): ${done.removed.slice(0, 10).join(", ")}${done.removed.length > 10 ? ` (+${done.removed.length - 10} more)` : ""}\n` : "") +
+      (environmentCompletion.noChangeReason ? `No-change reason: ${environmentCompletion.noChangeReason}\n` : "") +
+      `Verification: ${environmentCompletion.verificationIds.join(", ")}\n` +
+      `Secret scan: clean (${environmentCompletion.sensitiveScan.scannedFiles} changed file(s) scanned)` +
+      (lines.length === 0 ? "\nNo files changed inside the declared scope." : "");
+  } else if (git && typeof git.inspectCommitDiff === "function") {
     try {
       commitInspection = await git.inspectCommitDiff(dodState.lastCommitSha || "");
     } catch (error) {
@@ -917,7 +949,7 @@ export async function handleCompleteTask(args, workflowState, context = {}) {
   }
 
   let statusOutput = "";
-  if (git && typeof git.getStatusOutput === "function") {
+  if (!environmentCompletion && git && typeof git.getStatusOutput === "function") {
     try {
       statusOutput = await git.getStatusOutput();
     } catch {
@@ -937,6 +969,7 @@ export async function handleCompleteTask(args, workflowState, context = {}) {
   const entry = {
     taskDescription: workflowState.state.taskDescription,
     taskType: workflowState.state.taskType,
+    kind: taskKind,
     commitMessage: args.commitMessage,
     definitionOfDoneSummary: dod,
     documentation: {
@@ -951,6 +984,10 @@ export async function handleCompleteTask(args, workflowState, context = {}) {
     aiSuggestions,
     taskContext: workflowState.state.taskContext || null,
   };
+  if (environmentCompletion) {
+    entry.releaseGate = "not_applicable";
+    entry.environment = buildEnvironmentCompletionSummary(environmentCompletion);
+  }
 
   workflowState.addToHistory(entry);
   advancePlanStepsForGate(workflowState, "complete");
@@ -970,9 +1007,11 @@ export async function handleCompleteTask(args, workflowState, context = {}) {
 
   let chatPackNote = "";
   try {
-    const changedFiles = Array.isArray(commitInspection?.changedFiles)
-      ? commitInspection.changedFiles
-      : [];
+    const changedFiles = environmentCompletion
+      ? environmentCompletion.changedFiles
+      : Array.isArray(commitInspection?.changedFiles)
+        ? commitInspection.changedFiles
+        : [];
     const chatPackResult = await writeAndSyncAiChatPack({
       projectDir,
       taskState: workflowState.state,
@@ -1016,7 +1055,7 @@ export async function handleCompleteTask(args, workflowState, context = {}) {
   // fails the completion that already happened - a locked directory is not a
   // reason to lose a finished task.
   let cleanupNote = "";
-  if (projectDir) {
+  if (projectDir && taskKind !== "environment") {
     try {
       const cleanup = cleanupWorkBranches({ repoDir: projectDir, apply: true });
       const removedBranches = cleanup.deleted || [];
@@ -1044,6 +1083,7 @@ export async function handleCompleteTask(args, workflowState, context = {}) {
   return textResponse(
     `✅ Task completed!\n\nCommit message: ${args.commitMessage}\n` +
       `DoD: ${dod.done}/${dod.total} terbukti, ${dod.waived} dikecualikan.\nHistory recorded.` +
+      `${environmentCompletion ? envSummaryBlock : ""}` +
       `${sentryNote}${zettlyNote}${chatPackNote}${focusClosureNote}${flowCompletionNote}\n\n` +
       `${renderRecommendations(recommendations)}${diffNote}${askForSuggestions}${cleanupNote}`
   );

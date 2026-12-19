@@ -25,6 +25,7 @@
 
 import os from "node:os";
 import {buildTaskProvenance} from './task-provenance.js';
+import { getTaskKind } from "./src/task-kinds.js";
 import { createRequire } from "node:module";
 
 // Judul sesi dibaca dari opencode.db. Dimuat lewat createRequire + try/catch
@@ -156,6 +157,7 @@ export function buildSnapshot({ state, sessionKey = "", projectPath = "", sessio
     projectName,
     task: String(s.taskDescription || ""),
     taskType: String(s.taskType || ""),
+    taskKind: getTaskKind(s),
     phase: String(s.currentPhase || "idle"),
     plan,
     planDone: plan.filter((i) => i && i.status === "done").length,

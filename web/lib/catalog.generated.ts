@@ -783,8 +783,15 @@ export const GENERATED_CATALOG = {
         {
           "name": "commitMessage",
           "type": "string",
-          "description": "The commit message used",
+          "description": "The commit message used (or the completion summary for kind 'environment')",
           "required": true,
+          "enumValues": []
+        },
+        {
+          "name": "noChangeReason",
+          "type": "string",
+          "description": "For kind 'environment' with an empty scope manifest diff: why no file inside the declared scope changed. Ignored when the manifest has changes.",
+          "required": false,
           "enumValues": []
         },
         {

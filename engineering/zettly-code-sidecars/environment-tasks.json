@@ -89,5 +89,19 @@
     "entity": "environment-tasks.json",
     "tests": ["tests/environment-verification.test.js"],
     "targetFile": "engineering/zettly-code-sidecars/environment-tasks.json"
+  },
+  {
+    "id": "DWF-ENV-TASK-S16",
+    "purpose": "Include task kind in monitor session snapshots so environment tasks are distinguishable in active sessions.",
+    "entity": "buildSnapshot",
+    "tests": ["tests/environment-completion.test.js"],
+    "targetFile": "monitor.js"
+  },
+  {
+    "id": "DWF-ENV-TASK-S17",
+    "purpose": "Gate environment task completion on fresh manifest diff, passing captured verification, clean sensitive scan and no-change reason, recording paths only.",
+    "entity": "handleCompleteTask",
+    "tests": ["tests/environment-completion.test.js"],
+    "targetFile": "tools/handler-modules/commit-handlers.js"
   }
 ]
