@@ -88,7 +88,8 @@
   "standard-version": {
     "releaseCommitMessageFormat": "chore(release): {{currentTag}} 🚀",
     "scripts": {
-      "postbump": "node scripts/sync-release-metadata.mjs"
+      "postbump": "node scripts/sync-release-metadata.mjs",
+      "postchangelog": "node scripts/sync-release-metadata.mjs"
     },
     "types": [
       {

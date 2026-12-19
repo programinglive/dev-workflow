@@ -27,8 +27,8 @@ const taskContextSchema = {
 };
 
 /**
- * Unfiltered catalog. Catalog tooling and profile-cost estimation must see every
- * registered tool regardless of the session profile.
+ * @zettly-code DWF-RELEASE-CATALOG-002
+ * @purpose Build the unfiltered canonical MCP tool catalog so release generators and profile diagnostics stay independent of the active session profile.
  */
 export function getAllToolDefinitions() {
   const removed = new Set(REMOVED_TOOL_NAMES);
@@ -915,7 +915,7 @@ export function getAllToolDefinitions() {
             maxItems: 5,
             description:
               "1-5 follow-ups you noticed while working that the tool cannot infer, 10-200 characters each, " +
-              "e.g. ['refreshToken belum menangani clock skew']. Invalid values are rejected with an explanation " +
+              "e.g. ['refreshToken does not handle clock skew']. Invalid values are rejected with an explanation " +
               "rather than dropped. Stored in history" +
               (isToolAllowedInProfile("next_steps")
                 ? " and shown by 'next_steps' in the next session."

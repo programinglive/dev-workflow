@@ -4,6 +4,7 @@
  */
 export const FLOW_STATE = Object.freeze({
   MISSING: "missing",
+  LOCAL_ONLY: "local_only",
   LOCAL_PENDING_SYNC: "local_pending_sync",
   SYNCED: "synced",
 });
@@ -19,11 +20,11 @@ const PENDING_TEXT =
  * @zettly-code DWF-FLOW-STATE-002
  * @purpose Derive one truthful feature-flow state from task status so status text and reminders agree.
  */
-export function getFlowState(status) {
+export function getFlowState(status, { zettlyEnabled = true } = {}) {
   if (!status?.featureFlowCreated) return FLOW_STATE.MISSING;
-  return status.zettly?.externalLinks?.drawing?.id
-    ? FLOW_STATE.SYNCED
-    : FLOW_STATE.LOCAL_PENDING_SYNC;
+  if (status.zettly?.externalLinks?.drawing?.id) return FLOW_STATE.SYNCED;
+  if (zettlyEnabled === false && !status.zettly?.todoId) return FLOW_STATE.LOCAL_ONLY;
+  return FLOW_STATE.LOCAL_PENDING_SYNC;
 }
 
 /**
@@ -32,6 +33,7 @@ export function getFlowState(status) {
  */
 export function flowStatusNote(state) {
   if (state === FLOW_STATE.MISSING) return " (run 'create_feature_flow')";
+  if (state === FLOW_STATE.LOCAL_ONLY) return " (saved locally; Zettly sync disabled)";
   if (state === FLOW_STATE.LOCAL_PENDING_SYNC) return " (saved locally; Zettly drawing sync pending)";
   return "";
 }
@@ -60,4 +62,14 @@ export function isJsonPayload(text) {
   } catch {
     return false;
   }
+}
+
+/**
+ * @zettly-code DWF-FLOW-STATE-010
+ * @purpose Guard reminder insertion so JSON text and structured MCP payloads are never modified.
+ */
+export function shouldAppendReminder({ text, structuredContent } = {}) {
+  if (structuredContent) return false;
+  if (typeof text !== "string") return false;
+  return !isJsonPayload(text);
 }

@@ -82,8 +82,8 @@ test("start_task with mermaidFlow reports pending drawing sync, profile diagnost
       );
 
       const text = response.content[0].text;
-      assert.match(text, /FLOW SAVED LOCALLY/i);
-      assert.match(text, /Zettly drawing sync is pending or failed/i);
+      assert.match(text, /Flow recorded locally \(Zettly sync disabled\)/i);
+      assert.doesNotMatch(text, /FLOW SAVED LOCALLY/i);
       assert.doesNotMatch(text, /Run 'create_feature_flow' now/i);
       assert.doesNotMatch(text, /FLOW NOT YET VISIBLE IN THE MONITOR/i);
       assert.match(text, /Tool profile: core \(17 tools\)/);
@@ -111,7 +111,7 @@ test("start_task in full profile reports the profile without a mismatch warning"
       const text = response.content[0].text;
       assert.match(text, /Tool profile: full \(\d+ tools\)/);
       assert.doesNotMatch(text, /PROFILE MISMATCH/);
-      assert.match(text, /FLOW SAVED LOCALLY/i);
+      assert.match(text, /Flow recorded locally \(Zettly sync disabled\)/i);
     });
   });
 });
@@ -241,4 +241,50 @@ test("recorded flow without a linked drawing switches to pending-sync wording wi
     assert.doesNotMatch(text, /create_feature_flow/i);
     assert.match(text, /FLOW SAVED LOCALLY/i);
   });
+});
+
+test("pending-sync reminder is shown once then status keeps the pending note", async () => {
+  await withState(async (state, repo) => {
+    state.state.currentPhase = "coding";
+    state.state.taskDescription = "Flow gate one-shot";
+    state.state.projectDir = repo;
+    state.state.featureFlowCreated = true;
+    state.state.mermaidCode = "graph TD\n  A --> B";
+    state.state.zettly = { todoId: 900, externalLinks: {} };
+
+    const first = await call("mark_bug_fixed", { summary: "fixed" }, state);
+    assert.match(first.content[0].text, /FLOW SAVED LOCALLY/i);
+    assert.equal(state.state.flowPendingNoticeShown, true);
+
+    const second = await call("mark_bug_fixed", { summary: "fixed" }, state);
+    assert.doesNotMatch(second.content[0].text, /FLOW SAVED LOCALLY/i);
+
+    const status = await call("get_workflow_status", {}, state);
+    assert.match(status.content[0].text, /Feature flow: ✅ \(saved locally; Zettly drawing sync pending\)/);
+  });
+});
+
+test("local-only flow state with Zettly disabled produces no pending warning", async () => {
+  const previous = process.env.DEVWF_ZETTLY_SYNC;
+  process.env.DEVWF_ZETTLY_SYNC = "0";
+  try {
+    await withState(async (state, repo) => {
+      state.state.currentPhase = "coding";
+      state.state.taskDescription = "Flow gate local only";
+      state.state.projectDir = repo;
+      state.state.featureFlowCreated = true;
+      state.state.mermaidCode = "graph TD\n  A --> B";
+      state.state.zettly = { externalLinks: {} };
+
+      const response = await call("mark_bug_fixed", { summary: "fixed" }, state);
+      const text = response.content[0].text;
+      assert.doesNotMatch(text, /FLOW SAVED LOCALLY/i);
+      assert.doesNotMatch(text, /create_feature_flow/i);
+
+      const status = await call("get_workflow_status", {}, state);
+      assert.match(status.content[0].text, /Feature flow: ✅ \(saved locally; Zettly sync disabled\)/);
+    });
+  } finally {
+    process.env.DEVWF_ZETTLY_SYNC = previous;
+  }
 });

@@ -10,6 +10,7 @@ import { evaluateDocGate, isGateSatisfied, formatRelativeAge, renderDocGateFailu
 import { getToolProfile, isToolAllowedInProfile } from "../../src/tool-profiles.js";
 import { formatProfileDiagnostics } from "../../src/profile-diagnostics.js";
 import { getFlowState, flowStatusNote } from "../../src/flow-state.js";
+import { zettlySyncEnabled } from "../../zettly-client.js";
 import { getAllToolDefinitions } from "../definitions.js";
 import { existsSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -128,7 +129,7 @@ export async function handleGetWorkflowStatus(workflowState) {
   // A Mermaid string is not a canvas. Distinguish a missing flow from a flow
   // saved locally whose Zettly drawing sync is still pending, so the status
   // never tells an agent to re-create a flow that already exists.
-  const flowNote = flowStatusNote(getFlowState(status));
+  const flowNote = flowStatusNote(getFlowState(status, { zettlyEnabled: zettlySyncEnabled(process.env) }));
 
   const planBlock = renderPlanFull(status.plan);
   const buildBlock = formatBuildStatusBlock(status.activeBuild, status.buildHistory);

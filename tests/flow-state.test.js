@@ -6,6 +6,7 @@ import {
   flowStatusNote,
   getFlowState,
   isJsonPayload,
+  shouldAppendReminder,
 } from "../src/flow-state.js";
 
 test("missing flow state instructs create_feature_flow", () => {
@@ -25,6 +26,13 @@ test("flow saved locally with a pending drawing reports pending sync without a c
   assert.doesNotMatch(flowStatusNote(state), /create_feature_flow/i);
 });
 
+test("local-only flow state when Zettly sync is disabled has no warning", () => {
+  const state = getFlowState({ featureFlowCreated: true }, { zettlyEnabled: false });
+  assert.equal(state, FLOW_STATE.LOCAL_ONLY);
+  assert.equal(flowReminder(state), null);
+  assert.match(flowStatusNote(state), /saved locally; Zettly sync disabled/i);
+});
+
 test("synced flow produces no reminder and no status note", () => {
   const state = getFlowState({
     featureFlowCreated: true,
@@ -35,10 +43,24 @@ test("synced flow produces no reminder and no status note", () => {
   assert.equal(flowStatusNote(state), "");
 });
 
+test("getFlowState tolerates old or partial task state shapes", () => {
+  assert.equal(getFlowState({}), FLOW_STATE.MISSING);
+  assert.equal(getFlowState({ featureFlowCreated: true, zettly: null }), FLOW_STATE.LOCAL_PENDING_SYNC);
+  assert.equal(getFlowState({ featureFlowCreated: true }, { zettlyEnabled: false }), FLOW_STATE.LOCAL_ONLY);
+});
+
 test("isJsonPayload detects JSON objects and arrays and rejects plain or malformed text", () => {
   assert.equal(isJsonPayload('{"a":1}'), true);
   assert.equal(isJsonPayload("[1,2]"), true);
   assert.equal(isJsonPayload("Task started."), false);
   assert.equal(isJsonPayload("{not json"), false);
   assert.equal(isJsonPayload('{"a":1} trailing'), false);
+});
+
+test("shouldAppendReminder skips JSON and structuredContent payloads", () => {
+  assert.equal(shouldAppendReminder({ text: "Task started." }), true);
+  assert.equal(shouldAppendReminder({ text: '{"a":1}' }), false);
+  assert.equal(shouldAppendReminder({ text: "[1]" }), false);
+  assert.equal(shouldAppendReminder({ text: "Task started.", structuredContent: { ok: true } }), false);
+  assert.equal(shouldAppendReminder({ text: null }), false);
 });

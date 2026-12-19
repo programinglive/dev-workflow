@@ -28,6 +28,8 @@ import { validateForceOverrideAuthorization } from "../../governance/exceptions.
 import { releaseWorktreeMutex, getHeldWorktreeCapability } from "../../process-lock.js";
 import { inspectFocusCompletionStatus, formatFocusClosureGuidance } from "../../focus-workflow.js";
 import { autoResolveLinkedSentryIssue } from "./integration-handlers.js";
+import { FLOW_STATE, getFlowState, flowReminder } from "../../src/flow-state.js";
+import { zettlySyncEnabled } from "../../zettly-client.js";
 import { writeAndSyncAiChatPack } from "../../src/ai-chat-pack.js";
 
 /**
@@ -977,6 +979,13 @@ export async function handleCompleteTask(args, workflowState, context = {}) {
     // AI Chat Pack generation is best-effort and never blocks task completion
   }
 
+  const completionFlowState = getFlowState(workflowState.state, {
+    zettlyEnabled: zettlySyncEnabled(context?.zettlyOptions?.env || process.env),
+  });
+  const flowCompletionNote = completionFlowState === FLOW_STATE.LOCAL_PENDING_SYNC
+    ? `\n\n⚠️ ${flowReminder(completionFlowState)}`
+    : "";
+
   workflowState.reset();
   await workflowState.save();
   await releaseTerminalTaskMutex(workflowState, projectDir);
@@ -1027,7 +1036,7 @@ export async function handleCompleteTask(args, workflowState, context = {}) {
   return textResponse(
     `✅ Task completed!\n\nCommit message: ${args.commitMessage}\n` +
       `DoD: ${dod.done}/${dod.total} terbukti, ${dod.waived} dikecualikan.\nHistory recorded.` +
-      `${sentryNote}${zettlyNote}${chatPackNote}${focusClosureNote}\n\n` +
+      `${sentryNote}${zettlyNote}${chatPackNote}${focusClosureNote}${flowCompletionNote}\n\n` +
       `${renderRecommendations(recommendations)}${diffNote}${askForSuggestions}${cleanupNote}`
   );
 }

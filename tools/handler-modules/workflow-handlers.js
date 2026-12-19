@@ -9,7 +9,8 @@ import { resolveInitialGovernance, loadPolicies, normalizeRepoSlug } from "../..
 import { textResponse, isReleaseSatisfied, isErrorResponse, ensurePrdExists, loadDocGateInputs } from "./shared.js";
 import { getToolProfile, isToolAllowedInProfile } from "../../src/tool-profiles.js";
 import { formatProfileDiagnostics } from "../../src/profile-diagnostics.js";
-import { FLOW_STATE, flowReminder } from "../../src/flow-state.js";
+import { FLOW_STATE, getFlowState, flowReminder } from "../../src/flow-state.js";
+import { zettlySyncEnabled } from "../../zettly-client.js";
 import { getAllToolDefinitions } from "../definitions.js";
 import { normalizeDodEntries } from "./dod.js";
 import { resolveBaseSha } from "./git-base-sha.js";
@@ -962,6 +963,7 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
         workflowState.state.preflight = preflight;
         workflowState.state.testsSkipped = false;
         workflowState.state.testsSkippedReason = "";
+        workflowState.state.flowPendingNoticeShown = false;
         workflowState.state.commitAndPushCompleted = false;
         workflowState.state.lastCommitMessage = "";
         workflowState.state.lastPushBranch = "";
@@ -1248,12 +1250,27 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
     } else if (drawing.note) {
       // The Mermaid flow is already recorded locally; only the Zettly drawing
       // sync is pending. Never tell the agent to re-run create_feature_flow.
-      drawNote =
-        `\n\n⚠️ ${flowReminder(FLOW_STATE.LOCAL_PENDING_SYNC)}\n` +
-        `   ${drawing.note}`;
+      const flowState = getFlowState(workflowState.state, {
+        zettlyEnabled: zettlySyncEnabled(env),
+      });
+      const reminder = flowReminder(flowState);
+      if (reminder) {
+        drawNote = `\n\n⚠️ ${reminder}\n   ${drawing.note}`;
+        workflowState.state.flowPendingNoticeShown = true;
+      } else if (flowState === FLOW_STATE.LOCAL_ONLY) {
+        drawNote = "\n\n🎨 Flow recorded locally (Zettly sync disabled).";
+      }
     }
   } catch (e) {
     drawNote = `\n\n⚠️ Zettly Draw sync error: ${String(e && e.message).slice(0, 120)}`;
+  }
+
+  if (workflowState.state.flowPendingNoticeShown) {
+    try {
+      await workflowState.save();
+    } catch {
+      // The one-shot marker is best effort; the task itself already started.
+    }
   }
 
   const warningBlock = warnings.length > 0 ? `\n\n${warnings.join("\n\n")}` : "";

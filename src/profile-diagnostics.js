@@ -32,7 +32,8 @@ export function getProfileDiagnostics(profile = getToolProfile(), totalRegistere
   const warning =
     `PROFILE MISMATCH (diagnostic only): managed rules reference ${names}, ` +
     `which the '${active}' profile hides. Do not call ${pronoun}. ` +
-    `Fix: set DEVWF_TOOL_PROFILE=full and restart the MCP server (clients cache tools/list).`;
+    `Fix: set DEVWF_TOOL_PROFILE=full and restart the MCP server (clients cache tools/list), ` +
+    `or re-sync the managed rollout on this device.`;
   return { profile: active, toolCount, hidden, line, warning };
 }
 

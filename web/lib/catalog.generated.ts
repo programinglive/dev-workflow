@@ -797,7 +797,7 @@ export const GENERATED_CATALOG = {
         {
           "name": "nextSteps",
           "type": "array",
-          "description": "1-5 follow-ups you noticed while working that the tool cannot infer, 10-200 characters each, e.g. ['refreshToken belum menangani clock skew']. Invalid values are rejected with an explanation rather than dropped. Stored in history and shown by 'next_steps' in the next session.",
+          "description": "1-5 follow-ups you noticed while working that the tool cannot infer, 10-200 characters each, e.g. ['refreshToken does not handle clock skew']. Invalid values are rejected with an explanation rather than dropped. Stored in history and shown by 'next_steps' in the next session.",
           "required": false,
           "enumValues": []
         }
@@ -2382,6 +2382,10 @@ export const GENERATED_CATALOG = {
   },
   "changelogEntries": [
     {
+      "version": "4.2.0",
+      "date": ""
+    },
+    {
       "version": "4.1.0",
       "date": ""
     },
@@ -2399,10 +2403,6 @@ export const GENERATED_CATALOG = {
     },
     {
       "version": "3.4.0",
-      "date": ""
-    },
-    {
-      "version": "3.3.0",
       "date": ""
     }
   ]

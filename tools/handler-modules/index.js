@@ -14,7 +14,8 @@ import { safeLog, securityOutputFilter } from '../../security/sanitizer.js';
 import { withEnglishGuidance } from '../../workflow-guidance.js';
 import { getAllToolDefinitions } from '../definitions.js';
 import { isToolAllowedInProfile, unavailabilityMessage, getToolProfile } from '../../src/tool-profiles.js';
-import { getFlowState, flowReminder, isJsonPayload } from '../../src/flow-state.js';
+import { FLOW_STATE, getFlowState, flowReminder, shouldAppendReminder } from '../../src/flow-state.js';
+import { zettlySyncEnabled } from '../../zettly-client.js';
 import { applyAliasArguments, isHistoryViewAllowed, resolveDeprecatedAlias } from '../../src/tool-consolidation.js';
 import { formatTokenRange, getSessionUsage, profileTokenReport, recordToolResponse } from '../../src/token-meter.js';
 import { syncZettlyTask, flushZettlyOutbox } from '../../zettly-workflow.js';
@@ -694,10 +695,21 @@ export async function handleToolCall(context) {
       if (st.currentPhase && st.currentPhase !== 'idle' && !skip.has(name)) {
         const text = response?.content?.[0]?.text;
         // Machine-readable payloads must stay parseable; the reminder would
-        // corrupt JSON that callers parse directly.
-        const reminder = flowReminder(getFlowState(st));
-        if (reminder && typeof text === 'string' && !isJsonPayload(text)) {
-          response.content[0].text = text + "\n\n⚠️ " + reminder;
+        // corrupt JSON that callers parse directly or structured payloads.
+        const zettlyEnabled = zettlySyncEnabled(context.zettlyOptions?.env || process.env);
+        const flowState = getFlowState(st, { zettlyEnabled });
+        const reminder = flowReminder(flowState);
+        if (reminder && shouldAppendReminder({ text, structuredContent: response?.structuredContent })) {
+          const pendingAlreadyShown = flowState === FLOW_STATE.LOCAL_PENDING_SYNC && st.flowPendingNoticeShown === true;
+          if (!pendingAlreadyShown) {
+            response.content[0].text = text + "\n\n⚠️ " + reminder;
+            if (flowState === FLOW_STATE.LOCAL_PENDING_SYNC) {
+              st.flowPendingNoticeShown = true;
+              if (typeof context.workflowState.save === 'function') {
+                try { await context.workflowState.save(); } catch { /* best effort one-shot marker */ }
+              }
+            }
+          }
         }
       }
     }

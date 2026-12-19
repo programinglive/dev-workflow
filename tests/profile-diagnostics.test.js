@@ -21,6 +21,7 @@ test("core profile diagnostics report hidden managed tools and exact remediation
   assert.match(diagnostics.warning, /refine_with_ai/);
   assert.match(diagnostics.warning, /DEVWF_TOOL_PROFILE=full/);
   assert.match(diagnostics.warning, /restart the MCP server/);
+  assert.match(diagnostics.warning, /re-sync the managed rollout/);
   assert.match(diagnostics.warning, /Do not call them/);
 });
 
@@ -50,4 +51,11 @@ test("every managed expected tool is hidden by core and allowed by full", () => 
   const full = getProfileDiagnostics("full", TOOL_COUNT);
   assert.deepEqual(core.hidden, [...MANAGED_EXPECTED_TOOLS]);
   assert.deepEqual(full.hidden, []);
+});
+
+test("every managed expected tool exists in the canonical catalog", () => {
+  const catalog = new Set(getAllToolDefinitions().map((tool) => tool.name));
+  for (const name of MANAGED_EXPECTED_TOOLS) {
+    assert.ok(catalog.has(name), `managed expected tool missing from catalog: ${name}`);
+  }
 });
