@@ -15,6 +15,7 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 4.3.0 | 2026-12-19 | **ci:** guard generated catalog in CI and harden flow notices (e13d733) |
 | 4.2.0 | 2026-12-19 | **guidance:** expose profile diagnostics and truthful flow state (0dd7242) |
 | 4.1.9 | 2026-12-18 | **release:** restore default verify command (118dda0) |
 | 4.1.8 | 2026-12-15 | **cicd:** add coding-agent VM watchdog and delegated monitor (b997875) |
@@ -114,6 +115,20 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 
 
+
+
+## 4.3.0
+
+Released on **2026-12-19**.
+
+- **ci:** guard generated catalog in CI and harden flow notices (e13d733)
+- **guidance:** harden flow states and release catalog generation (ffa8ce0)
+- **release:** align GitHub release tool gate with the 56-tool catalog (ada6d35)
+- **tasks:** add environment task kind with scope baseline (3c50703)
+- **tasks:** add task kind contracts with code default (1b31438)
+- **tasks:** capture environment verification and skip code-only gates (5b5569f)
+- **tasks:** gate environment completion on verified manifest diff (5ca0855)
+- **ci:** resolve workflow script paths under subdirectories (e9f1f61)
 
 ## 4.2.0
 
