@@ -15,6 +15,7 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 4.3.1 | 2026-12-19 | **zettly:** use filtered Todo lookup for sync on large accounts (afbbe8c) |
 | 4.3.0 | 2026-12-19 | **ci:** guard generated catalog in CI and harden flow notices (e13d733) |
 | 4.2.0 | 2026-12-19 | **guidance:** expose profile diagnostics and truthful flow state (0dd7242) |
 | 4.1.9 | 2026-12-18 | **release:** restore default verify command (118dda0) |
@@ -116,6 +117,13 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 
 
+
+
+## 4.3.1
+
+Released on **2026-12-19**.
+
+- **zettly:** use filtered Todo lookup for sync on large accounts (afbbe8c)
 
 ## 4.3.0
 
