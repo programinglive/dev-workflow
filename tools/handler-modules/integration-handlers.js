@@ -29,12 +29,34 @@ async function clients(options) {
  else{const config=readSentryConfig(env);result.sentry=config?{...createSentryClient(config),organization:config.organization}:null;}
  return result;
 }
-async function probe(client,check) {
- if(!client)return {status:'not_configured'};
- try{await check(client);return {status:'connected'};}
- catch(error){return {status:'unavailable',...(Number.isInteger(error.status)?{httpStatus:error.status}:{})};}
+/**
+ * @zettly-code DWF-INTEGRATION-PROBE-001
+ * @purpose Classify a configured integration probe as connected or unavailable without leaking provider error bodies.
+ * @bug-fix BUG-ZETTLY-STATUS-PROBE-001
+ * @root-cause get_integration_status reported zettly connected while the sync Todo read path was failing with an oversized response.
+ * @fix Expose a safe typed Zettly failure reason and probe the sync read route before reporting connected.
+ * @tests tests/integration-handlers.test.js
+ */
+async function probe(client, check) {
+  if (!client) return { status: 'not_configured' };
+  try { await check(client); return { status: 'connected' }; }
+  catch (error) {
+    return {
+      status: 'unavailable',
+      ...(Number.isInteger(error.status) ? { httpStatus: error.status } : {}),
+      ...(typeof error.code === 'string' && /^ZETTLY_[A-Z_]+$/.test(error.code) && error.code !== 'ZETTLY_ACCOUNT_MISMATCH' ? { reason: error.code } : {}),
+    };
+  }
 }
 
+/**
+ * @zettly-code DWF-SENTRY-HANDLER-002
+ * @purpose Route integration tool calls to status, Sentry linking, task context, and drawing helpers.
+ * @bug-fix BUG-ZETTLY-STATUS-PROBE-002
+ * @root-cause Integration status only checked GET /user, so a broken Todo sync read path still reported connected.
+ * @fix Probe GET /todos?filter=pending&type=todo inside get_integration_status and report unavailable on failure.
+ * @tests tests/integration-handlers.test.js
+ */
 export async function handleIntegrationTool(name,args={},workflowState,options={}) {
  try{
   // Validate mutation input before any integration lookup: a missing confirm
@@ -66,7 +88,13 @@ export async function handleIntegrationTool(name,args={},workflowState,options={
   }
   if(name==='get_integration_status'){
     const [zettly,sentry]=await Promise.all([
-     probe(api.zettly,async client=>{const response=await client.request('GET','/user');const user=response.data||response;if(!Number.isSafeInteger(Number(user.id))||Number(user.id)<1||(client.expectedUserId&&Number(user.id)!==Number(client.expectedUserId)))throw Error('Owner mismatch');}),
+     probe(api.zettly,async client=>{
+      const response=await client.request('GET','/user');const user=response.data||response;
+      if(!Number.isSafeInteger(Number(user.id))||Number(user.id)<1||(client.expectedUserId&&Number(user.id)!==Number(client.expectedUserId)))throw Error('Owner mismatch');
+      // Reachability is not sync health: sync looks up pending Todos before creating one, so a failing read must report degraded.
+      const pending=await client.request('GET','/todos?filter=pending&type=todo');
+      if(!Array.isArray(pending?.data))throw Error('Todo list malformed');
+     }),
      probe(api.sentry,client=>client.listIssues({limit:1}))
     ]);
     return json({zettly,sentry,backgroundWorker:'not_managed_by_this_mcp'});

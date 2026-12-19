@@ -101,14 +101,63 @@ async function clientFor(options) {
   const config=await resolveZettlyConfig(options.env||process.env);
   return config?createZettlyClient(config):null;
 }
+/**
+ * @zettly-code DWF-CALENDAR-005
+ * @purpose Map Zettly client failures to a truthful pending lastError while keeping the outbox retry note stable.
+ * @bug-fix DWF-CALENDAR-005
+ * @root-cause Response-size and timeout errors had no typed codes, so pending() collapsed every failure to "Zettly synchronization unavailable".
+ * @fix Surface the sanitized error code detail for typed client errors and keep the generic fallback only for unknown failures.
+ * @tests tests/zettly-workflow.test.js
+ */
 function pending(state,error) {
   state.zettly.pending=true;
-  state.zettly.lastError=error.code==='ZETTLY_ACCOUNT_MISMATCH'?'Zettly account does not match the configured owner':error.status?`Zettly HTTP ${error.status}`:error.uncertain?'Zettly creation result is uncertain':'Zettly synchronization unavailable';
+  const detail=typeof error?.message==='string'?error.message.trim():'';
+  const known=
+    error?.code==='ZETTLY_ACCOUNT_MISMATCH'?'Zettly account does not match the configured owner':
+    error?.code==='ZETTLY_RESPONSE_TOO_LARGE'?detail:
+    error?.code==='ZETTLY_TIMEOUT'?'Zettly request timed out':
+    error?.status?`Zettly HTTP ${error.status}`:
+    error?.uncertain?'Zettly creation result is uncertain':
+    detail&&detail.length<=160?detail:'Zettly synchronization unavailable';
+  state.zettly.lastError=known;
   state.zettly.lastAttemptAt=Date.now();
   return {ok:false,note:`Zettly sync pending: ${state.zettly.lastError}. ` +
     (isToolAllowedInProfile('sync_zettly_task')
       ? `Retry with sync_zettly_task; do not create a duplicate Todo.`
       : `Do not create a duplicate Todo.`)};
+}
+
+/**
+ * @zettly-code DWF-CALENDAR-004
+ * @purpose Find a workflow Todo by its marker using bounded filtered queries instead of downloading the whole account history.
+ * @bug-fix Sync failed once the account exceeded 8 MB of Todos because the only lookup was GET /todos returning the whole list.
+ * @root-cause The bounded response guard rejected the 8.4 MB list and the caller surfaced it as a generic sync outage.
+ * @fix Query pending Todos first, then completed Todos only when the marker is absent, and fall back to GET /todos for legacy servers.
+ * @tests tests/zettly-workflow.test.js
+ */
+async function findWorkflowTodo(client,state) {
+  const marker=`data-dev-workflow-id="${escape(state.workflowTaskId)}"`;
+  let fallbackRows=null;
+  for(const filter of ['pending','completed']){
+    let response;
+    try{response=await client.request('GET',`/todos?filter=${filter}&type=todo`);}
+    catch(error){
+      if(error?.status===400||error?.status===404||error?.status===405){fallbackRows=null;break;}
+      throw error;
+    }
+    const rows=Array.isArray(response?.data)?response.data:null;
+    if(!rows){fallbackRows=null;break;}
+    const match=rows.find(item=>String(item.description||'').includes(marker));
+    if(match)return {todo:match,rows};
+    if(filter==='pending')fallbackRows=rows;
+  }
+  if(fallbackRows===null){
+    const response=await client.request('GET','/todos');
+    fallbackRows=Array.isArray(response?.data)?response.data:[];
+    const match=fallbackRows.find(item=>String(item.description||'').includes(marker));
+    if(match)return {todo:match,rows:fallbackRows};
+  }
+  return {todo:null,rows:fallbackRows};
 }
 /**
  * @zettly-code DWF-TASK-CONTEXT-012
@@ -166,6 +215,10 @@ function mergeBlock(description,state,block) {
 /**
  * @zettly-code DWF-CALENDAR-002
  * @purpose Synchronize a workflow task to Zettly while keeping every new Todo on the calendar and preserving explicit due dates.
+ * @bug-fix BUG-ZETTLY-SYNC-LOOKUP-001
+ * @root-cause syncState looked up the workflow marker through GET /todos, which exceeded the response budget once the account reached 1767 Todos.
+ * @fix Use findWorkflowTodo filtered pending/completed queries instead of downloading the whole Todo collection.
+ * @tests tests/zettly-workflow.test.js
  */
 async function syncState(workflowState,state,status,args,options) {
   ensureIdentity(state);
@@ -183,11 +236,10 @@ async function syncState(workflowState,state,status,args,options) {
     if(state.zettly.todoId) {
       const response=await client.request('GET',`/todos/${state.zettly.todoId}`);todo=response.data;
     } else {
-      const response=await client.request('GET','/todos');
-      const marker=`data-dev-workflow-id="${escape(state.workflowTaskId)}"`;
-      todo=(response.data||[]).find(item=>String(item.description||'').includes(marker));
+      const found=await findWorkflowTodo(client,state);
+      todo=found.todo;
       if(!todo) {
-        todo=findClaimableOpenSourceTodo(response.data||[],state);
+        todo=findClaimableOpenSourceTodo(found.rows||[],state);
       }
       if(!todo) {
         if(state.zettly.createAttempted)throw Object.assign(new Error('Creation uncertain'),{uncertain:true});

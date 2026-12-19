@@ -7,6 +7,10 @@ function mockApi() {
  const tasks=new Map(),journals=[];
  return {tasks,journals,async request(method,route,body){
   if(method==='GET'&&route==='/todos')return {data:[...tasks.values()]};
+  if(method==='GET'&&route.startsWith('/todos?filter=')){
+   const filter=route.split('filter=')[1].split('&')[0];
+   return {data:[...tasks.values()].filter(task=>filter==='completed'?task.is_completed===true:task.is_completed!==true)};
+  }
   if(method==='GET'&&route.startsWith('/todos?type='))return {data:[...tasks.values()].filter(task=>task.type===route.split('=').pop())};
   if(method==='POST'&&route==='/todos'){const item={id:tasks.size+1,is_completed:false,...body};tasks.set(item.id,item);return {data:structuredClone(item)};}
   if(route.startsWith('/todos/')){const item=tasks.get(Number(route.split('/').pop()));if(method==='PATCH')Object.assign(item,body);return {data:structuredClone(item)};}

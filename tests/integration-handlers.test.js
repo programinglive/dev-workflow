@@ -13,7 +13,7 @@ function fixture(){
  const workflowState={state:{workflowTaskId:'task-connector-1',taskDescription:'Fix the source issue',projectDir:'/repo',currentPhase:'coding',zettly:{todoId:166},zettlyOutbox:[],plan:[],definitionOfDone:[]},async save(){return {verified:true};}};
  let todo={id:166,type:'todo',is_completed:false,description:'Owner context',title:'Owner task',related_todos:[{id:167}]};const outcomes=[];const calls=[];
  const note={id:167,type:'note',is_completed:false,title:'Prior decision',description:'Reuse the verified integration.',related_todos:[]};
- const zettly={async request(method,route,body){calls.push({method,route});if(route==='/user')return {data:{id:1}};if(route==='/todos?type=todo')return {data:[todo]};if(route==='/todos?type=note')return {data:[note]};if(route==='/todos/167')return {data:note};if(route.startsWith('/todos/')){if(method==='PATCH')todo={...todo,...body};return {data:todo};}if(route.startsWith('/journal/entries')){if(method==='POST'){const entry={...body,id:1};outcomes.push(entry);return {data:entry};}return {data:outcomes};}throw Error('Unexpected request');}};
+ const zettly={async request(method,route,body){calls.push({method,route});if(route==='/user')return {data:{id:1}};if(route==='/todos?type=todo'||route==='/todos?filter=pending&type=todo')return {data:[todo]};if(route==='/todos?filter=completed&type=todo')return {data:[]};if(route==='/todos?type=note')return {data:[note]};if(route==='/todos/167')return {data:note};if(route.startsWith('/todos/')){if(method==='PATCH')todo={...todo,...body};return {data:todo};}if(route.startsWith('/journal/entries')){if(method==='POST'){const entry={...body,id:1};outcomes.push(entry);return {data:entry};}return {data:outcomes};}throw Error('Unexpected request');}};
  const sentry={organization:'example',resolvedCalls:[],async listIssues(){return [issue];},async getIssue(){return issue;},async resolveIssue(id,{status='resolved'}={}){this.resolvedCalls.push({id,status});return {...issue,id,status};}};
  return {workflowState,options:{env:{},zettly,sentry},calls,outcomes,getTodo:()=>todo};
 }
@@ -34,6 +34,21 @@ test('connection checks verify the configured clients without returning credenti
  const f=fixture();const result=await handleIntegrationTool('get_integration_status',{},f.workflowState,f.options);
  const data=JSON.parse(text(result));assert.equal(data.zettly.status,'connected');assert.equal(data.sentry.status,'connected');
  assert.ok(!text(result).includes('project-1'));
+ assert.ok(f.calls.some(call=>call.method==='GET'&&call.route==='/todos?filter=pending&type=todo'),'status must probe the sync read path');
+});
+test('connection status reports unavailable when the sync Todo read fails even if the owner endpoint answers',async()=>{
+ const f=fixture();
+ const healthy=f.options.zettly;
+ f.options.zettly={async request(method,route,body){
+  if(route==='/todos?filter=pending&type=todo')throw Object.assign(new Error('Zettly response too large: 8.4 MB exceeds the 8 MB limit'),{code:'ZETTLY_RESPONSE_TOO_LARGE'});
+  return healthy.request(method,route,body);
+ }};
+ const result=await handleIntegrationTool('get_integration_status',{},f.workflowState,f.options);
+ const data=JSON.parse(text(result));
+ assert.equal(data.zettly.status,'unavailable');
+ assert.equal(data.zettly.reason,'ZETTLY_RESPONSE_TOO_LARGE');
+ assert.equal(data.sentry.status,'connected');
+ assert.ok(!text(result).includes('8.4 MB'),'provider error detail stays out of the status payload');
 });
 test('missing or failing connections stay explicit and provider bodies never escape',async()=>{
  const result=await handleIntegrationTool('get_integration_status',{},null,{env:{},zettly:null,sentry:{async listIssues(){throw Object.assign(Error('Bearer private-error-body'),{status:403});}}});

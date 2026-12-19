@@ -35,6 +35,10 @@ function api() {
   async request(method, route, body) {
    calls.push({method, route, body});
    if (route === '/todos' && method === 'GET') return {data: [...tasks.values()]};
+   if (method === 'GET' && route.startsWith('/todos?filter=')) {
+    const filter = route.split('filter=')[1].split('&')[0];
+    return {data: [...tasks.values()].filter((task) => (filter === 'completed' ? task.is_completed === true : task.is_completed !== true))};
+   }
    if (route === '/todos' && method === 'POST') {
     const task = {...body, id: tasks.size + 1, is_completed: false};
     tasks.set(task.id, task);

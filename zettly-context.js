@@ -50,11 +50,12 @@ function hasDirectedCycle(nodes, edges) {
 }
 
 /**
- * Read owned Todo/Note context in both directions without mutating any service.
- * The API indexes expose directed related_todos; graph/export deliberately
- * removes higher-ID -> lower-ID edges and cannot provide complete directions.
- * At most maxNodes detail requests and two indexes are read. Index response
- * bytes are bounded by the supplied Zettly client's 8 MiB response ceiling.
+ * @zettly-code DWF-CONTEXT-001
+ * @purpose Read owned Todo/Note context in both directions without mutating any service.
+ * @bug-fix BUG-ZETTLY-CONTEXT-INDEX-001
+ * @root-cause The context index read /todos?type=todo, which returned the whole 8.4 MB Todo collection and exceeded the Zettly response budget.
+ * @fix Read Todo nodes through bounded pending/completed filtered pages so incoming coverage stays available on large accounts.
+ * @tests tests/zettly-context.test.js
  */
 export async function readZettlyTaskContext(client, {todoId, depth = 2, maxNodes = 20} = {}) {
   if (!validId(todoId)) throw new TypeError('todoId must be a positive safe integer');
@@ -130,20 +131,27 @@ export async function readZettlyTaskContext(client, {todoId, depth = 2, maxNodes
   if (root.availability !== 'available') {result.coverage.incoming = 'unavailable'; result.coverage.outgoing = 'unavailable'; return result;}
   if (depth > 0) {
     for (const type of ['todo', 'note']) {
-      const route = `/todos?type=${type}`;
-      let response;
-      try {response = await client.request('GET', route);} catch (error) {
-        issue('index', route, error); result.coverage.incoming = 'partial'; continue;
-      }
-      if (response?.success === false || !Array.isArray(response?.data) || response.type !== type) {
-        reason('invalid_index_response'); result.coverage.incoming = 'partial';
-        result.issues.push({scope: 'index', route, availability: 'invalid_response'}); continue;
-      }
-      if (response.data.length > INDEX_ROWS) {truncate('node_index_limit'); result.coverage.incoming = 'partial';}
-      for (const item of response.data.slice(0, INDEX_ROWS)) {
-        if (!validId(item?.id) || item.type !== type) {reason('invalid_index_node'); result.coverage.incoming = 'partial'; continue;}
-        if (!Array.isArray(item.related_todos)) result.coverage.incoming = 'partial';
-        relations(item, route);
+      // The unfiltered Todo list exceeds the response budget once an account
+      // accumulates thousands of tasks, so Todo nodes are read in two bounded
+      // filtered pages (pending, completed) while notes stay a single page.
+      const routes = type === 'todo'
+        ? [`/todos?filter=pending&type=todo`, `/todos?filter=completed&type=todo`]
+        : [`/todos?type=note`];
+      for (const route of routes) {
+        let response;
+        try {response = await client.request('GET', route);} catch (error) {
+          issue('index', route, error); result.coverage.incoming = 'partial'; continue;
+        }
+        if (response?.success === false || !Array.isArray(response?.data) || response.type !== type) {
+          reason('invalid_index_response'); result.coverage.incoming = 'partial';
+          result.issues.push({scope: 'index', route, availability: 'invalid_response'}); continue;
+        }
+        if (response.data.length > INDEX_ROWS) {truncate('node_index_limit'); result.coverage.incoming = 'partial';}
+        for (const item of response.data.slice(0, INDEX_ROWS)) {
+          if (!validId(item?.id) || item.type !== type) {reason('invalid_index_node'); result.coverage.incoming = 'partial'; continue;}
+          if (!Array.isArray(item.related_todos)) result.coverage.incoming = 'partial';
+          relations(item, route);
+        }
       }
     }
   } else {

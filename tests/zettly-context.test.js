@@ -17,6 +17,14 @@ function fixture(items, {errors = {}, indexes = {}} = {}) {
       const type = route.split('=').at(-1);
       return indexes[type] || {success: true, type, data: items.filter(item => item.type === type)};
     }
+    if (route.startsWith('/todos?filter=')) {
+      const filter = route.split('filter=')[1].split('&')[0];
+      const wanted = route.split('type=').at(-1);
+      const indexKey = `${wanted}:${filter}`;
+      if (indexes[indexKey]) return indexes[indexKey];
+      if (indexes[wanted]) return indexes[wanted];
+      return {success: true, type: wanted, filter, data: items.filter(item => item.type === wanted && (filter === 'completed' ? item.is_completed === true : item.is_completed !== true))};
+    }
     const item = items.find(item => item.id === Number(route.split('/').at(-1)));
     if (!item) throw Object.assign(new Error('missing'), {status: 404});
     return {success: true, data: item};
@@ -97,6 +105,16 @@ test('a denied incoming index retains outgoing context and declares coverage par
   assert.equal(result.nodes.length, 2);
   assert.equal(result.partial, true);
   assert.equal(result.coverage.incoming, 'partial');
+});
+
+test('depth index reads todo tasks in filtered pages rather than the whole collection', async () => {
+  const client = fixture([todo(1, [2]), todo(2)]);
+  const result = await read(client, {todoId: 1, depth: 1});
+  assert.equal(result.partial, false);
+  assert.ok(client.calls.some(([, route]) => route === '/todos?filter=pending&type=todo'));
+  assert.ok(client.calls.some(([, route]) => route === '/todos?filter=completed&type=todo'));
+  assert.equal(client.calls.some(([, route]) => route === '/todos?type=todo'), false);
+  assert.ok(result.nodes.some((node) => node.id === 2 && node.availability === 'available'));
 });
 
 test('rejects malformed indexes and unsupported note filtering honestly', async () => {

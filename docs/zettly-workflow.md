@@ -25,6 +25,12 @@ Each `save()` upserts the current session (deduplicated by key, newest first, ca
 
 Only OpenCode session keys (`ses_...`) can be resumed, with `opencode --session <id>`. Codex and Antigravity report a per-process key (`proc-...`) that identifies the monitor card but no resumable conversation; those lines say so explicitly instead of pretending otherwise. The same list is written to the Zettly journal outcome, so the trail survives completion.
 
+## Bounded reads on large accounts
+
+The Zettly Todo collection is not paginated, so `GET /api/v1/todos` grows without bound and eventually exceeds any fixed response budget. The client therefore keeps a bounded 32 MB response ceiling, reports oversize bodies as a typed `ZETTLY_RESPONSE_TOO_LARGE` error naming the route, retries only idempotent GET requests after transport failures, and leaves POST single-attempt with uncertain semantics.
+
+Workflow Todo lookup by canonical marker uses the filtered read path (`GET /todos?filter=pending&type=todo`, then `GET /todos?filter=completed&type=todo`) and falls back to the unfiltered list only when a legacy server rejects the filter with 400, 404 or 405. The same filtered pages back the incoming index of `get_zettly_task_context`. `get_integration_status` probes the pending Todo read in addition to `/user`, so a broken sync read path is reported as `unavailable` with its safe reason code instead of a misleading `connected`. `sync_zettly_task` surfaces the failing error class in `lastError` so the outbox state explains why synchronization is pending.
+
 ## Credentials and account ownership
 
 Credentials remain on each device. They are never copied to the central release host, logged, placed in a repository, or embedded in MCP client JSON.
