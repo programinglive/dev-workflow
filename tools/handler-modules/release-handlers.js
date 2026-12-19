@@ -2,7 +2,8 @@
  * @zettly-code DWF-DOD-RELEASE-002
  * @purpose Prove release-deferred definition-of-done items from a recorded deployment instead of forcing a waiver or hand-written evidence.
  */
-import { textResponse, isReleaseSatisfied, resetToCommitIfWorkingChanges, summarizeHistory } from "./shared.js";
+import { textResponse, isReleaseSatisfied, resetToCommitIfWorkingChanges, summarizeHistory, notApplicableResponse } from "./shared.js";
+import { getTaskKind } from "../../src/task-kinds.js";
 import { MAX_EVIDENCE, openDeferredItems } from "./dod.js";
 import { advancePlanStepsForGate } from "./plan.js";
 import { resolveProjectDir, setActiveProjectDir, getActiveProjectDir } from "../../exec.js";
@@ -472,6 +473,13 @@ export async function handleSkipRelease(args, workflowState) {
     return textResponse("⚠️ Please start a task first using 'start_task' before skipping release.");
   }
 
+  if (getTaskKind(workflowState.state) === "environment") {
+    return notApplicableResponse(
+      "skip_release",
+      "Environment tasks have no release gate, so no skip waiver is needed.",
+    );
+  }
+
   const reason = typeof args.reason === "string" ? args.reason.trim() : "";
   if (!reason) {
     return textResponse("⚠️ Provide a non-empty 'reason' explaining why the release step is being skipped.");
@@ -539,6 +547,13 @@ export async function handlePerformRelease(args, context) {
 
   if (workflowState.state.currentPhase === "idle") {
     return textResponse("⚠️ Please start a task first using 'start_task'!");
+  }
+
+  if (getTaskKind(workflowState.state) === "environment") {
+    return notApplicableResponse(
+      "perform_release",
+      "Environment tasks have no commit or release phase; close the task with 'complete_task' after verification and DoD proofs.",
+    );
   }
 
   // Sama seperti commit_and_push: projectDir eksplisit menang atas repo sesi.

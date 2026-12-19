@@ -2,7 +2,8 @@
  * @zettly-code DWF-TOOL-PROFILES-017
  * @purpose Report readiness hints and conflict recovery without naming a recovery or waiver tool the active profile hides.
  */
-import { textResponse, formatChecklist, isReleaseSatisfied, getContinueGuidance, resetToCommitIfWorkingChanges, loadDocGateInputs } from "./shared.js";
+import { textResponse, formatChecklist, isReleaseSatisfied, getContinueGuidance, resetToCommitIfWorkingChanges, loadDocGateInputs, notApplicableResponse } from "./shared.js";
+import { getTaskKind } from "../../src/task-kinds.js";
 import { resolveInitialGovernance } from "../../governance/engine.js";
 import { handleCommitAndPush } from "./commit-handlers.js";
 import { openItems, openDeferredItems, openItemsBeforeCommit, renderChecklist, renderOutstanding, summarize } from "./dod.js";
@@ -184,26 +185,47 @@ export async function handleGetWorkflowStatus(workflowState) {
     // Laporan tambahan tidak boleh menghalangi status.
   }
 
-  return textResponse(
-    `📊 Current Workflow Status:
-
-Phase: ${status.currentPhase}
-Task: ${status.taskDescription || "(none)"}${contextSummary ? `
-${contextSummary}` : ""}
-Feature flow: ${status.featureFlowCreated ? "✅" : "❌"}${flowNote}
+  const taskKind = getTaskKind(status);
+  const envVerification = Array.isArray(status.verification) ? status.verification : [];
+  let taskFields = `Feature flow: ${status.featureFlowCreated ? "✅" : "❌"}${flowNote}
 Bug fixed: ${status.bugFixed ? "✅" : "❌"}
 Tests created: ${status.testsCreated ? "✅" : "❌"}
 Tests passed: ${status.testsPassed ? "✅" : "❌"}
 Documentation: ${status.documentationCreated ? "✅" : "❌"}
 Ready check: ${status.readyCheckCompleted ? "✅" : "❌"}
 Commit & push: ${status.commitAndPushCompleted ? "✅" : "❌"}
-Released: ${status.released ? "✅" : "❌"}
+Released: ${status.released ? "✅" : "❌"}`;
+  if (taskKind === "environment") {
+    const scope = status.contract?.scope || {};
+    const baseline = scope.baseline || {};
+    const passedCount = envVerification.filter((entry) => entry?.passed === true).length;
+    const last = envVerification[envVerification.length - 1];
+    taskFields =
+      `Task kind: environment\n` +
+      `Feature flow: ${status.featureFlowCreated ? "✅" : "❌"}${flowNote}\n` +
+      `Scope paths: ${Array.isArray(scope.paths) ? scope.paths.length : 0} · baseline ${baseline.fileCount ?? 0} file(s)` +
+      `${baseline.truncated ? " (TRUNCATED)" : ""} · id ${baseline.id || "none"}\n` +
+      `Verification: ${passedCount}/${envVerification.length} passed` +
+      (last ? ` · last ${last.id}: "${last.command}" exit ${last.exitCode}` : "") +
+      `\nCommit, test, documentation and release gates: not_applicable`;
+  }
+  const nextStepLine = taskKind === "environment"
+    ? `Next step: ${getContinueGuidance(status)}`
+    : `Next step: ${nextStep}`;
+
+  return textResponse(
+    `📊 Current Workflow Status:
+
+Phase: ${status.currentPhase}
+Task: ${status.taskDescription || "(none)"}${contextSummary ? `
+${contextSummary}` : ""}
+${taskFields}
 
 ${dodBlock}
 
 ${planBlock}${buildBlock ? `\n\n${buildBlock}` : ""}${mcpBlock ? `\n\n${mcpBlock}` : ""}
 
-Next step: ${nextStep}${opsNote}${sharedWarning}${strandedNote}
+${nextStepLine}${opsNote}${sharedWarning}${strandedNote}
 
 ${formatProfileDiagnostics(getToolProfile(), getAllToolDefinitions().length)}`
   );
@@ -410,6 +432,12 @@ export async function evaluateZettlyCodeGate(workflowState, context = {}) {
 }
 
 export async function handleReadyCheck(workflowState, context = {}) {
+  if (getTaskKind(workflowState.state) === "environment") {
+    return notApplicableResponse(
+      "check_ready_to_commit",
+      "Environment tasks do not run the ready-to-commit gate; prove each DoD item and close with 'complete_task' after a passing verification entry exists.",
+    );
+  }
   const status = workflowState.state;
   const testsCreatedDone = status.testsSkipped || status.testsCreated;
   const testsPassedDone = status.testsSkipped || status.testsPassed;

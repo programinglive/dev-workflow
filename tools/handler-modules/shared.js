@@ -17,6 +17,10 @@ export const PROJECT_SUMMARY_FILENAME = "project-summary.json";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+/**
+ * @zettly-code DWF-ENV-TASK-004
+ * @purpose Wrap every MCP text response in sanitized content, shared by code and environment task replies.
+ */
 export const textResponse = (text) => ({
   content: [
     {
@@ -25,6 +29,18 @@ export const textResponse = (text) => ({
     },
   ],
 });
+
+/**
+ * @zettly-code DWF-ENV-TASK-001
+ * @purpose Return an informational not_applicable reply for code-only gates during an environment task.
+ */
+export function notApplicableResponse(toolName, detail = "") {
+  return textResponse(
+    `ℹ️ not_applicable: '${toolName}' does not apply to kind "environment" tasks — the task contract derives its gates from the task kind, so no waiver is needed.\n` +
+      (detail ? `${detail}\n` : "") +
+      `\nNo state was changed.`,
+  );
+}
 
 export function isReleaseSatisfied(state) {
   return Boolean(state?.released || state?.releaseSkipped);
@@ -128,6 +144,28 @@ export function generateProjectSummary(history) {
 
 export function getContinueGuidance(status, profile = getToolProfile()) {
   switch (status.currentPhase) {
+    case "implement": {
+      const open = (status.definitionOfDone || []).filter(
+        (item) => item && !isDeferred(item) && item.status !== "waived" && !(item.status === "done" && item.revision === status.dodRevision),
+      );
+      const dodHint =
+        open.length > 0
+          ? ` DoD still open: ${open.map((item) => `${item.id} (${item.text})`).join(", ")}.`
+          : "";
+      return `Apply the environment change inside the declared scope, then capture server verification with 'run_tests' { testCommand } — the server executes the command and records exit code and output.${dodHint}`;
+    }
+    case "verify": {
+      const open = (status.definitionOfDone || []).filter(
+        (item) => item && !isDeferred(item) && item.status !== "waived" && !(item.status === "done" && item.revision === status.dodRevision),
+      );
+      const dodHint =
+        open.length > 0
+          ? ` Prove each definition-of-done item with 'mark_dod_item' { id, evidence } — still open: ${open
+              .map((item) => `${item.id} (${item.text})`)
+              .join(", ")}.`
+          : " All definition-of-done items are proven.";
+      return `Verification captured.${dodHint} Then close the task with 'complete_task' { commitMessage } — the server recomputes the scope manifest and scans changed files.`;
+    }
     case "coding": {
       const task = status.taskDescription ? ` "${status.taskDescription}"` : "";
       // Item DoD yang masih terbuka disebut di sini karena agen sering berhenti

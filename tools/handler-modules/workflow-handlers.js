@@ -3,10 +3,11 @@
  * @purpose Emit lifecycle next-step lists that only reference tools registered in the active profile.
  */
 import { existsSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { classify } from '../../security/policy.js';
 import { sanitize } from '../../security/sanitizer.js';
 import { resolveInitialGovernance, loadPolicies, normalizeRepoSlug } from "../../governance/engine.js";
-import { textResponse, isReleaseSatisfied, isErrorResponse, ensurePrdExists, loadDocGateInputs } from "./shared.js";
+import { textResponse, isReleaseSatisfied, isErrorResponse, ensurePrdExists, loadDocGateInputs, notApplicableResponse } from "./shared.js";
 import { getToolProfile, isToolAllowedInProfile } from "../../src/tool-profiles.js";
 import { formatProfileDiagnostics } from "../../src/profile-diagnostics.js";
 import { FLOW_STATE, getFlowState, flowReminder } from "../../src/flow-state.js";
@@ -69,11 +70,12 @@ import { runPreflight } from "../../preflight.js";
 import path from "node:path";
 import { assignWorkflowIdentity, validateZettlyTaskArguments, closeZettlyTask } from '../../zettly-workflow.js';
 import { normalizeTaskContext } from '../../src/task-context.js';
-import { normalizeTaskKind, buildTaskContract } from '../../src/task-kinds.js';
+import { normalizeTaskKind, getTaskKind, buildTaskContract } from '../../src/task-kinds.js';
 import {
   validateEnvironmentScope,
   ensureEnvironmentWorkspace,
   isEnvironmentWorkspacePath,
+  resolveVerificationCwd,
 } from '../../src/environment-scope.js';
 import { recommendMcpTools, formatMcpRecommendations, formatFullMcpCatalog } from "../../mcp-index.js";
 import { normalizeBuildState, formatBuildStatusBlock } from "../../build-monitor.js";
@@ -1003,7 +1005,7 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
           workflowState.state.pendingFocusCleanup = remainingPendingFocusCleanup;
         }
 
-        workflowState.state.currentPhase = "coding";
+        workflowState.state.currentPhase = taskKind === "environment" ? "implement" : "coding";
         workflowState.state.taskStartedAt = new Date().toISOString();
         workflowState.state.taskCommittedPaths = [];
         workflowState.state.lastCommitSha = "";
@@ -1402,7 +1404,7 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
   })();
 
   const workflowStepsBlock = taskKind === "environment"
-    ? `🌱 Environment task workflow:\n1. ✓ Start task & baseline manifest recorded (current)\n2. ⏳ Apply the environment change within the declared scope\n3. ⏳ Capture server-recorded verification output (next slice)\n4. ⏳ Prove each definition-of-done item\n5. ⏳ Complete task (server-computed manifest diff + sensitive scan)\n6. ✓ Workflow closed`
+    ? `🌱 Environment task workflow:\n1. ✓ Start task & baseline manifest recorded (current)\n2. ⏳ Apply the environment change within the declared scope\n3. ⏳ Capture server verification with 'run_tests' { testCommand } (the server executes it and records exit code + output)\n4. ⏳ Prove each definition-of-done item\n5. ⏳ Complete task (server-computed manifest diff + sensitive scan)\n6. ✓ Workflow closed`
     : `🎯 Be conscious about what you're coding!\n\nWorkflow Steps:\n1. ✓ Start task & Zettly Draw flow recorded (current)\n2. ⏳ Refine feature flow with 'create_feature_flow' if needed\n3. ⏳ Fix/implement the feature\n4. ⏳ Prove each definition-of-done item\n5. ⏳ Create tests\n6. ⏳ Run tests (must pass!)\n7. ⏳ Create documentation\n8. ⏳ Run 'check_ready_to_commit'\n9. ⏳ Run 'commit_and_push' (commits and pushes)\n10. ⏳ ${isToolAllowedInProfile("skip_release") ? "Run 'perform_release' or 'skip_release' (when no release is needed)" : "Run 'perform_release'"}\n11. ⏳ Complete task\n12. ✓ Workflow closed\n\nReminder: Focus on writing clean, maintainable code!`;
 
   return textResponse(
@@ -1428,6 +1430,13 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
 export async function handleMarkBugFixed(args, workflowState) {
   if (workflowState.state.currentPhase === "idle") {
     return textResponse("⚠️ Please start a task first using 'start_task'!");
+  }
+
+  if (getTaskKind(workflowState.state) === "environment") {
+    return notApplicableResponse(
+      "mark_bug_fixed",
+      "Environment tasks have no bug-fix gate. Capture verification with 'run_tests' { testCommand } and complete with 'complete_task'.",
+    );
   }
 
   if (!workflowState.state.featureFlowCreated) {
@@ -1523,6 +1532,12 @@ export async function handleCreateFeatureFlow(args, workflowState, zettlyOptions
 }
 
 export async function handleCreateTests(workflowState) {
+  if (getTaskKind(workflowState.state) === "environment") {
+    return notApplicableResponse(
+      "create_tests",
+      "Environment tasks capture verification through 'run_tests' { testCommand }; the server executes the command and records its output.",
+    );
+  }
   if (!workflowState.state.featureFlowCreated) {
     return textResponse("⚠️ Record the feature flow with 'create_feature_flow' before creating tests!");
   }
@@ -1553,6 +1568,13 @@ export async function handleCreateTests(workflowState) {
 export async function handleSkipTests(args, workflowState) {
   if (workflowState.state.currentPhase === "idle") {
     return textResponse("⚠️ No active task. Use 'start_task' before skipping tests.");
+  }
+
+  if (getTaskKind(workflowState.state) === "environment") {
+    return notApplicableResponse(
+      "skip_tests",
+      "Environment tasks have no tests gate; verification is captured through 'run_tests' { testCommand }.",
+    );
   }
 
   if (!workflowState.state.bugFixed) {
@@ -1598,7 +1620,113 @@ Next Steps:
   );
 }
 
-export async function handleRunTests(args, workflowState) {
+/**
+ * @zettly-code DWF-ENV-TASK-002
+ * @purpose Execute an environment verification command server-side and persist its exit code and bounded redacted output.
+ */
+async function handleEnvironmentVerification(args, workflowState, context = {}) {
+  const command = typeof args.testCommand === "string" ? args.testCommand.trim() : "";
+  if (!command) {
+    return textResponse(
+      "⚠️ Provide 'testCommand' with the verification command the server should execute (for example: node --version)."
+    );
+  }
+  if (command.length > 2000) {
+    return textResponse("⚠️ 'testCommand' must be 2000 characters or fewer.");
+  }
+  const scope = workflowState.state.contract?.scope;
+  const scopePaths = Array.isArray(scope?.paths) ? scope.paths : [];
+  if (scopePaths.length === 0) {
+    return textResponse(
+      "⚠️ This environment task has no recorded scope paths. Start a new task with kind: 'environment' and scope.paths."
+    );
+  }
+  const cwdCheck = resolveVerificationCwd(scopePaths, typeof args.cwd === "string" ? args.cwd : "");
+  if (!cwdCheck.ok) {
+    return textResponse(`⚠️ Refused (${cwdCheck.code}): ${cwdCheck.message}`);
+  }
+  const execFn = typeof context.exec === "function" ? context.exec : exec;
+  let stdout = "";
+  let stderr = "";
+  let exitCode = 0;
+  let passed = false;
+  try {
+    const result = await execFn(command, {
+      cwd: cwdCheck.cwd,
+      timeout: 120000,
+      maxBuffer: 2 * 1024 * 1024,
+    });
+    stdout = typeof result?.stdout === "string" ? result.stdout : String(result?.stdout ?? "");
+    stderr = typeof result?.stderr === "string" ? result.stderr : String(result?.stderr ?? "");
+    exitCode = 0;
+    passed = true;
+  } catch (error) {
+    stdout = typeof error?.stdout === "string" ? error.stdout : String(error?.stdout ?? "");
+    stderr = typeof error?.stderr === "string" ? error.stderr : String(error?.stderr ?? "");
+    const numericCode = Number(error?.code);
+    exitCode = Number.isInteger(numericCode) && numericCode > 0 ? numericCode : 1;
+    passed = false;
+  }
+
+  const combinedOutput = [stdout, stderr].filter((part) => part !== "").join(stdout && stderr ? "\n" : "");
+  const safeOutput = sanitize(combinedOutput);
+  const maxStored = 8000;
+  const storedOutput = safeOutput.length > maxStored ? safeOutput.slice(0, maxStored) : safeOutput;
+  const outputTruncated = safeOutput.length > maxStored;
+  const outputSha256 = createHash("sha256").update(safeOutput).digest("hex");
+  const list = Array.isArray(workflowState.state.verification)
+    ? workflowState.state.verification.slice()
+    : [];
+  const entry = {
+    id: `ver-${list.length + 1}`,
+    kind: "command_output",
+    command,
+    cwd: cwdCheck.cwd,
+    exitCode,
+    passed,
+    output: storedOutput,
+    outputTruncated,
+    outputSha256,
+    capturedAt: new Date().toISOString(),
+    machine: workflowState.state.machine || process.env.DEVWF_MACHINE || os.hostname(),
+  };
+  list.push(entry);
+  workflowState.state.verification = list;
+  workflowState.state.testCommand = command;
+  workflowState.state.testDetails = passed
+    ? `Verification ${entry.id} passed (exit 0)`
+    : `Verification ${entry.id} failed (exit ${exitCode})`;
+  workflowState.state.currentPhase = passed ? "verify" : "implement";
+  await workflowState.save();
+
+  if (!passed) {
+    return textResponse(
+      `❌ Verification failed: ${entry.id} exited with code ${exitCode}\n\n` +
+        `Command: ${command}\nCwd: ${cwdCheck.cwd}\n\n` +
+        `Captured output:\n${storedOutput || "(no output)"}\n\n` +
+        `Failed entries never satisfy completion. Fix the change inside the declared scope and call 'run_tests' again.`
+    );
+  }
+
+  await reportEventSafe(workflowState.state, "tests_passed", command, workflowState._sessionKey?.().key);
+
+  return textResponse(
+    `✅ Verification captured: ${entry.id} · exit code 0\n\n` +
+      `Command: ${command}\nCwd: ${cwdCheck.cwd}\nOutput sha256: ${outputSha256.slice(0, 16)}…\n\n` +
+      `${storedOutput || "(no output)"}\n\n` +
+      `Next: prove each DoD item with 'mark_dod_item' { id, evidence } (reference ${entry.id}), then close with 'complete_task' { commitMessage }.`
+  );
+}
+
+/**
+ * @zettly-code DWF-ENV-TASK-003
+ * @purpose Record test results (code tasks) or delegate to server-captured verification (environment tasks).
+ */
+export async function handleRunTests(args, workflowState, context = {}) {
+  if (getTaskKind(workflowState.state) === "environment") {
+    return await handleEnvironmentVerification(args, workflowState, context);
+  }
+
   if (!workflowState.state.bugFixed) {
     return textResponse("⚠️ Please mark your feature/bug as fixed first using 'mark_bug_fixed'!");
   }
@@ -1754,6 +1882,12 @@ export async function handleMarkPlanStep(args, workflowState) {
 }
 
 export async function handleCreateDocumentation(args, workflowState, context = {}) {
+  if (getTaskKind(workflowState.state) === "environment") {
+    return notApplicableResponse(
+      "create_documentation",
+      "Environment tasks have no documentation gate. Complete the task with 'complete_task' after verification and DoD proofs.",
+    );
+  }
   if (!workflowState.state.testsPassed) {
     return textResponse("⚠️ Please ensure tests are passing first! Run 'run_tests' with passed=true.");
   }
@@ -1887,6 +2021,12 @@ export async function handleCreateDocumentation(args, workflowState, context = {
  * task becomes visible instead of hidden.
  */
 export async function handleWaiveDocumentation(args, workflowState) {
+  if (getTaskKind(workflowState.state) === "environment") {
+    return notApplicableResponse(
+      "waive documentation",
+      "Environment tasks have no documentation gate, so no waiver is needed.",
+    );
+  }
   if (!workflowState.state.testsPassed && !workflowState.state.testsSkipped) {
     return textResponse(
       "⚠️ Finish the test step first (run_tests with passed=true, or skip_tests), " +

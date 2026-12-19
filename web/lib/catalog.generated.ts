@@ -1910,22 +1910,28 @@ export const GENERATED_CATALOG = {
       "name": "run_tests",
       "description": "Record test results. NEVER commit if tests fail! Only proceed if all tests are green.",
       "required": [
-        "passed",
         "testCommand"
       ],
       "params": [
         {
           "name": "passed",
           "type": "boolean",
-          "description": "Did all tests pass?",
-          "required": true,
+          "description": "Did all tests pass? Required for code tasks. For kind 'environment' the server executes testCommand and derives pass/fail from the real exit code instead of trusting this field.",
+          "required": false,
           "enumValues": []
         },
         {
           "name": "testCommand",
           "type": "string",
-          "description": "The test command that was run",
+          "description": "The test command that was run, or for kind 'environment' the verification command the server executes and captures.",
           "required": true,
+          "enumValues": []
+        },
+        {
+          "name": "cwd",
+          "type": "string",
+          "description": "Optional working directory for kind 'environment' verification. Must resolve inside one of the declared scope.paths; defaults to the first directory in scope.",
+          "required": false,
           "enumValues": []
         },
         {

@@ -649,11 +649,18 @@ export function getAllToolDefinitions() {
         properties: {
           passed: {
             type: "boolean",
-            description: "Did all tests pass?",
+            description:
+              "Did all tests pass? Required for code tasks. For kind 'environment' the server executes testCommand and derives pass/fail from the real exit code instead of trusting this field.",
           },
           testCommand: {
             type: "string",
-            description: "The test command that was run",
+            description:
+              "The test command that was run, or for kind 'environment' the verification command the server executes and captures.",
+          },
+          cwd: {
+            type: "string",
+            description:
+              "Optional working directory for kind 'environment' verification. Must resolve inside one of the declared scope.paths; defaults to the first directory in scope.",
           },
           details: {
             type: "string",
@@ -665,7 +672,7 @@ export function getAllToolDefinitions() {
               "Machine that actually executed the tests, e.g. 'build-host.example'. Defaults to DEVWF_BUILD_HOST, then the session machine.",
           },
         },
-        required: ["passed", "testCommand"],
+        required: ["testCommand"],
       },
     },
     {

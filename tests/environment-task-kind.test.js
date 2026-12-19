@@ -352,7 +352,7 @@ test("start_task kind environment registers a pseudo-project, validates scope an
     assert.match(text, /Environment task workflow/);
     assert.equal(text.includes("Preflight"), false);
 
-    assert.equal(state.state.currentPhase, "coding");
+    assert.equal(state.state.currentPhase, "implement");
     assert.equal(state.state.contract.kind, "environment");
     assert.equal(state.state.preflight, null);
     const resolvedScope = realpathSync.native ? realpathSync.native(scopeDir) : realpathSync(scopeDir);

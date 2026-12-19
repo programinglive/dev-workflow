@@ -561,6 +561,64 @@ export function ensureEnvironmentWorkspace(scopePaths, {
 }
 
 /**
+ * @zettly-code DWF-ENV-SCOPE-015
+ * @purpose Resolve and validate the working directory used to execute an environment verification command.
+ */
+export function resolveVerificationCwd(scopePaths, requestedCwd = "", {
+  homedir = os.homedir(),
+  platform = process.platform,
+} = {}) {
+  const roots = Array.isArray(scopePaths) ? scopePaths : [];
+  if (roots.length === 0) {
+    return { ok: false, code: "SCOPE_REQUIRED", message: "Environment task has no declared scope paths." };
+  }
+  const requested = typeof requestedCwd === "string" ? requestedCwd.trim() : "";
+  if (requested) {
+    const expanded = expandHomePath(requested, { homedir, platform });
+    if (!expanded) {
+      return { ok: false, code: "VERIFY_CWD_INVALID", message: `Invalid verification cwd: ${requested}` };
+    }
+    let real;
+    try {
+      real = typeof realpathSync.native === "function" ? realpathSync.native(expanded) : realpathSync(expanded);
+    } catch {
+      return { ok: false, code: "VERIFY_CWD_NOT_FOUND", message: `Verification cwd does not exist: ${expanded}` };
+    }
+    let stats;
+    try {
+      stats = statSync(real);
+    } catch {
+      return { ok: false, code: "VERIFY_CWD_NOT_FOUND", message: `Verification cwd cannot be inspected: ${real}` };
+    }
+    if (!stats.isDirectory()) {
+      return { ok: false, code: "VERIFY_CWD_NOT_DIRECTORY", message: `Verification cwd must be a directory: ${real}` };
+    }
+    const allowed = roots.some((root) => isPathWithin(real, root, platform));
+    if (!allowed) {
+      return {
+        ok: false,
+        code: "VERIFY_CWD_OUTSIDE_SCOPE",
+        message: `Verification cwd "${real}" is outside the declared environment scope.`,
+      };
+    }
+    return { ok: true, cwd: real };
+  }
+  for (const root of roots) {
+    try {
+      if (statSync(root).isDirectory()) return { ok: true, cwd: root };
+    } catch {
+      // Try the next scope root.
+    }
+  }
+  const first = roots[0];
+  try {
+    return { ok: true, cwd: path.dirname(first) };
+  } catch {
+    return { ok: false, code: "VERIFY_CWD_INVALID", message: "Could not derive a verification working directory." };
+  }
+}
+
+/**
  * @zettly-code DWF-ENV-SCOPE-014
  * @purpose Report whether a path belongs to the internal environment workspace root.
  */

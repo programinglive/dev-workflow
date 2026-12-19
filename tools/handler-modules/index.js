@@ -53,12 +53,20 @@ import {handleFocusTool,prepareTaskFocus} from '../../focus-workflow.js';
 import {syncZettlyDrawing} from '../../zettly-drawing.js';
 import {DEVWORKFLOW_V2_TOOL_NAMES,handleDevWorkflowV2Tool} from '../../src/engineering-audit.js';
 
+/**
+ * @zettly-code DWF-ENV-TASK-008
+ * @purpose Summarize each run_full_workflow step response as one line for the final report.
+ */
 function summarizeResponse(label, response) {
   const text = response?.content?.[0]?.text || "";
   const firstLine = text.split("\n")[0] || "";
   return `${label}: ${firstLine}`;
 }
 
+/**
+ * @zettly-code DWF-ENV-TASK-007
+ * @purpose Drive run_full_workflow step-by-step while environment and code lifecycle handlers stay in their profiles.
+ */
 async function handleRunFullWorkflow(args, { workflowState, exec, git, utils }) {
   const description = workflowState.state.taskDescription;
   if (!description) {
@@ -210,6 +218,10 @@ async function handleRunFullWorkflow(args, { workflowState, exec, git, utils }) 
     releaseArgs.preset = args.preset;
   }
 
+  /**
+   * @zettly-code DWF-ENV-TASK-006
+   * @purpose Execute one lifecycle step inside run_full_workflow and collect its summary for the final report.
+   */
   async function executeStep(name, handlerFn, handlerArgs = []) {
     if (isErrorResponse(handlerFn)) {
       return handlerFn;
@@ -354,6 +366,10 @@ async function handleRunFullWorkflow(args, { workflowState, exec, git, utils }) 
   return textResponse(message);
 }
 
+/**
+ * @zettly-code DWF-ENV-TASK-005
+ * @purpose Dispatch MCP tools, passing the server exec adapter into run_tests so environment verification is captured server-side.
+ */
 async function dispatchToolCall({
   request,
   normalizeRequestArgs,
@@ -507,7 +523,7 @@ async function dispatchToolCall({
       case "skip_tests":
         return handleSkipTests(args, workflowState);
       case "run_tests":
-        return handleRunTests(args, workflowState);
+        return handleRunTests(args, workflowState, { exec, zettlyOptions });
       case "create_documentation":
         return handleCreateDocumentation(args, workflowState, { git });
       case "waive_documentation":

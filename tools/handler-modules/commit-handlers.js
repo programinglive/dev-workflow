@@ -7,7 +7,8 @@
  * @purpose Handle commit_and_push, complete_task, force_complete_task, and drop_task lifecycle transitions including automatic Sentry issue resolution on task completion.
  * @invariant Enforce DoD, deployment, and governance gates before completing a task; auto-resolve any linked Sentry issue before closing the Zettly Todo and resetting state.
  */
-import { textResponse, isReleaseSatisfied, formatChecklist, taskOwnedGovernanceInput } from "./shared.js";
+import { textResponse, isReleaseSatisfied, formatChecklist, taskOwnedGovernanceInput, notApplicableResponse } from "./shared.js";
+import { getTaskKind } from "../../src/task-kinds.js";
 import { handleReadyCheck } from "./status-handlers.js";
 import { openItems, openDeferredItems, openItemsBeforeCommit, renderChecklist, renderOutstanding, summarize } from "./dod.js";
 import { containsTestFilesInStatus, isDocsOnlyStatus, parseStatusEntries } from "../../git-helpers.js";
@@ -320,6 +321,13 @@ async function verifyPushed(git, branch) {
 
 export async function handleCommitAndPush(args, context) {
   const { workflowState, exec, git, utils } = context;
+
+  if (getTaskKind(workflowState.state) === "environment") {
+    return notApplicableResponse(
+      "commit_and_push",
+      "Environment tasks never commit or push; the server verifies the declared scope manifest at 'complete_task'.",
+    );
+  }
 
   // Capture the task's own binding BEFORE the caller's `projectDir` override can
   // overwrite it. The override may point at a valid checkout, but that is not

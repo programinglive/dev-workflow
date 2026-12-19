@@ -1,0 +1,93 @@
+[
+  {
+    "id": "DWF-ENV-TASK-S01",
+    "purpose": "Return not_applicable for code-only gates during environment tasks without requiring a waiver.",
+    "entity": "handleMarkBugFixed",
+    "tests": ["tests/environment-verification.test.js"],
+    "targetFile": "tools/handler-modules/workflow-handlers.js"
+  },
+  {
+    "id": "DWF-ENV-TASK-S02",
+    "purpose": "Keep test creation and skipping out of the environment task path via not_applicable replies.",
+    "entity": "handleCreateTests",
+    "tests": ["tests/environment-verification.test.js"],
+    "targetFile": "tools/handler-modules/workflow-handlers.js"
+  },
+  {
+    "id": "DWF-ENV-TASK-S03",
+    "purpose": "Keep test skipping out of the environment task path via a not_applicable reply.",
+    "entity": "handleSkipTests",
+    "tests": ["tests/environment-verification.test.js"],
+    "targetFile": "tools/handler-modules/workflow-handlers.js"
+  },
+  {
+    "id": "DWF-ENV-TASK-S04",
+    "purpose": "Keep documentation gates and waivers out of the environment task path via not_applicable replies.",
+    "entity": "handleCreateDocumentation",
+    "tests": ["tests/environment-verification.test.js"],
+    "targetFile": "tools/handler-modules/workflow-handlers.js"
+  },
+  {
+    "id": "DWF-ENV-TASK-S05",
+    "purpose": "Return not_applicable when waiving documentation on an environment task.",
+    "entity": "handleWaiveDocumentation",
+    "tests": ["tests/environment-verification.test.js"],
+    "targetFile": "tools/handler-modules/workflow-handlers.js"
+  },
+  {
+    "id": "DWF-ENV-TASK-S06",
+    "purpose": "Guide environment tasks through implement and verify phases with truthful next steps.",
+    "entity": "getContinueGuidance",
+    "tests": ["tests/environment-verification.test.js"],
+    "targetFile": "tools/handler-modules/shared.js"
+  },
+  {
+    "id": "DWF-ENV-TASK-S07",
+    "purpose": "Return not_applicable from check_ready_to_commit for environment tasks.",
+    "entity": "handleReadyCheck",
+    "tests": ["tests/environment-verification.test.js"],
+    "targetFile": "tools/handler-modules/status-handlers.js"
+  },
+  {
+    "id": "DWF-ENV-TASK-S08",
+    "purpose": "Report task kind, scope baseline, verification evidence and not_applicable gates in workflow status.",
+    "entity": "handleGetWorkflowStatus",
+    "tests": ["tests/environment-verification.test.js"],
+    "targetFile": "tools/handler-modules/status-handlers.js"
+  },
+  {
+    "id": "DWF-ENV-TASK-S09",
+    "purpose": "Return not_applicable from commit_and_push for environment tasks.",
+    "entity": "handleCommitAndPush",
+    "tests": ["tests/environment-verification.test.js"],
+    "targetFile": "tools/handler-modules/commit-handlers.js"
+  },
+  {
+    "id": "DWF-ENV-TASK-S10",
+    "purpose": "Return not_applicable from perform_release and skip_release for environment tasks.",
+    "entity": "handlePerformRelease",
+    "tests": ["tests/environment-verification.test.js"],
+    "targetFile": "tools/handler-modules/release-handlers.js"
+  },
+  {
+    "id": "DWF-ENV-TASK-S11",
+    "purpose": "Return not_applicable from skip_release for environment tasks.",
+    "entity": "handleSkipRelease",
+    "tests": ["tests/environment-verification.test.js"],
+    "targetFile": "tools/handler-modules/release-handlers.js"
+  },
+  {
+    "id": "DWF-ENV-TASK-S12",
+    "purpose": "Pass the server exec adapter into run_tests so environment verification is captured server-side.",
+    "entity": "handleToolCall",
+    "tests": ["tests/environment-verification.test.js"],
+    "targetFile": "tools/handler-modules/index.js"
+  },
+  {
+    "id": "DWF-ENV-TASK-S13",
+    "purpose": "Describe this sidecar record itself so the knowledge gate accepts the annotation file.",
+    "entity": "environment-tasks.json",
+    "tests": ["tests/environment-verification.test.js"],
+    "targetFile": "engineering/zettly-code-sidecars/environment-tasks.json"
+  }
+]
