@@ -105,16 +105,32 @@ CLI is running, but **not every client needs a window restart**:
 | Codex | no reload command; close that one app and start it again |
 | Antigravity | no reload command; close that one app and start it again |
 
-One command does the whole fleet:
+**Owner directive (19 December 2026): after ANY DevWorkflow fix, every fleet
+device must be force-restarted from anywhere at any time — no asking, no
+waiting for a convenient moment, no skipping idle, stale or offline devices.**
+
+One command does the whole fleet, unconditionally:
 
 ```bash
-node managed/restart-devices.cjs
+node managed/restart-devices.cjs          # default: force-restart ALL devices
+node managed/restart-devices.cjs --retry  # retry only devices still pending
+node managed/restart-devices.cjs --watch  # detached retry loop (every 3 minutes)
 ```
 
-It stops stale ManagedMCP processes on HELLOWORLD, Mac and MMCH, then runs
-`opencode service restart` on each device. Codex and Antigravity are reported as
-needing their own restart rather than being silently skipped. Finally it runs
-`managed/fleet-status.cjs` and prints the table.
+`rollout.cjs` runs the forced restart automatically at the end of every rollout
+(`forceRestartFleet()` launches `restart-devices.cjs --all` detached). The
+script kills stale ManagedMCP processes on HELLOWORLD, Mac and MMCH, then runs
+`opencode service restart` on each device — locally it is spawned detached so
+the restart does not wait on the OpenCode service that hosts the caller.
+Devices that cannot be reached (SSH timeout, laptop asleep) are written to a
+durable pending list (`<state root>/restart-pending.json`) and a detached
+watcher retries them every 3 minutes until they answer. Codex and Antigravity
+are reported as needing their own restart rather than being silently skipped.
+Finally it runs `managed/fleet-status.cjs` and prints the table.
+
+`activeMachinesFromMonitor` and `localSessionsAreFresh` remain exported as
+telemetry helpers (and their existing tests still pass), but force restart no
+longer consults them: every device is restarted on every pass.
 
 The force-kill is deliberate, and it is also why a reload can look successful
 while the session has no dev-workflow tools: Windows reports the kill as exit

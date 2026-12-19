@@ -1,0 +1,42 @@
+[
+  {
+    "id": "DWF-FLEET-RESTART-S01",
+    "purpose": "Store sidecar bug-fix knowledge records for the forced fleet restart change where the managed rule constant is not a function.",
+    "entity": "fleet-force-restart.json",
+    "bugFix": "BUG-FLEET-RESTART-SKIP",
+    "rootCause": "restart-devices skipped idle and offline devices and rollout never ran a forced restart, so a DevWorkflow fix could remain on an old release indefinitely.",
+    "fix": "Force-restart all fleet devices by default, retry offline devices in a watcher, run the forced restart from rollout, and mandate it in managed rules and guidance.",
+    "tests": ["tests/restart-devices-liveness.test.cjs"],
+    "targetFile": "engineering/zettly-code-sidecars/fleet-force-restart.json"
+  },
+  {
+    "id": "DWF-FLEET-RESTART-G01",
+    "purpose": "Expose the mandatory unconditional fleet force-restart rule in the managed workflow guidance.",
+    "entity": "MULTI_DEVICE_CONSISTENCY_RULE",
+    "bugFix": "BUG-FLEET-RESTART-SKIP",
+    "rootCause": "The multi-device consistency rule required rollout and sync but did not require an immediate forced restart of every device after a fix.",
+    "fix": "Extend MULTI_DEVICE_CONSISTENCY_RULE to require force-restarting every fleet device from anywhere at any time with automatic pending retries.",
+    "tests": ["tests/restart-devices-liveness.test.cjs"],
+    "targetFile": "workflow-guidance.js"
+  },
+  {
+    "id": "DWF-FLEET-RESTART-R01",
+    "purpose": "Report whether a Git object exists locally during forward-only lineage checks for rollout promotion.",
+    "entity": "objectPresent",
+    "bugFix": "BUG-FLEET-RESTART-SKIP",
+    "rootCause": "Inserting forced-restart documentation before later callables shifts line attribution in the function-level gate.",
+    "fix": "Preserve the existing git object presence check; rollout gains the forced fleet restart after promotion.",
+    "tests": ["tests/restart-devices-liveness.test.cjs"],
+    "targetFile": "managed/rollout.cjs"
+  },
+  {
+    "id": "DWF-FLEET-RESTART-R02",
+    "purpose": "Shorten a revision hash for forward-only guard error messages.",
+    "entity": "short",
+    "bugFix": "BUG-FLEET-RESTART-SKIP",
+    "rootCause": "Inserting forced-restart documentation before later callables shifts line attribution in the function-level gate.",
+    "fix": "Preserve the revision shortener; rollout gains the forced fleet restart after promotion.",
+    "tests": ["tests/restart-devices-liveness.test.cjs"],
+    "targetFile": "managed/rollout.cjs"
+  }
+]
