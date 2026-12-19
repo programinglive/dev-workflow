@@ -116,6 +116,13 @@ test("WEB-13..WEB-18: GitHub Actions release and web deploy workflows invoke rel
   const ghRel = fs.readFileSync(path.join(REPO_ROOT, ".github", "workflows", "github-release.yml"), "utf8");
   assert.ok(ghRel.includes("evaluateReleaseDocsGate"));
   assert.ok(ghRel.includes('stage: "pre_publish"'));
+  const expectedToolCount = ghRel.match(/expectedToolCount:\s*(\d+)/);
+  assert.ok(expectedToolCount, "github-release.yml should declare expectedToolCount");
+  assert.equal(
+    Number(expectedToolCount[1]),
+    TOOL_COUNT,
+    "github-release.yml expectedToolCount must match the canonical tool count",
+  );
 
   const webDeploy = fs.readFileSync(path.join(REPO_ROOT, ".github", "workflows", "deploy-web.yml"), "utf8");
   assert.ok(webDeploy.includes("/how-to-use/"));
