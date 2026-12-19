@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [4.2.0](https://github.com/programinglive/dev-workflow/compare/v4.1.9...v4.2.0) (2026-12-19)
+
+
+### ✨ Features
+
+* **guidance:** expose profile diagnostics and truthful flow state ([0dd7242](https://github.com/programinglive/dev-workflow/commit/0dd7242ff48fa8fbfdc0d456bcda0edbc27d7ca2))
+
 ### [4.1.9](https://github.com/programinglive/dev-workflow/compare/v4.1.8...v4.1.9) (2026-12-18)
 
 
