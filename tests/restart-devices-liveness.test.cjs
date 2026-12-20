@@ -155,10 +155,17 @@ test('pending restart file always resolves to an absolute path, never the caller
   const previous = {
     pending: process.env.DEVWF_RESTART_PENDING_FILE,
     profile: process.env.DEVWF_PROFILE_DIR,
+    localAppData: process.env.LOCALAPPDATA,
+    xdg: process.env.XDG_DATA_HOME,
   };
   delete process.env.DEVWF_RESTART_PENDING_FILE;
   const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dwf-pending-profile-'));
   process.env.DEVWF_PROFILE_DIR = profileDir;
+  // Isolate from the real platform state root: on a developer machine
+  // %LOCALAPPDATA%/ProgramingLive/DevWorkflow exists and would otherwise
+  // shadow the DEVWF_PROFILE_DIR fallback this test exercises.
+  process.env.LOCALAPPDATA = path.join(profileDir, 'no-localappdata');
+  delete process.env.XDG_DATA_HOME;
   try {
     const { pendingFile } = require('../managed/restart-devices.cjs');
     const resolved = pendingFile(process.env);
@@ -170,6 +177,10 @@ test('pending restart file always resolves to an absolute path, never the caller
     else process.env.DEVWF_RESTART_PENDING_FILE = previous.pending;
     if (previous.profile === undefined) delete process.env.DEVWF_PROFILE_DIR;
     else process.env.DEVWF_PROFILE_DIR = previous.profile;
+    if (previous.localAppData === undefined) delete process.env.LOCALAPPDATA;
+    else process.env.LOCALAPPDATA = previous.localAppData;
+    if (previous.xdg === undefined) delete process.env.XDG_DATA_HOME;
+    else process.env.XDG_DATA_HOME = previous.xdg;
     fs.rmSync(profileDir, { recursive: true, force: true });
   }
 });
