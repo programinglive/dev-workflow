@@ -461,3 +461,53 @@ test("zettly-workflow claims and updates an existing open Zettly Todo matching S
   assert.match(tasks.get(1239).description, /Status: coding/);
   assert.match(tasks.get(1239).description, /Auto-ingested P0 production issue/);
 });
+
+test("prose hyphen tokens in task descriptions never create a claim match", () => {
+  const now = new Date().toISOString();
+  const claims = [
+    extractClaimIdentifiers({
+      sessionKey: "ses_peer",
+      phase: "coding",
+      updatedAt: now,
+      task: "Iteration 102 correction (read-only): recompute SHA-256 draft hashes for the phase-1 package",
+      workflowTaskId: "wf-peer-1",
+    }),
+  ];
+
+  // Free-text words are not Sentry identities, no matter how id-like they look.
+  assert.equal(claims[0].sentryShortIds.includes("READ-ONLY"), false);
+  assert.equal(claims[0].sentryShortIds.includes("PHASE-1"), false);
+
+  const match = findMatchingActiveClaim(
+    { description: "Diagnose treatment package access in a read-only review of the phase-1 rollout" },
+    claims,
+    { ownSessionKey: "ses_self" },
+  );
+  assert.equal(match, null, "unrelated tasks that merely share prose words must both be able to start");
+
+  // A prose mention alone must not match a structured claim either.
+  const structured = [
+    extractClaimIdentifiers({
+      sessionKey: "ses_struct",
+      phase: "coding",
+      updatedAt: now,
+      task: "Fix the ERP-8B queue",
+      taskOrigin: { system: "sentry", id: "42", label: "ERP-8B" },
+    }),
+  ];
+  assert.ok(structured[0].sentryShortIds.includes("ERP-8B"), "structured Sentry short id is retained");
+  const proseOnly = findMatchingActiveClaim(
+    { description: "Also fix the ERP-8B related cleanup" },
+    structured,
+    { ownSessionKey: "ses_self" },
+  );
+  assert.equal(proseOnly, null, "prose mentions are advisory at most, never a refusal identity");
+
+  // Genuine duplicates on structured identity are still refused.
+  const structuredMatch = findMatchingActiveClaim(
+    { source: { system: "sentry", id: "42" } },
+    structured,
+    { ownSessionKey: "ses_self" },
+  );
+  assert.ok(structuredMatch, "same structured Sentry issue must still match");
+});

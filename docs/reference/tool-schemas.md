@@ -34,6 +34,10 @@ catalog stays small enough to fit in a session budget.
   overwrite each other's files silently; prefer a worktree.
 - `forceClaim` overrides the duplicate task or issue claim guard when another
   live session already claimed the same source.
+- Claim identity is structured only: task id, Todo id, numeric Sentry issue
+  id, or a structured Sentry short id. Words mined from free text task
+  descriptions never create or match a claim, so parallel sessions in
+  separate worktrees do not collide over shared prose vocabulary.
 - `allowPreemptionOverride` records a written bypass of a configured Sentry
   preemption gate. It has no effect while the gate is disabled.
 - `allowErpPreemptionOverride` is the deprecated spelling of the option above.
