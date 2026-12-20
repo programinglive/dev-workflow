@@ -4,14 +4,15 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { getToolList } from "../tools/definitions.js";
+import { getAllToolDefinitions } from "../tools/definitions.js";
 import { REMOVED_LEGACY_TOOLS } from "../src/tool-catalog-auditor.js";
 import {
   OPEN_SOURCE_RELEASE_REGISTRY,
   evaluateReleaseDocsGate,
 } from "../src/release-governance.js";
 import { handleDevWorkflowV2Tool } from "../src/engineering-audit.js";
-const TOOL_COUNT = getToolList().length;
+import { spawnSync } from "node:child_process";
+const TOOL_COUNT = getAllToolDefinitions().length;
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -75,7 +76,7 @@ test("RV-06..RV-10: Unpublished npm version or stale latest dist-tag fails post-
 // ============================================================================
 
 test("WEB-01..WEB-12: Active website source & runtime catalog contain current version, TOOL_COUNT tools, Zettly Code journey, and ZERO active removed v2 tool names", () => {
-  const tools = getToolList();
+  const tools = getAllToolDefinitions();
   assert.equal(tools.length, TOOL_COUNT);
   const removedNames = Object.keys(REMOVED_LEGACY_TOOLS);
 
@@ -112,16 +113,59 @@ test("WEB-01..WEB-12: Active website source & runtime catalog contain current ve
   assert.ok(hero.includes("Node 20+"));
 });
 
+test("release tool count script and catalog generator ignore the active profile", () => {
+  const countRun = spawnSync(process.execPath, [path.join(REPO_ROOT, "scripts", "tool-count.mjs")], {
+    cwd: REPO_ROOT,
+    encoding: "utf8",
+    env: { ...process.env, DEVWF_TOOL_PROFILE: "core" },
+  });
+  assert.equal(countRun.status, 0, countRun.stderr);
+  assert.equal(Number(countRun.stdout.trim()), TOOL_COUNT);
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "dw-catalog-profile-"));
+  const output = path.join(tmpDir, "catalog.generated.ts");
+  try {
+    const genRun = spawnSync(
+      process.execPath,
+      [path.join(REPO_ROOT, "web", "scripts", "generate-docs-data.mjs")],
+      {
+        cwd: REPO_ROOT,
+        encoding: "utf8",
+        env: { ...process.env, DEVWF_TOOL_PROFILE: "core", DEVWF_CATALOG_OUTPUT: output },
+      },
+    );
+    assert.equal(genRun.status, 0, genRun.stderr);
+    const generated = fs.readFileSync(output, "utf8");
+    assert.match(generated, new RegExp(`"mcpToolCount": ${TOOL_COUNT}`));
+    assert.equal(
+      generated,
+      fs.readFileSync(path.join(REPO_ROOT, "web", "lib", "catalog.generated.ts"), "utf8"),
+      "generated catalog must match the committed catalog even when the shell profile is core",
+    );
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 test("WEB-13..WEB-18: GitHub Actions release and web deploy workflows invoke release governance and live route checks", () => {
   const ghRel = fs.readFileSync(path.join(REPO_ROOT, ".github", "workflows", "github-release.yml"), "utf8");
   assert.ok(ghRel.includes("evaluateReleaseDocsGate"));
   assert.ok(ghRel.includes('stage: "pre_publish"'));
+  assert.ok(ghRel.includes("scripts/tool-count.mjs"));
+  assert.ok(ghRel.includes("EXPECTED_TOOL_COUNT"));
+  assert.ok(ghRel.includes("generate-docs-data.mjs"));
+  assert.ok(ghRel.includes("git diff --exit-code -- web/lib/catalog.generated.ts"));
 
   const webDeploy = fs.readFileSync(path.join(REPO_ROOT, ".github", "workflows", "deploy-web.yml"), "utf8");
   assert.ok(webDeploy.includes("/how-to-use/"));
   assert.ok(webDeploy.includes("/use-cases/"));
   assert.ok(webDeploy.includes("/docs/"));
   assert.ok(webDeploy.includes("audit_code"));
+
+  const ciWorkflow = fs.readFileSync(path.join(REPO_ROOT, ".github", "workflows", "ci.yml"), "utf8");
+  assert.ok(ciWorkflow.includes("catalog-guard"));
+  assert.ok(ciWorkflow.includes("generate-docs-data.mjs"));
+  assert.ok(ciWorkflow.includes("git diff --exit-code -- web/lib/catalog.generated.ts"));
 });
 
 // ============================================================================

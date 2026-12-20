@@ -17,6 +17,7 @@ export function buildAiChatPackMarkdown({
   const projectName = projectDir ? path.basename(projectDir) : "project";
   const title = entry.taskDescription || taskState.taskDescription || "Completed Task";
   const taskType = entry.taskType || taskState.taskType || "feature";
+  const taskKind = entry.kind || taskState.contract?.kind || "code";
   const commitMessage = entry.commitMessage || "";
   const drawingUrl = taskState.zettly?.drawingUrl || taskState.featureFlow?.drawingUrl || "";
   const mermaid = taskState.featureFlow?.mermaidCode || "";
@@ -28,6 +29,7 @@ export function buildAiChatPackMarkdown({
     "",
     `- **Project:** \`${projectName}\``,
     `- **Type:** \`${taskType}\``,
+    `- **Kind:** \`${taskKind}\``,
     commitMessage ? `- **Commit / Summary:** ${commitMessage}` : null,
     zettlyTodoId ? `- **Zettly Todo:** #${zettlyTodoId}` : null,
     drawingUrl ? `- **Architecture Flow (Zettly Draw):** ${drawingUrl}` : null,
@@ -57,6 +59,23 @@ export function buildAiChatPackMarkdown({
     if (changedFiles.length > 25) {
       lines.push(`- _(+${changedFiles.length - 25} more files)_`);
     }
+  }
+
+  if (entry.environment && typeof entry.environment === "object") {
+    const env = entry.environment;
+    const diff = env.diff || {};
+    lines.push(
+      "",
+      "## 3b. Environment Scope Summary",
+      `- **Scope paths:** ${(env.scopePaths || []).slice(0, 10).join(", ") || "(none)"}`,
+      `- **Baseline:** ${env.baselineId || "none"} (${env.baselineFileCount ?? 0} file(s))`,
+      `- **Manifest diff:** ${(diff.added || []).length} added · ${(diff.modified || []).length} modified · ${(diff.removed || []).length} removed · ${diff.unchanged ?? 0} unchanged`,
+      `- **Verification:** ${(env.verificationIds || []).join(", ") || "(none)"}`,
+      `- **Secret scan:** ${env.sensitiveScan?.ok ? "clean" : "failed"} (${env.sensitiveScan?.scannedFiles ?? 0} file(s))`,
+      `- **Release gate:** ${env.releaseGate || "not_applicable"}`,
+      env.noChangeReason ? `- **No-change reason:** ${env.noChangeReason}` : null,
+    );
+    if (lines[lines.length - 1] === null) lines.pop();
   }
 
   if (zettlyCodeNotes.length > 0) {

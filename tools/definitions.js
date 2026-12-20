@@ -27,8 +27,8 @@ const taskContextSchema = {
 };
 
 /**
- * Unfiltered catalog. Catalog tooling and profile-cost estimation must see every
- * registered tool regardless of the session profile.
+ * @zettly-code DWF-RELEASE-CATALOG-002
+ * @purpose Build the unfiltered canonical MCP tool catalog so release generators and profile diagnostics stay independent of the active session profile.
  */
 export function getAllToolDefinitions() {
   const removed = new Set(REMOVED_TOOL_NAMES);
@@ -138,7 +138,28 @@ export function getAllToolDefinitions() {
           },
           projectDir: {
             type: "string",
-            description: "Absolute repository path; pinned for every git operation.",
+            description: "Absolute repository path; pinned for every git operation. Used by kind 'code' only.",
+          },
+          kind: {
+            type: "string",
+            enum: ["code", "environment"],
+            description:
+              "Task kind. 'code' (default) requires a Git repository. 'environment' records a declarative filesystem scope outside Git with a server-computed baseline manifest; no Git repository, commit, tests, docs or release gate applies.",
+          },
+          scope: {
+            type: "object",
+            properties: {
+              paths: {
+                type: "array",
+                items: { type: "string", minLength: 1 },
+                minItems: 1,
+                maxItems: 20,
+                description:
+                  "Files or directories (tilde allowed) covered by an environment task. Symlinks are resolved or excluded, Git work trees and protected paths are refused.",
+              },
+            },
+            required: ["paths"],
+            additionalProperties: false,
           },
           taskId: {type:'string',minLength:3,maxLength:128,pattern:'^[A-Za-z0-9][A-Za-z0-9._:-]+$',description:'Existing task id to continue.'},
           zettlyTodoId: {type:'integer',minimum:1,description:'Existing Zettly Todo to link.'},
@@ -628,11 +649,18 @@ export function getAllToolDefinitions() {
         properties: {
           passed: {
             type: "boolean",
-            description: "Did all tests pass?",
+            description:
+              "Did all tests pass? Required for code tasks. For kind 'environment' the server executes testCommand and derives pass/fail from the real exit code instead of trusting this field.",
           },
           testCommand: {
             type: "string",
-            description: "The test command that was run",
+            description:
+              "The test command that was run, or for kind 'environment' the verification command the server executes and captures.",
+          },
+          cwd: {
+            type: "string",
+            description:
+              "Optional working directory for kind 'environment' verification. Must resolve inside one of the declared scope.paths; defaults to the first directory in scope.",
           },
           details: {
             type: "string",
@@ -644,7 +672,7 @@ export function getAllToolDefinitions() {
               "Machine that actually executed the tests, e.g. 'build-host.example'. Defaults to DEVWF_BUILD_HOST, then the session machine.",
           },
         },
-        required: ["passed", "testCommand"],
+        required: ["testCommand"],
       },
     },
     {
@@ -900,7 +928,14 @@ export function getAllToolDefinitions() {
         properties: {
           commitMessage: {
             type: "string",
-            description: "The commit message used",
+            description: "The commit message used (or the completion summary for kind 'environment')",
+          },
+          noChangeReason: {
+            type: "string",
+            minLength: 5,
+            maxLength: 500,
+            description:
+              "For kind 'environment' with an empty scope manifest diff: why no file inside the declared scope changed. Ignored when the manifest has changes.",
           },
           resolveSentry: {
             type: "boolean",
@@ -915,7 +950,7 @@ export function getAllToolDefinitions() {
             maxItems: 5,
             description:
               "1-5 follow-ups you noticed while working that the tool cannot infer, 10-200 characters each, " +
-              "e.g. ['refreshToken belum menangani clock skew']. Invalid values are rejected with an explanation " +
+              "e.g. ['refreshToken does not handle clock skew']. Invalid values are rejected with an explanation " +
               "rather than dropped. Stored in history" +
               (isToolAllowedInProfile("next_steps")
                 ? " and shown by 'next_steps' in the next session."

@@ -15,6 +15,11 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 4.3.3 | 2026-12-19 | **managed:** keep pending fleet restart list outside the working tree (cf72c4b) |
+| 4.3.2 | 2026-12-19 | **managed:** force-restart every fleet device after any DevWorkflow fix (d843d5c) |
+| 4.3.1 | 2026-12-19 | **zettly:** use filtered Todo lookup for sync on large accounts (afbbe8c) |
+| 4.3.0 | 2026-12-19 | **ci:** guard generated catalog in CI and harden flow notices (e13d733) |
+| 4.2.0 | 2026-12-19 | **guidance:** expose profile diagnostics and truthful flow state (0dd7242) |
 | 4.1.9 | 2026-12-18 | **release:** restore default verify command (118dda0) |
 | 4.1.8 | 2026-12-15 | **cicd:** add coding-agent VM watchdog and delegated monitor (b997875) |
 | 4.1.7 | 2026-12-14 | **agent:** batch 6 - includeOwn schema, monitor deploy script, kerja idle split (dae5578) |
@@ -112,6 +117,78 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 
 
+
+
+
+
+
+
+## 4.3.3
+
+Released on **2026-12-19**.
+
+- **managed:** keep pending fleet restart list outside the working tree (cf72c4b)
+- **managed:** force-restart every fleet device after any DevWorkflow fix (d843d5c)
+- **zettly:** use filtered Todo lookup for sync on large accounts (afbbe8c)
+
+## 4.3.2
+
+Released on **2026-12-19**.
+
+- **managed:** force-restart every fleet device after any DevWorkflow fix (d843d5c)
+- **zettly:** use filtered Todo lookup for sync on large accounts (afbbe8c)
+
+## 4.3.1
+
+Released on **2026-12-19**.
+
+- **zettly:** use filtered Todo lookup for sync on large accounts (afbbe8c)
+
+## 4.3.0
+
+Released on **2026-12-19**.
+
+- **ci:** guard generated catalog in CI and harden flow notices (e13d733)
+- **guidance:** harden flow states and release catalog generation (ffa8ce0)
+- **release:** align GitHub release tool gate with the 56-tool catalog (ada6d35)
+- **tasks:** add environment task kind with scope baseline (3c50703)
+- **tasks:** add task kind contracts with code default (1b31438)
+- **tasks:** capture environment verification and skip code-only gates (5b5569f)
+- **tasks:** gate environment completion on verified manifest diff (5ca0855)
+- **ci:** resolve workflow script paths under subdirectories (e9f1f61)
+
+## 4.2.0
+
+Released on **2026-12-19**.
+
+- **guidance:** expose profile diagnostics and truthful flow state (0dd7242)
+- **release:** restore default verify command (118dda0)
+- **task:** note invalid context is rejected before mutation (c1134e3)
+- **zettly:** place dev-workflow tasks on the calendar (006cbad)
+- **managed:** mandate SSH config Host aliases fleet-wide (2a8220d)
+- **workflow:** stop false refine, scanner, and flow warnings (9726cd0)
+- **cicd:** add coding-agent VM watchdog and delegated monitor (b997875)
+- **task:** add bounded structured context to start_task sync (01ff0c6)
+- **task:** add structured task context guide (1cb6d7a)
+- **task:** clarify calendar placement for structured context (5bbc6e4)
+- **task:** note related Todo ids are references only (ffb7bf9)
+- **release:** scope verify command for v4.1.8 cut (9a8ac4e)
+- **agent:** batch 6 - includeOwn schema, monitor deploy script, kerja idle split (dae5578)
+- **agent:** batch 7 - gates check off matching plan steps (91ae598)
+- **repo:** ignore local .dev-workflow artifacts (chat packs, state mirrors) (c11c823)
+- **agent:** batch 5 hardening - claim guard, liveness fix, commitlint docs (455d96d)
+- **monitor:** kerja tab - what/where/blocker/percent on browser and Android (8464a0e)
+- **rules:** runner fleet overflow semantics (Mac + MMCH bw-tools overflow runners) (f31d2d4)
+- **readme:** document ticket-only governance override and mutex auto re-acquire (293b992)
+- **agent:** batch 4 hardening - todo cancel, waiver consistency, CLI root, liveness, retry (77c310f)
+- **readme:** document agent-support ergonomics (v4.1.x) (f503c9c)
+- **readme:** document the completion chat pack (e508851)
+- **agent:** sync catalogs and counts for release_claim, policy markers (c826b66)
+- **agent:** batch 2 hardening - ownership re-acquire, ticket-only governance override (00377ab)
+- **agent:** batch 3 hardening - release_claim tool, docs-only test waiver, monitor grouping (ccd7e61)
+- **code:** sidecar records for release-bump index.js and server.json (eb8431a)
+- **code:** add zettly-code annotations for hardening batch 1 functions (d410976)
+- **workflow:** agent-support hardening batch 1 (748c368)
 
 ## 4.1.9
 

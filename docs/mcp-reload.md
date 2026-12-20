@@ -8,8 +8,8 @@ everyone looked for a crash in the MCP code that was never there.
 ## Short version
 
 ```bash
-node managed/rollout.cjs          # publish + promote + sync rules to all devices
-node managed/restart-devices.cjs  # kill, reload, reconnect, verify
+node managed/rollout.cjs          # publish + promote + sync rules + forced fleet restart
+node managed/restart-devices.cjs  # force-restart every device (all by default), retry/reconnect, verify
 node managed/fleet-status.cjs     # prove which revision each client resolves
 ```
 

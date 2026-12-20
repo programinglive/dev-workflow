@@ -119,6 +119,27 @@ jobs:
       - name: Build the server bundle
         run: npm run ci:build
 
+  catalog-guard:
+    # The generated website catalog must match the committed file on every PR/main change.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux, bw-tools]
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: ""
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Verify generated website catalog is current
+        shell: bash
+        run: |
+          node web/scripts/generate-docs-data.mjs
+          git diff --exit-code -- web/lib/catalog.generated.ts
+
   coverage:
     # Reporting only, no threshold yet: the first two weeks of data decide a
     # realistic gate. Runs on a main push (rare) so pull requests stay fast.

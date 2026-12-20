@@ -103,29 +103,56 @@ export async function resolveZettlyConfig(env=process.env,{platform=process.plat
 /**
  * @zettly-code ZC-ZETTLY-CLIENT-001
  * @purpose Create an allowlisted Zettly API client supporting todos, notes, priority, drawings, focus, and journal routes.
+ * @bug-fix BUG-ZETTLY-CLIENT-LIMIT-001
+ * @root-cause GET /api/v1/todos grew to 8.4 MB (1767 Todos), exceeding the 8 MiB read cap and surfacing as a generic sync outage.
+ * @fix Raise the bounded response budget to 32 MB, add typed timeout/network/size errors, and retry idempotent GET requests only.
+ * @tests tests/zettly-client.test.js, tests/zettly-workflow.test.js
  */
-export function createZettlyClient(config,{fetchImpl=fetch,timeoutMs=8000}={}) {
+export function createZettlyClient(config,{fetchImpl=fetch,timeoutMs=20000,retries=2,retryDelayMs=250,maxResponseBytes=32*1024*1024}={}) {
   let ownerCheck;
-  /**
-   * @zettly-code ZC-ZETTLY-CLIENT-002
-   * @purpose Validate relative Zettly API paths (including /notes) and execute authenticated requests with bounded response size.
-   */
+  const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+/**
+ * @zettly-code ZC-ZETTLY-CLIENT-002
+ * @purpose Validate relative Zettly API paths (including /notes) and execute authenticated requests with bounded response size, typed errors, and idempotent GET retries.
+ * @bug-fix BUG-ZETTLY-CLIENT-LIMIT-002
+ * @root-cause Size and timeout failures were masked as Invalid Zettly response, so callers reported a generic unavailable state.
+ * @fix Preserve ZETTLY_RESPONSE_TOO_LARGE / ZETTLY_TIMEOUT / ZETTLY_NETWORK, retry only GET on transport errors, and keep POST single-attempt with uncertain semantics.
+ * @tests tests/zettly-client.test.js
+ */
   async function request(method,route,body) {
     if(!/^\/(?:user|tags(?:\/[1-9]\d*)?|todos(?:\/\d+(?:\/queue-state)?)?|notes(?:\/[1-9]\d*)?|priority\/(?:main-work|plan(?:\/items(?:\/\d+)?)?|queue)|drawings(?:\/[1-9]\d*)?|focus(?:\/(?:current|[1-9]\d*(?:\/(?:complete|board))?))?|journal\/entries)(?:\?[^#]*)?$/.test(route)) throw new Error('Use a supported relative Zettly API path');
-    let response;
-    try {
-      response=await fetchImpl(config.base+'/api/v1'+route,{method,redirect:'error',signal:AbortSignal.timeout(timeoutMs),
-        headers:{authorization:`Bearer ${config.token}`,accept:'application/json','content-type':'application/json'},
-        ...(body===undefined?{}:{body:JSON.stringify(body)})});
-    } catch {throw Object.assign(new Error('Zettly service unavailable'),{uncertain:method==='POST'});}
-    if(!response.ok) throw Object.assign(new Error(`Zettly HTTP ${response.status}`),{status:response.status,uncertain:method==='POST'&&response.status>=500});
-    try {
-      const chunks=[];let bytes=0;
-      for await(const chunk of response.body){bytes+=chunk.length;if(bytes>8*1024*1024)throw new Error('Response too large');chunks.push(chunk);}
-      const value=JSON.parse(Buffer.concat(chunks).toString('utf8'));
-      if(value?.success===false) throw new Error('Request was not accepted');
-      return value;
-    } catch {throw Object.assign(new Error('Invalid Zettly response'),{uncertain:method==='POST'});}
+    const attempts=method==='GET'?Math.max(1,Number(retries)+1):1;
+    for(let attempt=1;attempt<=attempts;attempt++){
+      let response;
+      try {
+        response=await fetchImpl(config.base+'/api/v1'+route,{method,redirect:'error',signal:AbortSignal.timeout(timeoutMs),
+          headers:{authorization:`Bearer ${config.token}`,accept:'application/json','content-type':'application/json'},
+          ...(body===undefined?{}:{body:JSON.stringify(body)})});
+      } catch(error){
+        const timedOut=error?.name==='TimeoutError'||error?.name==='AbortError'||error?.code==='UND_ERR_CONNECT_TIMEOUT'||error?.cause?.code==='UND_ERR_CONNECT_TIMEOUT';
+        const wrapped=Object.assign(new Error(timedOut?`Zettly request timed out after ${timeoutMs}ms`:'Zettly service unavailable'),{code:timedOut?'ZETTLY_TIMEOUT':'ZETTLY_NETWORK',uncertain:method==='POST'});
+        if(attempt<attempts){await sleep(retryDelayMs*attempt);continue;}
+        throw wrapped;
+      }
+      if(!response.ok) throw Object.assign(new Error(`Zettly HTTP ${response.status}`),{status:response.status,uncertain:method==='POST'&&response.status>=500});
+      try {
+        const chunks=[];let bytes=0;
+        for await(const chunk of response.body){
+          bytes+=chunk.length;
+          if(bytes>maxResponseBytes){
+            throw Object.assign(new Error(`Zettly response too large: ${(bytes/1048576).toFixed(1)} MB exceeds the ${(maxResponseBytes/1048576).toFixed(0)} MB limit for ${method} ${route.split('?')[0]}`),{code:'ZETTLY_RESPONSE_TOO_LARGE',bytes,limit:maxResponseBytes});
+          }
+          chunks.push(chunk);
+        }
+        const value=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        if(value?.success===false) throw Object.assign(new Error('Request was not accepted'),{code:'ZETTLY_REQUEST_REJECTED'});
+        return value;
+      } catch(error) {
+        if(error?.code==='ZETTLY_RESPONSE_TOO_LARGE'||error?.code==='ZETTLY_REQUEST_REJECTED')throw error;
+        if(attempt<attempts){await sleep(retryDelayMs*attempt);continue;}
+        throw Object.assign(new Error('Invalid Zettly response'),{code:'ZETTLY_INVALID_RESPONSE',uncertain:method==='POST'});
+      }
+    }
   }
   return {async request(method,route,body){
     if(config.expectedUserId&&method!=='GET'){

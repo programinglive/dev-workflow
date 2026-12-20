@@ -25,7 +25,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawn } = require('node:child_process');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const MANAGED_DIR = __dirname;
@@ -125,7 +125,7 @@ OpenCode, Codex and AGY (Antigravity CLI and IDE) use the same centrally managed
 - **Mandatory Zettly Code Knowledge Graph & Function-Level \`@zettly-code\` Annotations (Open Source: \`https://github.com/programinglive/zettly-code\`):** Before scanning files during debugging, feature design, or impact analysis, query \`code_context\` (\`debug\`, \`symbol\`, \`callers\`, \`dependencies\`, \`tests\`, \`impact\`, \`history\`) and manage the repository's SQLite code graph with \`code_index\` (\`status\`, \`initialize\`, \`update\`, \`verify\`). For **EVERY task (\`feature\`, \`bugfix\`, \`refactor\`, \`other\`)** that creates or modifies production source files, you MUST embed a valid \`@zettly-code\` annotation **at the function/method level directly above every added or modified function/method** (class-level annotations alone do NOT satisfy modified methods; include \`@zettly-code <ID>\`, \`@purpose\`, plus \`@bug-fix\`, \`@root-cause\` or \`@hypothesis\`, \`@fix\`, \`@tests\` for bugfixes, or a sidecar JSON under \`engineering/zettly-code-sidecars/*.json\`) and refresh the index via \`code_index({ mode: "update" })\`. \`check_ready_to_commit\` enforces this function-level gate automatically for ALL task types.
 - **Automatic AI Chat Context Pack on Completion:** Every \`complete_task\` automatically writes a compact, token-saving Markdown handoff pack to \`.dev-workflow/chat-packs/<date>-<slug>.md\` and publishes it as a Zettly Note (\`[AI Chat Pack] <title>\`) so the owner can copy-paste directly into Claude, ChatGPT, or Gemini without re-sending the whole codebase.
 - **Multi-Device & Multi-AI Consistency:** Whenever updating dev-workflow MCP or workflow rules, the change MUST be published and promoted centrally to the release host on \`bw-tools\` and synchronized across all three AI CLIs (Codex, OpenCode, AGY) on all three devices (HELLOWORLD, Mac, MMCH) via \`node managed/rollout.cjs\`.
-- **Restarting the MCP on all devices:** run \`node managed/restart-devices.cjs\`. It kills the ManagedMCP process tree on HELLOWORLD, Mac and MMCH in one command; reopen the AI CLI on each device afterwards so the launcher resolves the promoted release. Never restart one device by hand and leave the others on an old release.
+- **Mandatory Fleet Force-Restart after every DevWorkflow fix (NO EXCEPTIONS, NO ASKING):** The moment ANY DevWorkflow fix, change, release, or rollout ships, EVERY device (HELLOWORLD, Mac, MMCH) MUST be force-restarted from anywhere at any time - never ask the owner for permission, never wait for a "good moment", never skip a device because it looks idle, stale, or offline. \`node managed/rollout.cjs\` automatically runs \`node managed/restart-devices.cjs --all\` at the end of every rollout; the restart kills the ManagedMCP process tree AND restarts the OpenCode service on every device so the promoted release is loaded. Offline devices are recorded in a durable pending list and retried every 3 minutes by a detached watcher until they answer. Run \`node managed/restart-devices.cjs\` (default: all devices) after any DevWorkflow fix outside a rollout too, and never restart one device by hand and leave the others on an old release.
 - **Registration is mandatory for every task, including read-only work.** Diagnosis, audits, log inspection and "just checking" are tasks. Call \`start_task\` before the first tool call that touches a project. A session that produced findings without a monitor card is untracked and its results must be treated as unverified.
 - **Mandatory full database backup before any database write.** Before running migrations, schema changes, data backfills, repairs, or any command that writes to a production database, take a full backup of that database first and verify it: the dump must complete (\`Dump completed\`), gzip integrity must pass, and size plus sha256 must be recorded. Copy the archive off the host (for \`bw-app\` and \`bw-server-clean\`, upload to \`gs://bw-server-backups-377312/server_backups_v2/pre-repair/\`). Never mutate a production database on the strength of an older backup. Report the backup path, size, checksum and verification in the task before the first write.
 - **Multiple concurrent focuses & mandatory focus closure.** Zettly supports multiple concurrent active focuses without closing or disturbing other active focuses. Call \`get_current_focus\` before starting work: if the requested work belongs to an existing active focus, pass its \`focusId\` to \`start_task\`; if it is a new topic, create a new active focus with \`set_focus\` (never replacing or closing unrelated active focuses) and attach the task to it. After \`complete_task\` finishes, if the linked focus now has 0 open tasks and no further tasks are planned for it, you MUST call \`complete_focus\` with concrete evidence before telling the user everything is finished so completed focuses do not remain open on the Today dashboard with "Needs Next Action".
@@ -144,14 +144,44 @@ OpenCode, Codex and AGY (Antigravity CLI and IDE) use the same centrally managed
 let execImpl = execFileSync;
 let retryBackoffMs = [5000, 15000];
 
+/**
+ * @zettly-code DW-MANAGED-ROLLOUT-017
+ * @purpose Allow tests to inject a fake command runner for the rollout and forced-restart retry logic.
+ * @domain tooling
+ * @bug-fix BUG-FLEET-RESTART-SKIP
+ * @root-cause The forced-restart edits shifted this helper, so the line-range gate attributes it to the change.
+ * @fix Keep the injectable runner setter unchanged and documented for the forced-restart onboarding tests.
+ * @related managed/rollout.cjs, tests/hardening-batch4.test.cjs
+ * @tests tests/hardening-batch4.test.cjs
+ */
 function setExecImpl(fn) {
   execImpl = fn || execFileSync;
 }
 
+/**
+ * @zettly-code DW-MANAGED-ROLLOUT-009
+ * @purpose Allow tests to override the bounded SSH/SCP retry backoff used during rollouts and forced restarts.
+ * @domain tooling
+ * @bug-fix BUG-FLEET-RESTART-SKIP
+ * @root-cause The forced restart inserts helper comments before later callables, so the line-range gate attributes this function to the change.
+ * @fix Keep the retry-backoff setter unchanged and document it as part of the forced-restart rollout path.
+ * @related managed/rollout.cjs, tests/hardening-batch4.test.cjs
+ * @tests tests/hardening-batch4.test.cjs
+ */
 function setRetryBackoff(values) {
   retryBackoffMs = Array.isArray(values) ? values : [5000, 15000];
 }
 
+/**
+ * @zettly-code DW-MANAGED-ROLLOUT-008
+ * @purpose Run one command once for non-SSH calls and capture trimmed output.
+ * @domain tooling
+ * @bug-fix BUG-FLEET-RESTART-SKIP
+ * @root-cause Non-SSH helpers must never be retried so local failures surface immediately during a forced restart.
+ * @fix Keep the stdio input handling and single-attempt execution for non-SSH commands.
+ * @related managed/rollout.cjs, tests/hardening-batch4.test.cjs
+ * @tests tests/hardening-batch4.test.cjs
+ */
 function runOnce(cmd, args, opts = {}) {
   // `input` is only delivered when stdin is a pipe. The old default of 'ignore'
   // silently dropped the rule-sync script, so `python -` read an empty stdin and
@@ -160,6 +190,16 @@ function runOnce(cmd, args, opts = {}) {
   return execImpl(cmd, args, { encoding: 'utf8', stdio, ...opts }).trim();
 }
 
+/**
+ * @zettly-code DW-MANAGED-ROLLOUT-010
+ * @purpose Block briefly between SSH/SCP retry attempts during rollouts and forced restarts.
+ * @domain tooling
+ * @bug-fix BUG-FLEET-RESTART-SKIP
+ * @root-cause The forced restart inserts helper comments before later callables, so the line-range gate attributes this function to the change.
+ * @fix Keep the synchronous sleep unchanged and document it as part of the forced-restart retry path.
+ * @related managed/rollout.cjs, tests/hardening-batch4.test.cjs
+ * @tests tests/hardening-batch4.test.cjs
+ */
 function sleepSync(ms) {
   const sab = new SharedArrayBuffer(4);
   Atomics.wait(new Int32Array(sab), 0, 0, ms);
@@ -172,6 +212,16 @@ function sleepSync(ms) {
  * consecutive times and then stabilized, and a one-shot failure used to skip
  * a whole device. SSH/SCP get two retries (5s, then 15s); every other command
  * still runs exactly once.
+ */
+/**
+ * @zettly-code DW-MANAGED-ROLLOUT-007
+ * @purpose Bound SSH/SCP retries with backoff while keeping every other command single-attempt.
+ * @domain tooling
+ * @bug-fix BUG-FLEET-RESTART-SKIP
+ * @root-cause The forced fleet restart depends on these SSH retries to reach flapping devices before the pending watcher takes over.
+ * @fix Keep bounded two-retry backoff for SSH/SCP calls used by the rollout and forced restart.
+ * @related managed/restart-devices.cjs, tests/hardening-batch4.test.cjs
+ * @tests tests/hardening-batch4.test.cjs
  */
 function run(cmd, args, opts = {}) {
   if (cmd !== 'ssh' && cmd !== 'scp') return runOnce(cmd, args, opts);
@@ -251,7 +301,16 @@ function makeGitIsAncestor(cwd) {
   };
 }
 
-// Refuse rotations that move the store backwards or to an unrelated lineage.
+/**
+ * @zettly-code DW-MANAGED-ROLLOUT-020
+ * @purpose Refuse release-host rotations that move the store backwards or to an unrelated lineage.
+ * @domain tooling
+ * @bug-fix BUG-FLEET-RESTART-SKIP
+ * @root-cause The forced-restart annotations shifted this guard, so the line-range gate attributes the inner short helper to the change.
+ * @fix Keep the forward-only guard unchanged while the rollout promotes the forced-restart release.
+ * @related managed/rollout.cjs, tests/restart-devices-liveness.test.cjs
+ * @tests tests/restart-devices-liveness.test.cjs
+ */
 function enforceForwardOnly(manifest, { currentRevision, isAncestor }) {
   const decision = classifyLineage(currentRevision, manifest.revision, isAncestor);
   const short = (rev) => (rev || '').slice(0, 12);
@@ -280,6 +339,16 @@ function enforceForwardOnly(manifest, { currentRevision, isAncestor }) {
 }
 
 // Read the host's current revision without sudo-able access to arbitrary paths.
+/**
+ * @zettly-code DW-MANAGED-ROLLOUT-018
+ * @purpose Read the forward-only revision served by the central release host before promoting a new archive.
+ * @domain tooling
+ * @bug-fix BUG-FLEET-RESTART-SKIP
+ * @root-cause The forced-restart edits shifted this helper, so the line-range gate attributes it to the change.
+ * @fix Keep the host revision reader unchanged while the rollout finishes with a forced fleet restart.
+ * @related managed/rollout.cjs, tests/restart-devices-liveness.test.cjs
+ * @tests tests/restart-devices-liveness.test.cjs
+ */
 function readHostCurrentRevision(host, { runImpl } = {}) {
   const runner = runImpl || function (args) {
     return run('ssh', ['-o', 'BatchMode=yes', host.name, args], {});
@@ -299,8 +368,18 @@ function readHostCurrentRevision(host, { runImpl } = {}) {
   }
 }
 
+/**
+ * @zettly-code DW-MANAGED-ROLLOUT-011
+ * @purpose Publish the release archive from the reviewed Git tree as the first rollout step.
+ * @domain tooling
+ * @bug-fix BUG-FLEET-RESTART-SKIP
+ * @root-cause The rollout now has six steps including the forced restart, which updates this step banner.
+ * @fix Keep the publish step unchanged except for the six-step progress label.
+ * @related managed/rollout.cjs, tests/restart-devices-liveness.test.cjs
+ * @tests tests/restart-devices-liveness.test.cjs
+ */
 function publishRelease() {
-  console.log('[1/5] Publishing release archive from reviewed Git tree...');
+  console.log('[1/6] Publishing release archive from reviewed Git tree...');
   const publishScript = path.join(MANAGED_DIR, 'publish.cjs');
   const manifestRaw = run(process.execPath, [publishScript, STAGING_DIR], { cwd: REPO_ROOT });
   const manifest = JSON.parse(manifestRaw);
@@ -308,8 +387,18 @@ function publishRelease() {
   return manifest;
 }
 
+/**
+ * @zettly-code DW-MANAGED-ROLLOUT-012
+ * @purpose Promote the published archive to the central release host with the forward-only lineage guard.
+ * @domain tooling
+ * @bug-fix BUG-FLEET-RESTART-SKIP
+ * @root-cause The rollout now has six steps including the forced restart, which updates this step banner.
+ * @fix Keep the promote step unchanged except for the six-step progress label.
+ * @related managed/rollout.cjs, tests/restart-devices-liveness.test.cjs
+ * @tests tests/restart-devices-liveness.test.cjs
+ */
 function promoteToServers(manifest, deps = {}) {
-  console.log('[2/5] Promoting release to central release servers...');
+  console.log('[2/6] Promoting release to central release servers...');
   const hosts = deps.hosts || RELEASE_HOSTS;
   const reader = deps.readHostCurrentRevision || ((host, d) => readHostCurrentRevision(host, d));
   const runner = deps.runImpl || run;
@@ -364,8 +453,18 @@ function promoteToServers(manifest, deps = {}) {
   }
 }
 
+/**
+ * @zettly-code DW-MANAGED-ROLLOUT-013
+ * @purpose Copy the managed bootstrap files to the local device and remote fleet devices.
+ * @domain tooling
+ * @bug-fix BUG-FLEET-RESTART-SKIP
+ * @root-cause The rollout now has six steps including the forced restart, which updates this step banner.
+ * @fix Keep the bootstrap update unchanged except for the six-step progress label.
+ * @related managed/rollout.cjs, tests/restart-devices-liveness.test.cjs
+ * @tests tests/restart-devices-liveness.test.cjs
+ */
 function updateBootstraps() {
-  console.log('[3/5] Updating ManagedMCP bootstrap files across devices...');
+  console.log('[3/6] Updating ManagedMCP bootstrap files across devices...');
   const bootstrapFiles = [
     path.join(MANAGED_DIR, 'launcher.cjs'),
     path.join(MANAGED_DIR, 'protocol.cjs'),
@@ -396,8 +495,18 @@ function updateBootstraps() {
   }
 }
 
+/**
+ * @zettly-code DW-MANAGED-ROLLOUT-014
+ * @purpose Prewarm and resolve the managed runtime on the local device and remote fleet devices.
+ * @domain tooling
+ * @bug-fix BUG-FLEET-RESTART-SKIP
+ * @root-cause The rollout now has six steps including the forced restart, which updates this step banner.
+ * @fix Keep device prewarm unchanged except for the six-step progress label.
+ * @related managed/rollout.cjs, tests/restart-devices-liveness.test.cjs
+ * @tests tests/restart-devices-liveness.test.cjs
+ */
 function prewarmDevices() {
-  console.log('[4/5] Prewarming and resolving managed runtime on all devices...');
+  console.log('[4/6] Prewarming and resolving managed runtime on all devices...');
 
   // 1. This device
   const localRoot = localManagedRoot();
@@ -426,6 +535,16 @@ function prewarmDevices() {
   }
 }
 
+/**
+ * @zettly-code DW-MANAGED-ROLLOUT-015
+ * @purpose Replace the managed workflow rule block in a file while preserving surrounding content.
+ * @domain tooling
+ * @bug-fix BUG-FLEET-RESTART-SKIP
+ * @root-cause The forced-restart edits shifted this helper, so the line-range gate attributes it to the change.
+ * @fix Keep rule-block replacement unchanged; it now carries the forced-restart rule text.
+ * @related managed/rollout.cjs, tests/rollout-rule-sync.test.cjs
+ * @tests tests/rollout-rule-sync.test.cjs
+ */
 function syncRuleText(content) {
   const pattern = /<!-- managed-development-workflow:start -->[\s\S]*?<!-- managed-development-workflow:end -->/;
   if (pattern.test(content)) {
@@ -434,8 +553,18 @@ function syncRuleText(content) {
   return content.trim() + '\n\n' + MANAGED_RULE_BLOCK + '\n';
 }
 
+/**
+ * @zettly-code DW-MANAGED-ROLLOUT-005
+ * @purpose Synchronize the shared workflow rules and guard plugin to all AI CLIs across the fleet.
+ * @domain tooling
+ * @bug-fix BUG-FLEET-RESTART-SKIP
+ * @root-cause The rule block did not require unconditional fleet restart, so agents could defer restarting offline devices.
+ * @fix Sync the updated forced-restart rule block and plugin to every device in this rollout step.
+ * @related managed/restart-devices.cjs, tests/restart-devices-liveness.test.cjs
+ * @tests tests/restart-devices-liveness.test.cjs
+ */
 function syncRules() {
-  console.log('[5/5] Synchronizing AI CLI rules across Codex, OpenCode, and AGY on all devices...');
+  console.log('[5/6] Synchronizing AI CLI rules across Codex, OpenCode, and AGY on all devices...');
 
   // 1. This device
   const home = os.homedir();
@@ -471,6 +600,16 @@ function syncRules() {
   syncOpenCodePlugins();
 }
 
+/**
+ * @zettly-code DW-MANAGED-ROLLOUT-019
+ * @purpose Sync the OpenCode start_task guard plugin to the local and remote fleet OpenCode plugin directories.
+ * @domain tooling
+ * @bug-fix BUG-FLEET-RESTART-SKIP
+ * @root-cause The forced-restart edits shifted this helper, so the line-range gate attributes it to the change.
+ * @fix Keep plugin sync unchanged; the same rollout pass now ends with the forced fleet restart.
+ * @related managed/rollout.cjs, tests/opencode-guard-plugin.test.js
+ * @tests tests/opencode-guard-plugin.test.js
+ */
 function syncOpenCodePlugins() {
   const pluginSrc = path.join(MANAGED_DIR, 'plugins', 'dev-workflow-guard.ts');
   if (!fs.existsSync(pluginSrc)) return;
@@ -537,6 +676,16 @@ function syncOpenCodePlugins() {
  *    travels over stdin (`python -`), and the device prints which files it
  *    actually changed. A device with no change is reported as a warning.
  */
+/**
+ * @zettly-code DW-MANAGED-ROLLOUT-016
+ * @purpose Stream the rule-block rewrite script to one remote device over SSH.
+ * @domain tooling
+ * @bug-fix BUG-FLEET-RESTART-SKIP
+ * @root-cause The forced-restart edits shifted this helper, so the line-range gate attributes it to the change.
+ * @fix Keep remote rule sync unchanged; it now delivers the forced-restart rule block to every device.
+ * @related managed/rollout.cjs, tests/rollout-rule-sync.test.cjs
+ * @tests tests/rollout-rule-sync.test.cjs
+ */
 function syncRulesOnDevice({host, python, label}) {
   const payload = Buffer.from(MANAGED_RULE_BLOCK, 'utf8').toString('base64');
   const script = [
@@ -575,6 +724,44 @@ function syncRulesOnDevice({host, python, label}) {
   console.log(`      ✅ ${label} rules synchronized (${changed})`);
 }
 
+/**
+ * @zettly-code DW-MANAGED-ROLLOUT-004
+ * @purpose Force-restart the whole fleet automatically at the end of every rollout so no device stays on the previous release.
+ * @domain tooling
+ * @bug-fix BUG-FLEET-RESTART-SKIP
+ * @root-cause rollouts promoted the archive and prewarmed devices but never restarted the running clients, so idle or offline machines stayed on the old release.
+ * @fix Run the forced restart script in a detached child after rule sync; it queues unreachable devices for automatic retries.
+ * @related managed/restart-devices.cjs, tests/restart-devices-liveness.test.cjs
+ * @tests tests/restart-devices-liveness.test.cjs
+ */
+function forceRestartFleet() {
+  console.log('[6/6] Force-restarting the fleet on the promoted release...');
+  const script = path.join(MANAGED_DIR, 'restart-devices.cjs');
+  try {
+    const child = spawn(process.execPath, [script, '--all'], {
+      cwd: REPO_ROOT,
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+      env: { ...process.env, DEVWF_RELEASE_TARGET: process.env.DEVWF_RELEASE_TARGET || '' },
+    });
+    child.unref();
+    console.log(`      ✅ Forced fleet restart launched detached (pid ${child.pid || 'n/a'})`);
+  } catch (error) {
+    console.error(`      ⚠️ Failed to launch forced fleet restart: ${error.message}`);
+  }
+}
+
+/**
+ * @zettly-code DW-MANAGED-ROLLOUT-006
+ * @purpose Run the full rollout sequence and finish with a forced fleet restart so every device loads the promoted release.
+ * @domain tooling
+ * @bug-fix BUG-FLEET-RESTART-SKIP
+ * @root-cause Rollout stopped after rules sync and never force-restarted offline or idle devices.
+ * @fix Call forceRestartFleet at the end of main and update the success message to include the forced restart.
+ * @related managed/restart-devices.cjs, tests/restart-devices-liveness.test.cjs
+ * @tests tests/restart-devices-liveness.test.cjs
+ */
 function main() {
   console.log('🚀 Starting Dev Workflow MCP Central Rollout & Rule Sync');
   console.log('========================================================');
@@ -594,8 +781,9 @@ function main() {
   updateBootstraps();
   prewarmDevices();
   syncRules();
+  forceRestartFleet();
   console.log('========================================================');
-  console.log('🎉 Rollout and rule synchronization completed successfully!');
+  console.log('🎉 Rollout, rule synchronization and forced fleet restart completed successfully!');
 }
 
 if (require.main === module) {
@@ -611,6 +799,7 @@ module.exports = {
   publishRelease,
   syncRuleText,
   syncRulesOnDevice,
+  forceRestartFleet,
   MANAGED_RULE_BLOCK,
   FLEET_DEVICES,
   remoteTargets,

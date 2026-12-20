@@ -70,6 +70,44 @@ test('Mac owner credentials use Keychain and never fall back to a service accoun
  }finally{await rm(dir,{recursive:true,force:true});}
 });
 
+test('a bounded Todo list larger than the former 8 MiB limit is accepted up to the 32 MB budget',async()=>{
+ const payload=JSON.stringify({success:true,data:'x'.repeat(9*1024*1024)});
+ const client=createZettlyClient({base:'https://zettly.example',token:'test-only-auth-value'},{fetchImpl:async()=>new Response(payload,{status:200})});
+ const result=await client.request('GET','/todos');
+ assert.equal(result.data.length,9*1024*1024);
+});
+
+test('responses above the configured budget fail with a typed size error naming the route',async()=>{
+ const payload='{"data":"'+'x'.repeat(2048)+'"}';
+ const client=createZettlyClient({base:'https://zettly.example',token:'test-only-auth-value'},{fetchImpl:async()=>new Response(payload,{status:200}),maxResponseBytes:1024});
+ await assert.rejects(client.request('GET','/todos?filter=pending&type=todo'),error=>{
+  assert.equal(error.code,'ZETTLY_RESPONSE_TOO_LARGE');
+  assert.match(error.message,/response too large/i);
+  assert.match(error.message,/MB/);
+  assert.match(error.message,/GET \/todos/);
+  assert.equal(error.uncertain,undefined);
+  return true;
+ });
+});
+
+test('idempotent GET reads retry after network failures while POST stays single-attempt',async()=>{
+ let attempts=0;
+ const client=createZettlyClient({base:'https://zettly.example',token:'test-only-auth-value'},{retryDelayMs:0,fetchImpl:async()=>{attempts+=1;if(attempts<3)throw Object.assign(new Error('connect timeout'),{code:'UND_ERR_CONNECT_TIMEOUT'});return new Response('{"success":true,"data":[]}',{status:200});}});
+ const result=await client.request('GET','/todos?filter=pending&type=todo');
+ assert.deepEqual(result.data,[]);assert.equal(attempts,3);
+ let posts=0;
+ const writes=createZettlyClient({base:'https://zettly.example',token:'test-only-auth-value'},{retryDelayMs:0,fetchImpl:async()=>{posts+=1;throw new Error('socket closed');}});
+ await assert.rejects(writes.request('POST','/todos',{title:'Once'}),error=>error.code==='ZETTLY_NETWORK'&&error.uncertain===true);
+ assert.equal(posts,1,'POST must never be replayed blindly');
+});
+
+test('GET timeout errors are typed and do not claim creation uncertainty',async()=>{
+ let calls=0;
+ const client=createZettlyClient({base:'https://zettly.example',token:'test-only-auth-value'},{retries:1,retryDelayMs:0,timeoutMs:50,fetchImpl:async(url,options)=>{calls+=1;await new Promise((resolve,reject)=>{const timer=setTimeout(resolve,200);options.signal.addEventListener('abort',()=>{clearTimeout(timer);reject(options.signal.reason);},{once:true});});return new Response('{}',{status:200});}});
+ await assert.rejects(client.request('GET','/todos/1'),error=>error.code==='ZETTLY_TIMEOUT'&&/timed out/i.test(error.message)&&!error.uncertain);
+ assert.equal(calls,2);
+});
+
 test('configured owner mismatch stops mutations before sending task content',async()=>{
  const methods=[];
  const client=createZettlyClient({base:'https://zettly.example',token:'test-only-credential',expectedUserId:1},{fetchImpl:async(url,options)=>{methods.push(options.method);return new Response('{"id":8}',{status:200});}});

@@ -1,6 +1,6 @@
 {
   "name": "@programinglive/dev-workflow",
-  "version": "4.1.9",
+  "version": "4.3.3",
   "description": "MCP server to enforce development workflow discipline",
   "homepage": "https://devworkflow.programinglive.com/",
   "mcpName": "io.github.programinglive/dev-workflow",
@@ -88,7 +88,8 @@
   "standard-version": {
     "releaseCommitMessageFormat": "chore(release): {{currentTag}} 🚀",
     "scripts": {
-      "postbump": "node scripts/sync-release-metadata.mjs"
+      "postbump": "node scripts/sync-release-metadata.mjs",
+      "postchangelog": "node scripts/sync-release-metadata.mjs"
     },
     "types": [
       {

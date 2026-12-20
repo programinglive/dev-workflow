@@ -1,0 +1,82 @@
+[
+  {
+    "id": "DWF-SYNC-OUTAGE-S01",
+    "purpose": "Store sidecar bug-fix knowledge records for the 2026-12-19 Zettly sync outage fix where line attribution covers unchanged neighbors.",
+    "entity": "zettly-sync-outage.json",
+    "bugFix": "BUG-ZETTLY-SYNC-LOOKUP-001",
+    "rootCause": "The unpaginated Todo list grew past the response budget and the failure was masked as a generic sync outage.",
+    "fix": "Document the bounded filtered lookup, 32 MB client budget, typed errors, and sync-read status probe for every modified source file.",
+    "tests": ["tests/zettly-workflow.test.js", "tests/zettly-client.test.js"],
+    "targetFile": "engineering/zettly-code-sidecars/zettly-sync-outage.json"
+  },
+  {
+    "id": "DWF-SYNC-OUTAGE-C01",
+    "purpose": "Respect the configured owner boundary and resolve the managed Zettly credential for sync.",
+    "entity": "resolveZettlyConfig",
+    "bugFix": "BUG-ZETTLY-CLIENT-LIMIT-001",
+    "rootCause": "Comment lines added for the client budget are attributed to the preceding callable by the line-range knowledge gate.",
+    "fix": "Keep the credential resolution unchanged; the new client budget lives in createZettlyClient with its own annotated block.",
+    "tests": ["tests/zettly-client.test.js"],
+    "targetFile": "zettly-client.js"
+  },
+  {
+    "id": "DWF-SYNC-OUTAGE-W01",
+    "purpose": "Resolve the configured Zettly client for synchronization.",
+    "entity": "clientFor",
+    "bugFix": "BUG-ZETTLY-SYNC-LOOKUP-001",
+    "rootCause": "Sync lookups depended on an unbounded whole-account Todo list that outgrew the response budget.",
+    "fix": "Keep client resolution unchanged while syncState switches to filtered workflow Todo lookups.",
+    "tests": ["tests/zettly-workflow.test.js"],
+    "targetFile": "zettly-workflow.js"
+  },
+  {
+    "id": "DWF-SYNC-OUTAGE-W02",
+    "purpose": "Merge the generated dev-workflow block into existing Todo content without duplication.",
+    "entity": "mergeBlock",
+    "bugFix": "BUG-ZETTLY-SYNC-LOOKUP-002",
+    "rootCause": "Replaying queued terminal snapshots reuses this merge path, so the marker block must stay idempotent.",
+    "fix": "Preserve the exact marker-based merge behavior while tests cover duplicate-free replay.",
+    "tests": ["tests/zettly-workflow.test.js"],
+    "targetFile": "zettly-workflow.js"
+  },
+  {
+    "id": "DWF-SYNC-OUTAGE-X01",
+    "purpose": "Detect directed cycles while traversing related Todo context.",
+    "entity": "visit",
+    "bugFix": "BUG-ZETTLY-CONTEXT-INDEX-001",
+    "rootCause": "Comment lines added for readZettlyTaskContext shifted the line range attributed to this helper.",
+    "fix": "Keep cycle detection unchanged; bounded incoming pages are handled in readZettlyTaskContext.",
+    "tests": ["tests/zettly-context.test.js"],
+    "targetFile": "zettly-context.js"
+  },
+  {
+    "id": "DWF-SYNC-OUTAGE-X02",
+    "purpose": "Read one related Todo detail for context with bounded budget.",
+    "entity": "detail",
+    "bugFix": "BUG-ZETTLY-CONTEXT-INDEX-002",
+    "rootCause": "The context reader previously enumerated all Todos through one oversized index request.",
+    "fix": "Keep per-node detail reads unchanged while incoming indexes use filtered pages.",
+    "tests": ["tests/zettly-context.test.js"],
+    "targetFile": "zettly-context.js"
+  },
+  {
+    "id": "DWF-SYNC-OUTAGE-I01",
+    "purpose": "Resolve configured Zettly and Sentry clients for integration tools.",
+    "entity": "clients",
+    "bugFix": "BUG-ZETTLY-STATUS-PROBE-001",
+    "rootCause": "Integration status only probed reachability of the owner endpoint instead of the sync read path.",
+    "fix": "Keep client construction unchanged; probe() and get_integration_status now verify the Todo read route.",
+    "tests": ["tests/integration-handlers.test.js"],
+    "targetFile": "tools/handler-modules/integration-handlers.js"
+  },
+  {
+    "id": "DWF-SYNC-OUTAGE-I02",
+    "purpose": "Stop context attachment when task ownership or the canonical Todo changes mid-read.",
+    "entity": "guard",
+    "bugFix": "BUG-ZETTLY-STATUS-PROBE-002",
+    "rootCause": "Status probing did not exercise the sync Todo read path, so sync failures stayed invisible.",
+    "fix": "Keep the ownership guard unchanged; get_integration_status now reads the pending Todo page before reporting connected.",
+    "tests": ["tests/integration-handlers.test.js"],
+    "targetFile": "tools/handler-modules/integration-handlers.js"
+  }
+]

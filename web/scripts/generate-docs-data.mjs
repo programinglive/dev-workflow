@@ -3,7 +3,7 @@
  * Generates deterministic CLI, MCP, and Release metadata for the Next.js static export.
  * Sources of truth:
  *   - ../package.json
- *   - ../tools/definitions.js (getToolList)
+ *   - ../tools/definitions.js (getAllToolDefinitions — canonical full catalog)
  *   - ../cli/args.js (COMMANDS, FLEET_VERBS, USAGE)
  *   - ../CHANGELOG.md
  */
@@ -14,7 +14,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const webRoot = path.dirname(here);
 const repoRoot = path.dirname(webRoot);
-const target = path.join(webRoot, "lib", "catalog.generated.ts");
+const target = process.env.DEVWF_CATALOG_OUTPUT
+  ? path.resolve(process.env.DEVWF_CATALOG_OUTPUT)
+  : path.join(webRoot, "lib", "catalog.generated.ts");
 
 function sanitizePublicText(text) {
   return String(text || "")
@@ -62,10 +64,22 @@ async function main() {
   }
 
   const defsUrl = pathToFileURL(path.join(repoRoot, "tools", "definitions.js")).href;
-  const defsMod = await import(defsUrl);
-  const rawTools = typeof defsMod.getToolList === "function" ? defsMod.getToolList() : [];
+  // The public catalog is the canonical full tool set, independent of whichever
+  // profile the local shell happens to use. Force full for the module import so
+  // profile-conditioned descriptions match the published catalog too.
+  const previousToolProfile = process.env.DEVWF_TOOL_PROFILE;
+  process.env.DEVWF_TOOL_PROFILE = "full";
+  let defsMod;
+  let rawTools = [];
+  try {
+    defsMod = await import(defsUrl);
+    rawTools = typeof defsMod.getAllToolDefinitions === "function" ? defsMod.getAllToolDefinitions() : [];
+  } finally {
+    if (previousToolProfile === undefined) delete process.env.DEVWF_TOOL_PROFILE;
+    else process.env.DEVWF_TOOL_PROFILE = previousToolProfile;
+  }
   if (!Array.isArray(rawTools) || rawTools.length === 0) {
-    throw new Error("tools/definitions.js getToolList() returned no MCP tools");
+    throw new Error("tools/definitions.js getAllToolDefinitions() returned no MCP tools");
   }
   const mcpTools = [...rawTools]
     .sort((a, b) => a.name.localeCompare(b.name))

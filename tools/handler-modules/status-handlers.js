@@ -2,12 +2,17 @@
  * @zettly-code DWF-TOOL-PROFILES-017
  * @purpose Report readiness hints and conflict recovery without naming a recovery or waiver tool the active profile hides.
  */
-import { textResponse, formatChecklist, isReleaseSatisfied, getContinueGuidance, resetToCommitIfWorkingChanges, loadDocGateInputs } from "./shared.js";
+import { textResponse, formatChecklist, isReleaseSatisfied, getContinueGuidance, resetToCommitIfWorkingChanges, loadDocGateInputs, notApplicableResponse } from "./shared.js";
+import { getTaskKind } from "../../src/task-kinds.js";
 import { resolveInitialGovernance } from "../../governance/engine.js";
 import { handleCommitAndPush } from "./commit-handlers.js";
 import { openItems, openDeferredItems, openItemsBeforeCommit, renderChecklist, renderOutstanding, summarize } from "./dod.js";
 import { evaluateDocGate, isGateSatisfied, formatRelativeAge, renderDocGateFailure } from "./docs.js";
 import { getToolProfile, isToolAllowedInProfile } from "../../src/tool-profiles.js";
+import { formatProfileDiagnostics } from "../../src/profile-diagnostics.js";
+import { getFlowState, flowStatusNote } from "../../src/flow-state.js";
+import { zettlySyncEnabled } from "../../zettly-client.js";
+import { getAllToolDefinitions } from "../definitions.js";
 import { existsSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
@@ -57,7 +62,7 @@ async function evaluateDocumentationGate(workflowState, context) {
 
 /**
  * @zettly-code DWF-TASK-CONTEXT-015
- * @purpose Surface a compact findings/solution/related-files summary in workflow status.
+ * @purpose Surface compact task context, profile diagnostics, and truthful flow-state status.
  */
 export async function handleGetWorkflowStatus(workflowState) {
   const status = workflowState.state;
@@ -122,13 +127,10 @@ export async function handleGetWorkflowStatus(workflowState) {
         renderChecklist(dodItems, status.dodRevision);
   const contextSummary = summarizeTaskContext(status.taskContext || null, status.documentationFiles || []);
 
-  // A Mermaid string is not a canvas. When the code exists but the Zettly
-  // drawing does not, the monitor has nothing to show, so say it here instead
-  // of printing a green check that hides the missing flow.
-  const flowNote =
-    status.featureFlowCreated && !status.zettly?.externalLinks?.drawing?.id
-      ? " (Mermaid tersimpan, drawing Zettly belum ada - jalankan 'create_feature_flow')"
-      : "";
+  // A Mermaid string is not a canvas. Distinguish a missing flow from a flow
+  // saved locally whose Zettly drawing sync is still pending, so the status
+  // never tells an agent to re-create a flow that already exists.
+  const flowNote = flowStatusNote(getFlowState(status, { zettlyEnabled: zettlySyncEnabled(process.env) }));
 
   const planBlock = renderPlanFull(status.plan);
   const buildBlock = formatBuildStatusBlock(status.activeBuild, status.buildHistory);
@@ -183,26 +185,49 @@ export async function handleGetWorkflowStatus(workflowState) {
     // Laporan tambahan tidak boleh menghalangi status.
   }
 
-  return textResponse(
-    `📊 Current Workflow Status:
-
-Phase: ${status.currentPhase}
-Task: ${status.taskDescription || "(none)"}${contextSummary ? `
-${contextSummary}` : ""}
-Feature flow: ${status.featureFlowCreated ? "✅" : "❌"}${flowNote}
+  const taskKind = getTaskKind(status);
+  const envVerification = Array.isArray(status.verification) ? status.verification : [];
+  let taskFields = `Feature flow: ${status.featureFlowCreated ? "✅" : "❌"}${flowNote}
 Bug fixed: ${status.bugFixed ? "✅" : "❌"}
 Tests created: ${status.testsCreated ? "✅" : "❌"}
 Tests passed: ${status.testsPassed ? "✅" : "❌"}
 Documentation: ${status.documentationCreated ? "✅" : "❌"}
 Ready check: ${status.readyCheckCompleted ? "✅" : "❌"}
 Commit & push: ${status.commitAndPushCompleted ? "✅" : "❌"}
-Released: ${status.released ? "✅" : "❌"}
+Released: ${status.released ? "✅" : "❌"}`;
+  if (taskKind === "environment") {
+    const scope = status.contract?.scope || {};
+    const baseline = scope.baseline || {};
+    const passedCount = envVerification.filter((entry) => entry?.passed === true).length;
+    const last = envVerification[envVerification.length - 1];
+    taskFields =
+      `Task kind: environment\n` +
+      `Feature flow: ${status.featureFlowCreated ? "✅" : "❌"}${flowNote}\n` +
+      `Scope paths: ${Array.isArray(scope.paths) ? scope.paths.length : 0} · baseline ${baseline.fileCount ?? 0} file(s)` +
+      `${baseline.truncated ? " (TRUNCATED)" : ""} · id ${baseline.id || "none"}\n` +
+      `Verification: ${passedCount}/${envVerification.length} passed` +
+      (last ? ` · last ${last.id}: "${last.command}" exit ${last.exitCode}` : "") +
+      `\nCommit, test, documentation and release gates: not_applicable`;
+  }
+  const nextStepLine = taskKind === "environment"
+    ? `Next step: ${getContinueGuidance(status)}`
+    : `Next step: ${nextStep}`;
+
+  return textResponse(
+    `📊 Current Workflow Status:
+
+Phase: ${status.currentPhase}
+Task: ${status.taskDescription || "(none)"}${contextSummary ? `
+${contextSummary}` : ""}
+${taskFields}
 
 ${dodBlock}
 
 ${planBlock}${buildBlock ? `\n\n${buildBlock}` : ""}${mcpBlock ? `\n\n${mcpBlock}` : ""}
 
-Next step: ${nextStep}${opsNote}${sharedWarning}${strandedNote}`
+${nextStepLine}${opsNote}${sharedWarning}${strandedNote}
+
+${formatProfileDiagnostics(getToolProfile(), getAllToolDefinitions().length)}`
   );
 }
 
@@ -407,6 +432,12 @@ export async function evaluateZettlyCodeGate(workflowState, context = {}) {
 }
 
 export async function handleReadyCheck(workflowState, context = {}) {
+  if (getTaskKind(workflowState.state) === "environment") {
+    return notApplicableResponse(
+      "check_ready_to_commit",
+      "Environment tasks do not run the ready-to-commit gate; prove each DoD item and close with 'complete_task' after a passing verification entry exists.",
+    );
+  }
   const status = workflowState.state;
   const testsCreatedDone = status.testsSkipped || status.testsCreated;
   const testsPassedDone = status.testsSkipped || status.testsPassed;

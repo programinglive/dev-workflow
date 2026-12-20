@@ -148,6 +148,7 @@ function recordingZettlyClient() {
         return { data: { id: Number(url.split("/").pop()), user_id: 1, title: "t", description: "", is_completed: false } };
       }
       if (method === "GET" && url === "/todos") return { data: [] };
+      if (method === "GET" && url.startsWith("/todos?filter=")) return { data: [] };
       if (method === "GET" && url.startsWith("/journal/entries")) return { data: [] };
       if (method === "POST" && url === "/todos") {
         seq += 1;

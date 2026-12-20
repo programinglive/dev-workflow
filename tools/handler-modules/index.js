@@ -14,6 +14,8 @@ import { safeLog, securityOutputFilter } from '../../security/sanitizer.js';
 import { withEnglishGuidance } from '../../workflow-guidance.js';
 import { getAllToolDefinitions } from '../definitions.js';
 import { isToolAllowedInProfile, unavailabilityMessage, getToolProfile } from '../../src/tool-profiles.js';
+import { FLOW_STATE, getFlowState, flowReminder, shouldAppendReminder } from '../../src/flow-state.js';
+import { zettlySyncEnabled } from '../../zettly-client.js';
 import { applyAliasArguments, isHistoryViewAllowed, resolveDeprecatedAlias } from '../../src/tool-consolidation.js';
 import { formatTokenRange, getSessionUsage, profileTokenReport, recordToolResponse } from '../../src/token-meter.js';
 import { syncZettlyTask, flushZettlyOutbox } from '../../zettly-workflow.js';
@@ -51,12 +53,20 @@ import {handleFocusTool,prepareTaskFocus} from '../../focus-workflow.js';
 import {syncZettlyDrawing} from '../../zettly-drawing.js';
 import {DEVWORKFLOW_V2_TOOL_NAMES,handleDevWorkflowV2Tool} from '../../src/engineering-audit.js';
 
+/**
+ * @zettly-code DWF-ENV-TASK-008
+ * @purpose Summarize each run_full_workflow step response as one line for the final report.
+ */
 function summarizeResponse(label, response) {
   const text = response?.content?.[0]?.text || "";
   const firstLine = text.split("\n")[0] || "";
   return `${label}: ${firstLine}`;
 }
 
+/**
+ * @zettly-code DWF-ENV-TASK-007
+ * @purpose Drive run_full_workflow step-by-step while environment and code lifecycle handlers stay in their profiles.
+ */
 async function handleRunFullWorkflow(args, { workflowState, exec, git, utils }) {
   const description = workflowState.state.taskDescription;
   if (!description) {
@@ -208,6 +218,10 @@ async function handleRunFullWorkflow(args, { workflowState, exec, git, utils }) 
     releaseArgs.preset = args.preset;
   }
 
+  /**
+   * @zettly-code DWF-ENV-TASK-006
+   * @purpose Execute one lifecycle step inside run_full_workflow and collect its summary for the final report.
+   */
   async function executeStep(name, handlerFn, handlerArgs = []) {
     if (isErrorResponse(handlerFn)) {
       return handlerFn;
@@ -352,6 +366,10 @@ async function handleRunFullWorkflow(args, { workflowState, exec, git, utils }) 
   return textResponse(message);
 }
 
+/**
+ * @zettly-code DWF-ENV-TASK-005
+ * @purpose Dispatch MCP tools, passing the server exec adapter into run_tests so environment verification is captured server-side.
+ */
 async function dispatchToolCall({
   request,
   normalizeRequestArgs,
@@ -505,7 +523,7 @@ async function dispatchToolCall({
       case "skip_tests":
         return handleSkipTests(args, workflowState);
       case "run_tests":
-        return handleRunTests(args, workflowState);
+        return handleRunTests(args, workflowState, { exec, zettlyOptions });
       case "create_documentation":
         return handleCreateDocumentation(args, workflowState, { git });
       case "waive_documentation":
@@ -684,22 +702,45 @@ export async function handleToolCall(context) {
     // Refusals count too: a "⚠️ create the flow first" reply is precisely the
     // moment the agent must be told how to fix it, so do not filter on the glyph.
     // Once create_feature_flow has recorded the Mermaid (featureFlowCreated),
-    // the reminder stops even if the Zettly drawing sync is still pending:
-    // the step the agent can act on is done, and nagging about the external
-    // drawing link trained agents to ignore every later warning.
+    // the reminder switches to a truthful pending-sync note instead of asking
+    // the agent to re-create a flow that already exists. Only a missing flow
+    // still receives the create_feature_flow instruction.
     if (context.workflowState && !response?.isError) {
       const st = context.workflowState.state || {};
-      const drawingId = st.zettly?.externalLinks?.drawing?.id;
-      const flowRecorded = st.featureFlowCreated === true;
       const skip = new Set(['create_feature_flow','get_workflow_status','focus','get_integration_status','start_task']);
-      if (st.currentPhase && st.currentPhase !== 'idle' && !drawingId && !flowRecorded && !skip.has(name)) {
-        const text = response?.content?.[0]?.text;
+      if (st.currentPhase && st.currentPhase !== 'idle' && !skip.has(name)) {
         // Machine-readable payloads must stay parseable; the reminder would
-        // corrupt JSON that callers parse directly.
-        if (typeof text === 'string' && !/^\s*[[{]/.test(text)) {
-          response.content[0].text = text +
-            "\n\n⚠️ FLOW BELUM ADA DI MONITOR: drawing Zettly belum dibuat. " +
-            "Jalankan 'create_feature_flow' { mermaidCode, description } sekarang supaya konteksnya lengkap.";
+        // corrupt JSON that callers parse directly or structured payloads.
+        const zettlyEnabled = zettlySyncEnabled(context.zettlyOptions?.env || process.env);
+        const flowState = getFlowState(st, { zettlyEnabled });
+        if (flowState === FLOW_STATE.SYNCED && st.flowPendingNoticeShown === true) {
+          st.flowPendingNoticeShown = false;
+          if (typeof context.workflowState.save === 'function') {
+            try { await context.workflowState.save(); } catch { /* best effort reset */ }
+          }
+        }
+        const reminder = flowReminder(flowState);
+        if (reminder) {
+          const content = Array.isArray(response?.content) ? response.content : [];
+          let targetPart = null;
+          for (let index = content.length - 1; index >= 0; index -= 1) {
+            if (typeof content[index]?.text === 'string') {
+              targetPart = content[index];
+              break;
+            }
+          }
+          if (targetPart && shouldAppendReminder({ text: targetPart.text, structuredContent: response?.structuredContent })) {
+            const pendingAlreadyShown = flowState === FLOW_STATE.LOCAL_PENDING_SYNC && st.flowPendingNoticeShown === true;
+            if (!pendingAlreadyShown) {
+              targetPart.text = targetPart.text + "\n\n⚠️ " + reminder;
+              if (flowState === FLOW_STATE.LOCAL_PENDING_SYNC) {
+                st.flowPendingNoticeShown = true;
+                if (typeof context.workflowState.save === 'function') {
+                  try { await context.workflowState.save(); } catch { /* best effort one-shot marker */ }
+                }
+              }
+            }
+          }
         }
       }
     }

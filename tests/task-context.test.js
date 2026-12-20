@@ -136,6 +136,10 @@ test('Zettly sync renders structured context and documentation files into the To
   const client = {
     async request(method, route, body) {
       if (route === '/todos' && method === 'GET') return { data: [...tasks.values()] };
+      if (method === 'GET' && route.startsWith('/todos?filter=')) {
+        const filter = route.split('filter=')[1].split('&')[0];
+        return { data: [...tasks.values()].filter((todo) => (filter === 'completed' ? todo.is_completed === true : todo.is_completed !== true)) };
+      }
       if (route === '/todos' && method === 'POST') {
         const todo = { ...body, id: tasks.size + 1, is_completed: false };
         tasks.set(todo.id, todo);

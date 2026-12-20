@@ -11,6 +11,11 @@ function api() {
  return {tasks,journals,calls,async request(method,route,body){
   calls.push({method,route,body});
   if(route==='/todos'&&method==='GET')return {data:[...tasks.values()]};
+  if(method==='GET'&&route.startsWith('/todos?filter=')){
+   const filter=route.split('filter=')[1].split('&')[0];
+   const rows=[...tasks.values()].filter(task=>filter==='completed'?task.is_completed===true:task.is_completed!==true);
+   return {data:structuredClone(rows)};
+  }
   if(route==='/todos'&&method==='POST'){const task={...body,id:tasks.size+1,is_completed:false};tasks.set(task.id,task);return {data:structuredClone(task)};}
   if(route.startsWith('/todos/')){const id=Number(route.split('/').pop());const task=tasks.get(id);if(!task)throw Object.assign(new Error('Zettly HTTP 404'),{status:404});if(method==='PATCH')Object.assign(task,body);return {data:structuredClone(task)};}
   if(route.startsWith('/journal/entries')&&method==='GET')return {data:journals};
@@ -75,6 +80,52 @@ test('an older synced Todo without due_date is filled even when the description 
  delete state.state.zettly.dueDateChecked;
  await syncZettlyTask(state,{env,client});
  assert.equal(client.tasks.get(1).due_date,jakartaDate());
+});
+
+test('sync finds an existing workflow Todo through filtered queries instead of the whole Todo list',async()=>{
+ const state=workflow(),client=api();assignWorkflowIdentity(state.state,null,{});
+ await syncZettlyTask(state,{env,client});
+ // Simulate a local state that lost its Todo link: only the marker in Zettly remains.
+ state.state.zettly={taskId:state.state.workflowTaskId,todoId:null};
+ client.calls.length=0;
+ const result=await syncZettlyTask(state,{env,client,force:true});
+ assert.equal(result.ok,true);
+ assert.equal(client.tasks.size,1,'must reuse the existing Todo instead of creating a duplicate');
+ assert.equal(state.state.zettly.todoId,1);
+ assert.equal(client.calls.some(call=>call.method==='GET'&&call.route==='/todos'),false,'must not download the entire Todo collection when the marker is found in pending');
+ assert.ok(client.calls.some(call=>call.method==='GET'&&call.route==='/todos?filter=pending&type=todo'));
+});
+
+test('sync finds a workflow Todo that was already completed and avoids a duplicate',async()=>{
+ const state=workflow(),client=api();assignWorkflowIdentity(state.state,null,{});
+ await syncZettlyTask(state,{env,client});
+ const todo=client.tasks.get(1);todo.is_completed=true;todo.description=todo.description.replace('Status: coding','Status: completed');
+ state.state.zettly={taskId:state.state.workflowTaskId,todoId:null};
+ client.calls.length=0;
+ const result=await syncZettlyTask(state,{env,client,force:true});
+ assert.equal(result.ok,true);assert.equal(client.tasks.size,1);
+ assert.ok(client.calls.some(call=>call.method==='GET'&&call.route==='/todos?filter=completed&type=todo'));
+});
+
+test('sync falls back to the whole Todo list only when filtered queries are unsupported',async()=>{
+ const state=workflow(),client=api();assignWorkflowIdentity(state.state,null,{});
+ await syncZettlyTask(state,{env,client});
+ state.state.zettly={taskId:state.state.workflowTaskId,todoId:null};
+ const original=client.request.bind(client);client.calls.length=0;
+ client.request=async(method,route,body)=>{
+  if(route.startsWith('/todos?filter='))throw Object.assign(new Error('Zettly HTTP 400'),{status:400});
+  return original(method,route,body);
+ };
+ const result=await syncZettlyTask(state,{env,client,force:true});
+ assert.equal(result.ok,true);assert.equal(client.tasks.size,1);
+ assert.ok(client.calls.some(call=>call.method==='GET'&&call.route==='/todos'));
+});
+
+test('a response-size failure is surfaced in lastError instead of a generic unavailable message',async()=>{
+ const state=workflow();assignWorkflowIdentity(state.state,null,{});
+ const client={async request(){throw Object.assign(new Error('Zettly response too large: 8.4 MB exceeds the 8 MB limit for GET /todos'),{code:'ZETTLY_RESPONSE_TOO_LARGE'});}};
+ const result=await syncZettlyTask(state,{env,client});
+ assert.equal(result.ok,false);assert.match(state.state.zettly.lastError,/too large/i);assert.match(result.note,/too large/i);
 });
 
 test('jakartaDate resolves the owner work date at the UTC day boundary',()=>{

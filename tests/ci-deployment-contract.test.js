@@ -48,7 +48,7 @@ test("every script referenced by a workflow exists", () => {
   const missing = [];
   for (const workflow of workflows()) {
     const body = executableLines(workflow.text);
-    for (const match of body.matchAll(/scripts\/[A-Za-z0-9._-]+/g)) {
+    for (const match of body.matchAll(/(?:[A-Za-z0-9._-]+\/)*scripts\/[A-Za-z0-9._-]+/g)) {
       const relative = match[0];
       if (!existsSync(path.join(ROOT, relative))) missing.push(`${workflow.name}: ${relative}`);
     }

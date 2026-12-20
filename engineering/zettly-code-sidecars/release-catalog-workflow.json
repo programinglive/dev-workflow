@@ -1,0 +1,68 @@
+[
+  {
+    "id": "DWF-RELEASE-CATALOG-003",
+    "purpose": "Annotate the GitHub release workflow that now computes expectedToolCount canonically and verifies the generated website catalog is current.",
+    "domain": "release",
+    "bugFix": "The release workflow hardcoded expectedToolCount (55) and did not fail when the generated website catalog drifted.",
+    "rootCause": "The expected tool count lived in workflow YAML instead of code, and the generated catalog was never checked against the committed file.",
+    "fix": "Compute expectedToolCount from scripts/tool-count.mjs and run generate-docs-data.mjs plus git diff --exit-code in the release workflow.",
+    "targetFile": ".github/workflows/github-release.yml",
+    "entity": ".github/workflows/github-release.yml",
+    "related": [
+      "DWF-RELEASE-CATALOG-002",
+      "DWF-RELEASE-TOOLCOUNT-001"
+    ],
+    "tests": [
+      "tests/release-recovery-and-two-stage-governance.test.js"
+    ]
+  },
+  {
+    "id": "DWF-RELEASE-CATALOG-007",
+    "purpose": "Annotate the normal CI workflow that now runs the generated website catalog freshness guard on PR and main pushes.",
+    "domain": "release",
+    "bugFix": "The stale-catalog guard previously ran only at release time, so drift reached tags before failing.",
+    "rootCause": "Normal CI had no catalog-guard job.",
+    "fix": "Add catalog-guard to ci.yml to run generate-docs-data.mjs and git diff --exit-code -- web/lib/catalog.generated.ts.",
+    "targetFile": ".github/workflows/ci.yml",
+    "entity": ".github/workflows/ci.yml",
+    "related": [
+      "DWF-RELEASE-CATALOG-003"
+    ],
+    "tests": [
+      "tests/release-recovery-and-two-stage-governance.test.js",
+      "tests/ci-workflow-hardening.test.js"
+    ]
+  },
+  {
+    "id": "DWF-RELEASE-CATALOG-005",
+    "purpose": "Annotate the website catalog generator entrypoint that now always uses the canonical full tool catalog.",
+    "domain": "release",
+    "bugFix": "The generator read profile-filtered getToolList(), so a release run with a core profile emitted a 17-tool catalog.",
+    "rootCause": "The generator used getToolList() and the definitions module evaluated profile-conditioned descriptions at import time.",
+    "fix": "Force DEVWF_TOOL_PROFILE=full while importing definitions and read getAllToolDefinitions() with an optional output path for tests.",
+    "targetFile": "web/scripts/generate-docs-data.mjs",
+    "entity": "main",
+    "related": [
+      "DWF-RELEASE-CATALOG-002",
+      "DWF-RELEASE-CATALOG-003"
+    ],
+    "tests": [
+      "tests/release-recovery-and-two-stage-governance.test.js"
+    ]
+  },
+  {
+    "id": "DWF-RELEASE-CATALOG-006",
+    "purpose": "Self-referencing annotation record for this sidecar file.",
+    "domain": "release",
+    "bugFix": "A new sidecar JSON file is itself scanned by the knowledge gate.",
+    "rootCause": "The knowledge gate requires every modified non-commentable file to be covered by an annotation or sidecar record.",
+    "fix": "Include a self record targeting this sidecar file, plus sidecar records for the workflow and generator symbols.",
+    "targetFile": "engineering/zettly-code-sidecars/release-catalog-workflow.json",
+    "entity": "release-catalog-workflow.json",
+    "related": [
+      "DWF-RELEASE-CATALOG-003",
+      "DWF-RELEASE-CATALOG-005"
+    ],
+    "tests": []
+  }
+]

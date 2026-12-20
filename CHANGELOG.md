@@ -2,6 +2,56 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [4.3.3](https://github.com/programinglive/dev-workflow/compare/v4.3.2...v4.3.3) (2026-12-19)
+
+
+### 🐛 Bug Fixes
+
+* **managed:** keep pending fleet restart list outside the working tree ([cf72c4b](https://github.com/programinglive/dev-workflow/commit/cf72c4bee319eb3cd2ddefd16acc2184a5e27ef4))
+
+### [4.3.2](https://github.com/programinglive/dev-workflow/compare/v4.3.1...v4.3.2) (2026-12-19)
+
+
+### 🐛 Bug Fixes
+
+* **managed:** force-restart every fleet device after any DevWorkflow fix ([d843d5c](https://github.com/programinglive/dev-workflow/commit/d843d5c8e16d5f305f7d179f25378e027d82ddf1))
+
+### [4.3.1](https://github.com/programinglive/dev-workflow/compare/v4.3.0...v4.3.1) (2026-12-19)
+
+
+### 🐛 Bug Fixes
+
+* **zettly:** use filtered Todo lookup for sync on large accounts ([afbbe8c](https://github.com/programinglive/dev-workflow/commit/afbbe8ca87c46e02b1ea10220ab4400fbcccdade))
+
+## [4.3.0](https://github.com/programinglive/dev-workflow/compare/v4.2.0...v4.3.0) (2026-12-19)
+
+
+### 🐛 Bug Fixes
+
+* **ci:** guard generated catalog in CI and harden flow notices ([e13d733](https://github.com/programinglive/dev-workflow/commit/e13d73311d38d7ef216a5c7790188f477a29ccb6))
+* **guidance:** harden flow states and release catalog generation ([ffa8ce0](https://github.com/programinglive/dev-workflow/commit/ffa8ce0df8080c718b498b37336847d6524841db))
+* **release:** align GitHub release tool gate with the 56-tool catalog ([ada6d35](https://github.com/programinglive/dev-workflow/commit/ada6d3555322181eac07351cf0e8450007c8a0dd))
+
+
+### ✨ Features
+
+* **tasks:** add environment task kind with scope baseline ([3c50703](https://github.com/programinglive/dev-workflow/commit/3c50703bdabe059b974211d983fb01459ebd88fe))
+* **tasks:** add task kind contracts with code default ([1b31438](https://github.com/programinglive/dev-workflow/commit/1b3143887897cb1c90156a957c376fbc9d35888a))
+* **tasks:** capture environment verification and skip code-only gates ([5b5569f](https://github.com/programinglive/dev-workflow/commit/5b5569ffa438ce0c50dd123d5a2b08a1491f84b4))
+* **tasks:** gate environment completion on verified manifest diff ([5ca0855](https://github.com/programinglive/dev-workflow/commit/5ca08556b75a2e0e1d2f02232e24bb034388cc10))
+
+
+### ✅ Tests
+
+* **ci:** resolve workflow script paths under subdirectories ([e9f1f61](https://github.com/programinglive/dev-workflow/commit/e9f1f6129aa3baa453f82c66f55deb856ce2c98e))
+
+## [4.2.0](https://github.com/programinglive/dev-workflow/compare/v4.1.9...v4.2.0) (2026-12-19)
+
+
+### ✨ Features
+
+* **guidance:** expose profile diagnostics and truthful flow state ([0dd7242](https://github.com/programinglive/dev-workflow/commit/0dd7242ff48fa8fbfdc0d456bcda0edbc27d7ca2))
+
 ### [4.1.9](https://github.com/programinglive/dev-workflow/compare/v4.1.8...v4.1.9) (2026-12-18)
 
 
