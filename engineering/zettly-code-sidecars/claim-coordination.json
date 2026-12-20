@@ -1,0 +1,268 @@
+[
+  {
+    "id": "DWF-CLAIM-COORD-S01",
+    "purpose": "ageMs participates in session claim discovery or reporting with structured identity only.",
+    "entity": "ageMs",
+    "bugFixes": [
+      "DWF-CLAIM-COORD-002"
+    ],
+    "rootCause": "Free-text prose must never become claim identity; structured fields only.",
+    "fix": "Removed prose token extraction from claim matching; structured task, Todo and Sentry identity retained.",
+    "tests": [
+      "tests/active-session-claim-coordination.test.js"
+    ],
+    "targetFile": "claim-view.js"
+  },
+  {
+    "id": "DWF-CLAIM-COORD-S02",
+    "purpose": "summarizeClaim participates in session claim discovery or reporting with structured identity only.",
+    "entity": "summarizeClaim",
+    "bugFixes": [
+      "DWF-CLAIM-COORD-002"
+    ],
+    "rootCause": "Free-text prose must never become claim identity; structured fields only.",
+    "fix": "Removed prose token extraction from claim matching; structured task, Todo and Sentry identity retained.",
+    "tests": [
+      "tests/active-session-claim-coordination.test.js"
+    ],
+    "targetFile": "claim-view.js"
+  },
+  {
+    "id": "DWF-CLAIM-COORD-S03",
+    "purpose": "formatClaimAge participates in session claim discovery or reporting with structured identity only.",
+    "entity": "formatClaimAge",
+    "bugFixes": [
+      "DWF-CLAIM-COORD-002"
+    ],
+    "rootCause": "Free-text prose must never become claim identity; structured fields only.",
+    "fix": "Removed prose token extraction from claim matching; structured task, Todo and Sentry identity retained.",
+    "tests": [
+      "tests/active-session-claim-coordination.test.js"
+    ],
+    "targetFile": "claim-view.js"
+  },
+  {
+    "id": "DWF-CLAIM-COORD-S04",
+    "purpose": "extractClaimIdentifiers participates in session claim discovery or reporting with structured identity only.",
+    "entity": "extractClaimIdentifiers",
+    "bugFixes": [
+      "DWF-CLAIM-COORD-002"
+    ],
+    "rootCause": "Free-text prose must never become claim identity; structured fields only.",
+    "fix": "Removed prose token extraction from claim matching; structured task, Todo and Sentry identity retained.",
+    "tests": [
+      "tests/active-session-claim-coordination.test.js"
+    ],
+    "targetFile": "claim-view.js"
+  },
+  {
+    "id": "DWF-CLAIM-COORD-S05",
+    "purpose": "addWorkflowId participates in session claim discovery or reporting with structured identity only.",
+    "entity": "addWorkflowId",
+    "bugFixes": [
+      "DWF-CLAIM-COORD-002"
+    ],
+    "rootCause": "Free-text prose must never become claim identity; structured fields only.",
+    "fix": "Removed prose token extraction from claim matching; structured task, Todo and Sentry identity retained.",
+    "tests": [
+      "tests/active-session-claim-coordination.test.js"
+    ],
+    "targetFile": "claim-view.js"
+  },
+  {
+    "id": "DWF-CLAIM-COORD-S06",
+    "purpose": "addSentryId participates in session claim discovery or reporting with structured identity only.",
+    "entity": "addSentryId",
+    "bugFixes": [
+      "DWF-CLAIM-COORD-002"
+    ],
+    "rootCause": "Free-text prose must never become claim identity; structured fields only.",
+    "fix": "Removed prose token extraction from claim matching; structured task, Todo and Sentry identity retained.",
+    "tests": [
+      "tests/active-session-claim-coordination.test.js"
+    ],
+    "targetFile": "claim-view.js"
+  },
+  {
+    "id": "DWF-CLAIM-COORD-S07",
+    "purpose": "addShortId participates in session claim discovery or reporting with structured identity only.",
+    "entity": "addShortId",
+    "bugFixes": [
+      "DWF-CLAIM-COORD-002"
+    ],
+    "rootCause": "Free-text prose must never become claim identity; structured fields only.",
+    "fix": "Removed prose token extraction from claim matching; structured task, Todo and Sentry identity retained.",
+    "tests": [
+      "tests/active-session-claim-coordination.test.js"
+    ],
+    "targetFile": "claim-view.js"
+  },
+  {
+    "id": "DWF-CLAIM-COORD-S08",
+    "purpose": "addTodoId participates in session claim discovery or reporting with structured identity only.",
+    "entity": "addTodoId",
+    "bugFixes": [
+      "DWF-CLAIM-COORD-002"
+    ],
+    "rootCause": "Free-text prose must never become claim identity; structured fields only.",
+    "fix": "Removed prose token extraction from claim matching; structured task, Todo and Sentry identity retained.",
+    "tests": [
+      "tests/active-session-claim-coordination.test.js"
+    ],
+    "targetFile": "claim-view.js"
+  },
+  {
+    "id": "DWF-CLAIM-COORD-S09",
+    "purpose": "collectLocalStateFiles participates in session claim discovery or reporting with structured identity only.",
+    "entity": "collectLocalStateFiles",
+    "bugFixes": [
+      "DWF-CLAIM-COORD-002"
+    ],
+    "rootCause": "Free-text prose must never become claim identity; structured fields only.",
+    "fix": "Removed prose token extraction from claim matching; structured task, Todo and Sentry identity retained.",
+    "tests": [
+      "tests/active-session-claim-coordination.test.js"
+    ],
+    "targetFile": "claim-view.js"
+  },
+  {
+    "id": "DWF-CLAIM-COORD-S10",
+    "purpose": "scanLocalSessionClaimFiles participates in session claim discovery or reporting with structured identity only.",
+    "entity": "scanLocalSessionClaimFiles",
+    "bugFixes": [
+      "DWF-CLAIM-COORD-002"
+    ],
+    "rootCause": "Free-text prose must never become claim identity; structured fields only.",
+    "fix": "Removed prose token extraction from claim matching; structured task, Todo and Sentry identity retained.",
+    "tests": [
+      "tests/active-session-claim-coordination.test.js"
+    ],
+    "targetFile": "claim-view.js"
+  },
+  {
+    "id": "DWF-CLAIM-COORD-S11",
+    "purpose": "releaseLocalClaim participates in session claim discovery or reporting with structured identity only.",
+    "entity": "releaseLocalClaim",
+    "bugFixes": [
+      "DWF-CLAIM-COORD-002"
+    ],
+    "rootCause": "Free-text prose must never become claim identity; structured fields only.",
+    "fix": "Removed prose token extraction from claim matching; structured task, Todo and Sentry identity retained.",
+    "tests": [
+      "tests/active-session-claim-coordination.test.js"
+    ],
+    "targetFile": "claim-view.js"
+  },
+  {
+    "id": "DWF-CLAIM-COORD-S12",
+    "purpose": "collectActiveSessionClaims participates in session claim discovery or reporting with structured identity only.",
+    "entity": "collectActiveSessionClaims",
+    "bugFixes": [
+      "DWF-CLAIM-COORD-002"
+    ],
+    "rootCause": "Free-text prose must never become claim identity; structured fields only.",
+    "fix": "Removed prose token extraction from claim matching; structured task, Todo and Sentry identity retained.",
+    "tests": [
+      "tests/active-session-claim-coordination.test.js"
+    ],
+    "targetFile": "claim-view.js"
+  },
+  {
+    "id": "DWF-CLAIM-COORD-S13",
+    "purpose": "findMatchingActiveClaim participates in session claim discovery or reporting with structured identity only.",
+    "entity": "findMatchingActiveClaim",
+    "bugFixes": [
+      "DWF-CLAIM-COORD-002"
+    ],
+    "rootCause": "Free-text prose must never become claim identity; structured fields only.",
+    "fix": "Removed prose token extraction from claim matching; structured task, Todo and Sentry identity retained.",
+    "tests": [
+      "tests/active-session-claim-coordination.test.js"
+    ],
+    "targetFile": "claim-view.js"
+  },
+  {
+    "id": "DWF-CLAIM-COORD-S14",
+    "purpose": "collectShort participates in session claim discovery or reporting with structured identity only.",
+    "entity": "collectShort",
+    "bugFixes": [
+      "DWF-CLAIM-COORD-002"
+    ],
+    "rootCause": "Free-text prose must never become claim identity; structured fields only.",
+    "fix": "Removed prose token extraction from claim matching; structured task, Todo and Sentry identity retained.",
+    "tests": [
+      "tests/active-session-claim-coordination.test.js"
+    ],
+    "targetFile": "claim-view.js"
+  },
+  {
+    "id": "DWF-CLAIM-COORD-S15",
+    "purpose": "toIssueActiveClaim participates in session claim discovery or reporting with structured identity only.",
+    "entity": "toIssueActiveClaim",
+    "bugFixes": [
+      "DWF-CLAIM-COORD-002"
+    ],
+    "rootCause": "Free-text prose must never become claim identity; structured fields only.",
+    "fix": "Removed prose token extraction from claim matching; structured task, Todo and Sentry identity retained.",
+    "tests": [
+      "tests/active-session-claim-coordination.test.js"
+    ],
+    "targetFile": "claim-view.js"
+  },
+  {
+    "id": "DWF-CLAIM-COORD-S16",
+    "purpose": "formatDuplicateClaimRefusal participates in session claim discovery or reporting with structured identity only.",
+    "entity": "formatDuplicateClaimRefusal",
+    "bugFixes": [
+      "DWF-CLAIM-COORD-002"
+    ],
+    "rootCause": "Free-text prose must never become claim identity; structured fields only.",
+    "fix": "Removed prose token extraction from claim matching; structured task, Todo and Sentry identity retained.",
+    "tests": [
+      "tests/active-session-claim-coordination.test.js"
+    ],
+    "targetFile": "claim-view.js"
+  },
+  {
+    "id": "DWF-CLAIM-COORD-S17",
+    "purpose": "describeClaims participates in session claim discovery or reporting with structured identity only.",
+    "entity": "describeClaims",
+    "bugFixes": [
+      "DWF-CLAIM-COORD-002"
+    ],
+    "rootCause": "Free-text prose must never become claim identity; structured fields only.",
+    "fix": "Removed prose token extraction from claim matching; structured task, Todo and Sentry identity retained.",
+    "tests": [
+      "tests/active-session-claim-coordination.test.js"
+    ],
+    "targetFile": "claim-view.js"
+  },
+  {
+    "id": "DWF-CLAIM-COORD-S18",
+    "purpose": "claimReportBlock participates in session claim discovery or reporting with structured identity only.",
+    "entity": "claimReportBlock",
+    "bugFixes": [
+      "DWF-CLAIM-COORD-002"
+    ],
+    "rootCause": "Free-text prose must never become claim identity; structured fields only.",
+    "fix": "Removed prose token extraction from claim matching; structured task, Todo and Sentry identity retained.",
+    "tests": [
+      "tests/active-session-claim-coordination.test.js"
+    ],
+    "targetFile": "claim-view.js"
+  },
+  {
+    "id": "DWF-CLAIM-COORD-S19",
+    "purpose": "Store sidecar knowledge records for claim-view functions covered without inline annotations.",
+    "entity": "claim-coordination.json",
+    "bugFixes": [
+      "DWF-CLAIM-COORD-002"
+    ],
+    "rootCause": "Free-text prose must never become claim identity; structured fields only.",
+    "fix": "Removed prose token extraction from claim matching; structured task, Todo and Sentry identity retained.",
+    "tests": [
+      "tests/active-session-claim-coordination.test.js"
+    ],
+    "targetFile": "engineering/zettly-code-sidecars/claim-coordination.json"
+  }
+]

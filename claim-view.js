@@ -46,7 +46,16 @@ export function summarizeClaim({ claim, now = Date.now(), ownSessionKey = "" } =
   return { claimed: true, reason: "held", ageMs: age };
 }
 
-/** "3m", "1j 12m", "45d" - the same shape the monitor uses. */
+/**
+ * "3m", "1j 12m", "45d" - the same shape the monitor uses.
+ *
+ * @zettly-code DWF-CLAIM-COORD-005
+ * @purpose Format claim age for refusal messages; unchanged behaviour in the structured-only claim fix.
+ * @bug-fix DWF-CLAIM-COORD-002 false prose collisions blocked parallel sessions.
+ * @root-cause See DWF-CLAIM-COORD-002.
+ * @fix No behaviour change here; annotation required by the function-level knowledge gate.
+ * @tests tests/active-session-claim-coordination.test.js
+ */
 export function formatClaimAge(ms) {
   if (!Number.isFinite(ms)) return "?";
   const total = Math.max(0, Math.floor(ms / 1000));
@@ -59,6 +68,13 @@ export function formatClaimAge(ms) {
 
 /**
  * Extract structured claim identifiers from a monitor session row, snapshot, or local state object.
+ *
+ * @zettly-code DWF-CLAIM-COORD-002
+ * @purpose Claim identity comes only from structured fields (task id, Todo id, numeric Sentry id, structured Sentry short id), never from free text task descriptions.
+ * @bug-fix Parallel sessions were refused at start_task with matchedBy sentryShortId READ-ONLY even though their tasks and Todos were unrelated.
+ * @root-cause addShortId(task) and collectShort(description) treated ordinary hyphenated prose words in free text as Sentry short identifiers, so any two tasks mentioning the same common word collided.
+ * @fix Removed prose extraction from extractClaimIdentifiers and findMatchingActiveClaim; structured short id fields remain authoritative.
+ * @tests tests/active-session-claim-coordination.test.js
  */
 export function extractClaimIdentifiers(raw = {}) {
   const s = raw || {};
@@ -112,6 +128,7 @@ export function extractClaimIdentifiers(raw = {}) {
       }
     }
   };
+  // @zettly-code DWF-CLAIM-COORD-006 @purpose Collect structured Zettly Todo identity. @bug-fix DWF-CLAIM-COORD-002. @root-cause See DWF-CLAIM-COORD-002. @fix Structured identity retained while prose extraction was removed. @tests tests/active-session-claim-coordination.test.js
   const addTodoId = (v) => {
     const n = Number(v);
     if (Number.isSafeInteger(n) && n > 0) {
@@ -177,7 +194,8 @@ export function extractClaimIdentifiers(raw = {}) {
     }
   }
 
-  addShortId(task);
+  // Deliberately no addShortId(task): the task text is free prose. Extracting
+  // id-like tokens from it made common hyphenated words claim identities.
 
   return {
     sessionKey,
@@ -338,6 +356,7 @@ export function releaseLocalClaim({ stateFile = "", sessionKey = "", taskId = ""
  * Collect all live session claims from local session state files AND optional DevWorkflow Monitor (`/api/sessions`).
  * Works 100% offline when DEVWF_MONITOR_URL is unconfigured or unreachable.
  */
+// @zettly-code DWF-CLAIM-COORD-007 @purpose Collect live claims from local state files and the optional monitor. @bug-fix DWF-CLAIM-COORD-002. @root-cause See DWF-CLAIM-COORD-002. @fix No behaviour change here; claims now carry structured identity only. @tests tests/active-session-claim-coordination.test.js
 export async function collectActiveSessionClaims({
   ownSessionKey = "",
   stateFile = "",
@@ -377,6 +396,13 @@ export async function collectActiveSessionClaims({
 
 /**
  * Check if a requested task (`args` or Sentry issue object) is already claimed by another active AI session.
+ *
+ * @zettly-code DWF-CLAIM-COORD-003
+ * @purpose Refusal matching uses structured identity only (task id, Todo id, numeric or structured Sentry short id); a prose mention in the requested description never matches.
+ * @bug-fix Same false READ-ONLY collision as DWF-CLAIM-COORD-002, on the requesting side.
+ * @root-cause collectShort(target.description) mined the new task description for id-like tokens, so opening words shared with another session task produced a duplicate-claim refusal.
+ * @fix Removed description mining; structured fields (shortId, verifiedSourceIssue, source) are still honoured.
+ * @tests tests/active-session-claim-coordination.test.js
  */
 export function findMatchingActiveClaim(target = {}, claims = [], { ownSessionKey = "", now = Date.now() } = {}) {
   const requestedWorkflowId = String(target.taskId || target.workflowTaskId || "").trim();
@@ -390,6 +416,7 @@ export function findMatchingActiveClaim(target = {}, claims = [], { ownSessionKe
   ).trim();
 
   const requestedShortIds = new Set();
+  // @zettly-code DWF-CLAIM-COORD-008 @purpose Collect structured Sentry short identity from request fields. @bug-fix DWF-CLAIM-COORD-003. @root-cause See DWF-CLAIM-COORD-003. @fix Description mining removed; structured fields retained. @tests tests/active-session-claim-coordination.test.js
   const collectShort = (v) => {
     const text = String(v || "").trim().toUpperCase();
     if (!text) return;
@@ -403,7 +430,7 @@ export function findMatchingActiveClaim(target = {}, claims = [], { ownSessionKe
   collectShort(target.shortId);
   collectShort(target.verifiedSourceIssue?.shortId);
   collectShort(target.source?.label);
-  collectShort(target.description);
+  // Deliberately no collectShort(target.description): prose mentions are not identity.
 
   for (const rawClaim of Array.isArray(claims) ? claims : []) {
     const claim = Array.isArray(rawClaim.sentryIssueIds) ? rawClaim : extractClaimIdentifiers(rawClaim);
