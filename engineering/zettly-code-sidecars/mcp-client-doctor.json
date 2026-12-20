@@ -1,0 +1,128 @@
+[
+  {
+    "id": "ZC-DW-DOCTOR-TIMEOUT-S01",
+    "purpose": "redactDiagnosticObject participates in MCP client doctor diagnostics; bootstrap resolve timeout raised to 20000ms.",
+    "entity": "redactDiagnosticObject",
+    "bugFixes": [
+      "DWF-CLAIM-COORD-002"
+    ],
+    "rootCause": "Bootstrap resolve probe timeout of 5000ms was shorter than a legitimate verified-cache fallback resolution (about 11s when the central release service is unreachable), so the doctor reported BOOTSTRAP_FAILURE for healthy clients.",
+    "fix": "Raise both bootstrap resolve probe timeouts in diagnoseClient to 20000ms.",
+    "tests": [
+      "tests/fleet-update-manager-f0-f7.test.js"
+    ],
+    "targetFile": "managed/mcp-client-doctor.cjs"
+  },
+  {
+    "id": "ZC-DW-DOCTOR-TIMEOUT-S02",
+    "purpose": "safeParseJson participates in MCP client doctor diagnostics; bootstrap resolve timeout raised to 20000ms.",
+    "entity": "safeParseJson",
+    "bugFixes": [
+      "DWF-CLAIM-COORD-002"
+    ],
+    "rootCause": "Bootstrap resolve probe timeout of 5000ms was shorter than a legitimate verified-cache fallback resolution (about 11s when the central release service is unreachable), so the doctor reported BOOTSTRAP_FAILURE for healthy clients.",
+    "fix": "Raise both bootstrap resolve probe timeouts in diagnoseClient to 20000ms.",
+    "tests": [
+      "tests/fleet-update-manager-f0-f7.test.js"
+    ],
+    "targetFile": "managed/mcp-client-doctor.cjs"
+  },
+  {
+    "id": "ZC-DW-DOCTOR-TIMEOUT-S03",
+    "purpose": "computeToolCatalogDigest participates in MCP client doctor diagnostics; bootstrap resolve timeout raised to 20000ms.",
+    "entity": "computeToolCatalogDigest",
+    "bugFixes": [
+      "DWF-CLAIM-COORD-002"
+    ],
+    "rootCause": "Bootstrap resolve probe timeout of 5000ms was shorter than a legitimate verified-cache fallback resolution (about 11s when the central release service is unreachable), so the doctor reported BOOTSTRAP_FAILURE for healthy clients.",
+    "fix": "Raise both bootstrap resolve probe timeouts in diagnoseClient to 20000ms.",
+    "tests": [
+      "tests/fleet-update-manager-f0-f7.test.js"
+    ],
+    "targetFile": "managed/mcp-client-doctor.cjs"
+  },
+  {
+    "id": "ZC-DW-DOCTOR-TIMEOUT-S04",
+    "purpose": "getClientConfigCandidates participates in MCP client doctor diagnostics; bootstrap resolve timeout raised to 20000ms.",
+    "entity": "getClientConfigCandidates",
+    "bugFixes": [
+      "DWF-CLAIM-COORD-002"
+    ],
+    "rootCause": "Bootstrap resolve probe timeout of 5000ms was shorter than a legitimate verified-cache fallback resolution (about 11s when the central release service is unreachable), so the doctor reported BOOTSTRAP_FAILURE for healthy clients.",
+    "fix": "Raise both bootstrap resolve probe timeouts in diagnoseClient to 20000ms.",
+    "tests": [
+      "tests/fleet-update-manager-f0-f7.test.js"
+    ],
+    "targetFile": "managed/mcp-client-doctor.cjs"
+  },
+  {
+    "id": "ZC-DW-DOCTOR-TIMEOUT-S05",
+    "purpose": "inspectConfigFile participates in MCP client doctor diagnostics; bootstrap resolve timeout raised to 20000ms.",
+    "entity": "inspectConfigFile",
+    "bugFixes": [
+      "DWF-CLAIM-COORD-002"
+    ],
+    "rootCause": "Bootstrap resolve probe timeout of 5000ms was shorter than a legitimate verified-cache fallback resolution (about 11s when the central release service is unreachable), so the doctor reported BOOTSTRAP_FAILURE for healthy clients.",
+    "fix": "Raise both bootstrap resolve probe timeouts in diagnoseClient to 20000ms.",
+    "tests": [
+      "tests/fleet-update-manager-f0-f7.test.js"
+    ],
+    "targetFile": "managed/mcp-client-doctor.cjs"
+  },
+  {
+    "id": "ZC-DW-DOCTOR-TIMEOUT-S06",
+    "purpose": "resolveRuntimeVersion participates in MCP client doctor diagnostics; bootstrap resolve timeout raised to 20000ms.",
+    "entity": "resolveRuntimeVersion",
+    "bugFixes": [
+      "DWF-CLAIM-COORD-002"
+    ],
+    "rootCause": "Bootstrap resolve probe timeout of 5000ms was shorter than a legitimate verified-cache fallback resolution (about 11s when the central release service is unreachable), so the doctor reported BOOTSTRAP_FAILURE for healthy clients.",
+    "fix": "Raise both bootstrap resolve probe timeouts in diagnoseClient to 20000ms.",
+    "tests": [
+      "tests/fleet-update-manager-f0-f7.test.js"
+    ],
+    "targetFile": "managed/mcp-client-doctor.cjs"
+  },
+  {
+    "id": "ZC-DW-DOCTOR-TIMEOUT-S07",
+    "purpose": "diagnoseClient participates in MCP client doctor diagnostics; bootstrap resolve timeout raised to 20000ms.",
+    "entity": "diagnoseClient",
+    "bugFixes": [
+      "DWF-CLAIM-COORD-002"
+    ],
+    "rootCause": "Bootstrap resolve probe timeout of 5000ms was shorter than a legitimate verified-cache fallback resolution (about 11s when the central release service is unreachable), so the doctor reported BOOTSTRAP_FAILURE for healthy clients.",
+    "fix": "Raise both bootstrap resolve probe timeouts in diagnoseClient to 20000ms.",
+    "tests": [
+      "tests/fleet-update-manager-f0-f7.test.js"
+    ],
+    "targetFile": "managed/mcp-client-doctor.cjs"
+  },
+  {
+    "id": "ZC-DW-DOCTOR-TIMEOUT-S08",
+    "purpose": "diagnoseAllClients participates in MCP client doctor diagnostics; bootstrap resolve timeout raised to 20000ms.",
+    "entity": "diagnoseAllClients",
+    "bugFixes": [
+      "DWF-CLAIM-COORD-002"
+    ],
+    "rootCause": "Bootstrap resolve probe timeout of 5000ms was shorter than a legitimate verified-cache fallback resolution (about 11s when the central release service is unreachable), so the doctor reported BOOTSTRAP_FAILURE for healthy clients.",
+    "fix": "Raise both bootstrap resolve probe timeouts in diagnoseClient to 20000ms.",
+    "tests": [
+      "tests/fleet-update-manager-f0-f7.test.js"
+    ],
+    "targetFile": "managed/mcp-client-doctor.cjs"
+  },
+  {
+    "id": "ZC-DW-DOCTOR-TIMEOUT-S09",
+    "purpose": "Store sidecar knowledge records for mcp-client-doctor functions covered without inline annotations.",
+    "entity": "mcp-client-doctor.json",
+    "bugFixes": [
+      "DWF-CLAIM-COORD-002"
+    ],
+    "rootCause": "Bootstrap resolve probe timeout of 5000ms was shorter than a legitimate verified-cache fallback resolution (about 11s when the central release service is unreachable), so the doctor reported BOOTSTRAP_FAILURE for healthy clients.",
+    "fix": "Raise both bootstrap resolve probe timeouts in diagnoseClient to 20000ms.",
+    "tests": [
+      "tests/fleet-update-manager-f0-f7.test.js"
+    ],
+    "targetFile": "engineering/zettly-code-sidecars/mcp-client-doctor.json"
+  }
+]

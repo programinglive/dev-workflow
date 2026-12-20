@@ -171,6 +171,13 @@ function inspectConfigFile(filePath, client) {
  * '1.31.0' made the doctor report a version nobody had verified and made the
  * fleet panel trust a target derived from that invention, so an unknown version
  * stays unknown.
+ *
+ * @zettly-code ZC-DW-DOCTOR-RESOLVE-TIMEOUT-002
+ * @purpose Report the version a resolved bootstrap claims, or null when unknown.
+ * @bug-fix DWF-CLAIM-COORD-002 doctor false BOOTSTRAP_FAILURE blocked local release verification.
+ * @root-cause See ZC-DW-DOCTOR-RESOLVE-TIMEOUT-001.
+ * @fix No behaviour change here; annotation required by the function-level knowledge gate.
+ * @tests tests/fleet-update-manager-f0-f7.test.js
  */
 function resolveRuntimeVersion(parsed) {
   if (!parsed || typeof parsed !== 'object') return null;
@@ -180,6 +187,13 @@ function resolveRuntimeVersion(parsed) {
 
 /**
  * Perform deep diagnostic check for one MCP client.
+ *
+ * @zettly-code ZC-DW-DOCTOR-RESOLVE-TIMEOUT-001
+ * @purpose Verify a client registration by resolving its ManagedMCP bootstrap; a slow verified-cache fallback still counts as resolving.
+ * @bug-fix DWF-CLAIM-COORD-002 release verification failed locally because the doctor reported BOOTSTRAP_FAILURE for every client while the central release service was unreachable.
+ * @root-cause The bootstrap resolve probe used a 5000ms timeout, but resolving through the verified cached release after a failed central fetch legitimately takes about 11 seconds, so healthy cached bootstraps timed out and were reported as failures.
+ * @fix Raise both bootstrap resolve probe timeouts to 20000ms so a slow but successful cached resolution is reported as resolving.
+ * @tests tests/fleet-update-manager-f0-f7.test.js
  */
 function diagnoseClient({
   client,
@@ -294,7 +308,7 @@ function diagnoseClient({
       const clientArg = client === 'antigravity-cli' ? 'antigravity' : client;
       const rawRes = execFileSync(process.execPath, [entryScript, clientArg, '--resolve-only'], {
         encoding: 'utf8',
-        timeout: 5000,
+        timeout: 20000,
         env: { ...env, PATH: env.PATH || process.env.PATH },
         stdio: ['ignore', 'pipe', 'pipe'],
       }).trim();
@@ -317,7 +331,7 @@ function diagnoseClient({
       try {
         const rawRes = execFileSync(process.execPath, [launcherScript, '--resolve-only'], {
           encoding: 'utf8',
-          timeout: 5000,
+          timeout: 20000,
           env: { ...env, PATH: env.PATH || process.env.PATH },
           stdio: ['ignore', 'pipe', 'pipe'],
         }).trim();
