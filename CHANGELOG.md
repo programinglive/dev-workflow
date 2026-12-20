@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [4.3.4](https://github.com/programinglive/dev-workflow/compare/v4.3.3...v4.3.4) (2026-12-20)
+
+
+### 📝 Documentation
+
+* **managed:** avoid auth header example in README ([34bf7c7](https://github.com/programinglive/dev-workflow/commit/34bf7c7fd9d9c1bf55c7c660736333887ae2ddaf))
+
+
+### ✅ Tests
+
+* **managed:** isolate pending restart path from platform roots ([5a6f4ed](https://github.com/programinglive/dev-workflow/commit/5a6f4ed69e546dfe5165af3eaf486c5bb6198ce3))
+
+
+### 🐛 Bug Fixes
+
+* **claims:** use structured identity only for session claims ([35e3a2b](https://github.com/programinglive/dev-workflow/commit/35e3a2b9f349b20b658e92f8c16dfe066c70f95e))
+* **doctor:** allow slow cached bootstrap resolution to succeed ([ba32af3](https://github.com/programinglive/dev-workflow/commit/ba32af314084b55dd272baababc62ca8bc1479b2))
+
 ### [4.3.3](https://github.com/programinglive/dev-workflow/compare/v4.3.2...v4.3.3) (2026-12-19)
 
 
