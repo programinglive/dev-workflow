@@ -1,0 +1,22 @@
+[
+  {
+    "id": "DW-DESKTOP-CHROME-CDP-000",
+    "purpose": "Store sidecar bug-fix knowledge records for the desktop Chrome CDP change where the PowerShell launcher has no parseable block comment.",
+    "entity": "desktop-chrome-cdp.json",
+    "bugFix": "CDP-PROFILE-CORRUPTION-001",
+    "rootCause": "The CDP launcher is a PowerShell script whose block comment the knowledge gate parser does not recognize, so its record lives in this sidecar.",
+    "fix": "Carry the knowledge record in this sidecar file and self-cover this file with a dedicated record.",
+    "tests": ["tests/rollout-rule-sync.test.cjs"],
+    "targetFile": "engineering/zettly-code-sidecars/desktop-chrome-cdp.json"
+  },
+  {
+    "id": "DW-DESKTOP-CHROME-CDP-002",
+    "purpose": "Launch an isolated full-copy Chrome clone with CDP without touching the owner's live profile.",
+    "entity": "scripts/desktop-chrome-cdp/launch-clone.ps1",
+    "bugFix": "CDP-PROFILE-CORRUPTION-001",
+    "rootCause": "A junction clone shared the live Default profile under a different Local State and rewrote the original Preferences on exit, dropping account_info and logging the owner out.",
+    "fix": "Copy Local State and the Default profile as a full copy, strip Singleton locks, and launch with --remote-debugging-port concurrently with the original Chrome.",
+    "tests": ["tests/rollout-rule-sync.test.cjs"],
+    "targetFile": "scripts/desktop-chrome-cdp/launch-clone.ps1"
+  }
+]

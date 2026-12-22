@@ -58,3 +58,30 @@ test('managed rollout rule block enforces Business-Process-First, Daily Sentry Z
   assert.match(rolloutSource, /Daily Sentry Zero/);
   assert.match(rolloutSource, /UI\/UX Polish, Cosmetics & Localization \(i18n\) ALWAYS LAST/);
 });
+
+test('managed rollout and guidance mandate the desktop Chrome CDP runbook with full-copy clone', () => {
+  const rolloutSource = fs.readFileSync(path.join(__dirname, '..', 'managed', 'rollout.cjs'), 'utf8');
+  assert.match(rolloutSource, /Desktop Chrome CDP \/ DOM injection \(mandatory runbook\)/);
+  assert.match(rolloutSource, /full-copy clone/);
+  assert.match(rolloutSource, /never a junction\/symlink to the live profile/);
+  assert.match(rolloutSource, /docs\/guides\/desktop-chrome-cdp\.md/);
+
+  const guidanceSource = fs.readFileSync(path.join(__dirname, '..', 'workflow-guidance.js'), 'utf8');
+  assert.match(guidanceSource, /Desktop Chrome CDP \/ DOM injection/);
+  assert.match(guidanceSource, /DESKTOP_CHROME_CDP_RULE/);
+  assert.match(guidanceSource, /full-copy clone/);
+});
+
+test('desktop Chrome CDP runbook and helpers exist and forbid shared-profile clones', () => {
+  const guide = fs.readFileSync(path.join(__dirname, '..', 'docs', 'guides', 'desktop-chrome-cdp.md'), 'utf8');
+  assert.match(guide, /full-copy/i);
+  assert.match(guide, /Runtime\.evaluate/);
+  assert.match(guide, /127\.0\.0\.1:9222/);
+
+  const launcher = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'desktop-chrome-cdp', 'launch-clone.ps1'), 'utf8');
+  assert.match(launcher, /remote-debugging-port/);
+  assert.doesNotMatch(launcher, /ItemType Junction/);
+
+  const injector = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'desktop-chrome-cdp', 'inject.mjs'), 'utf8');
+  assert.match(injector, /Runtime\.evaluate/);
+});
