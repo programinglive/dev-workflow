@@ -113,14 +113,14 @@ export function createZettlyClient(config,{fetchImpl=fetch,timeoutMs=20000,retri
   const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 /**
  * @zettly-code ZC-ZETTLY-CLIENT-002
- * @purpose Validate relative Zettly API paths (including /notes) and execute authenticated requests with bounded response size, typed errors, and idempotent GET retries.
- * @bug-fix BUG-ZETTLY-CLIENT-LIMIT-002
- * @root-cause Size and timeout failures were masked as Invalid Zettly response, so callers reported a generic unavailable state.
- * @fix Preserve ZETTLY_RESPONSE_TOO_LARGE / ZETTLY_TIMEOUT / ZETTLY_NETWORK, retry only GET on transport errors, and keep POST single-attempt with uncertain semantics.
+ * @purpose Validate relative Zettly API paths (including /notes and /todos/{id}/archive) and execute authenticated requests with bounded response size, typed errors, and idempotent GET retries.
+ * @bug-fix BUG-ZETTLY-CANCEL-ARCHIVE-001
+ * @root-cause The route allowlist rejected POST /todos/{id}/archive, preventing dev-workflow from archiving cancelled/replaced Todos.
+ * @fix Allow /todos/{id}/archive alongside /todos/{id}/queue-state while preserving rejection of unsupported sub-routes.
  * @tests tests/zettly-client.test.js
  */
   async function request(method,route,body) {
-    if(!/^\/(?:user|tags(?:\/[1-9]\d*)?|todos(?:\/\d+(?:\/queue-state)?)?|notes(?:\/[1-9]\d*)?|priority\/(?:main-work|plan(?:\/items(?:\/\d+)?)?|queue)|drawings(?:\/[1-9]\d*)?|focus(?:\/(?:current|[1-9]\d*(?:\/(?:complete|board))?))?|journal\/entries)(?:\?[^#]*)?$/.test(route)) throw new Error('Use a supported relative Zettly API path');
+    if(!/^\/(?:user|tags(?:\/[1-9]\d*)?|todos(?:\/\d+(?:\/(?:queue-state|archive))?)?|notes(?:\/[1-9]\d*)?|priority\/(?:main-work|plan(?:\/items(?:\/\d+)?)?|queue)|drawings(?:\/[1-9]\d*)?|focus(?:\/(?:current|[1-9]\d*(?:\/(?:complete|board))?))?|journal\/entries)(?:\?[^#]*)?$/.test(route)) throw new Error('Use a supported relative Zettly API path');
     const attempts=method==='GET'?Math.max(1,Number(retries)+1):1;
     for(let attempt=1;attempt<=attempts;attempt++){
       let response;

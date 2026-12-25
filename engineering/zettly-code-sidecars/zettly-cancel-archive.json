@@ -1,0 +1,32 @@
+[
+  {
+    "id": "DWF-CANCEL-ARCHIVE-S01",
+    "purpose": "Store sidecar bug-fix knowledge records for the cancel-archive fix where line attribution touches unchanged neighboring functions.",
+    "entity": "zettly-cancel-archive.json",
+    "bugFix": "BUG-ZETTLY-CANCEL-ARCHIVE-003",
+    "rootCause": "Comment lines added above handleReleaseClaim and formatForeignTaskRefusal shifted line ranges attributed to preceding unchanged helpers.",
+    "fix": "Record unchanged neighbor annotations in this sidecar without touching those helpers.",
+    "tests": ["tests/hardening-batch4.test.js", "tests/zettly-workflow.test.js", "tests/zettly-client.test.js"],
+    "targetFile": "engineering/zettly-code-sidecars/zettly-cancel-archive.json"
+  },
+  {
+    "id": "DWF-CANCEL-ARCHIVE-S02",
+    "purpose": "Capture the pre-start dirty file baseline for commit warnings without failing start_task.",
+    "entity": "captureDirtyAtStart",
+    "bugFix": "BUG-ZETTLY-CANCEL-ARCHIVE-003",
+    "rootCause": "Comment edits directly below captureDirtyAtStart triggered the line-range knowledge gate on this unchanged helper.",
+    "fix": "Keep captureDirtyAtStart unchanged; the cancel-archive fix lives in zettly-client.js, zettly-workflow.js, and handleStartTaskSerialized.",
+    "tests": ["tests/hardening-batch4.test.js"],
+    "targetFile": "tools/handler-modules/workflow-handlers.js"
+  },
+  {
+    "id": "DWF-CANCEL-ARCHIVE-S03",
+    "purpose": "Detect live foreign tasks on the target project before replacing state.",
+    "entity": "detectForeignTaskOnTarget",
+    "bugFix": "BUG-ZETTLY-CANCEL-ARCHIVE-003",
+    "rootCause": "Comment edits directly below detectForeignTaskOnTarget triggered the line-range knowledge gate on this unchanged helper.",
+    "fix": "Keep detectForeignTaskOnTarget unchanged; REPLACED_WORKING_PHASES was expanded in handleStartTaskSerialized.",
+    "tests": ["tests/hardening-batch4.test.js"],
+    "targetFile": "tools/handler-modules/workflow-handlers.js"
+  }
+]

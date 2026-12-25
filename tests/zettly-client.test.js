@@ -125,6 +125,14 @@ test('an unverified legacy journal credential is not selected for owner task cre
  }finally{await rm(dir,{recursive:true,force:true});}
 });
 
+test('todo archive route is allowed while unsupported todo sub-routes stay rejected',async()=>{
+ const routes=[];
+ const client=createZettlyClient({base:'https://zettly.example',token:'test-only-auth-value'},{fetchImpl:async(url)=>{routes.push(url);return new Response('{"success":true,"data":{}}',{status:200});}});
+ await client.request('POST','/todos/42/archive',{reason:'Cancelled by dev-workflow'});
+ assert.deepEqual(routes,['https://zettly.example/api/v1/todos/42/archive']);
+ await assert.rejects(client.request('POST','/todos/42/restore',{}),/supported/);
+});
+
 test('protected owner credentials stay paired with their CLI host instead of a legacy service host',async()=>{
  const dir=await mkdtemp(path.join(os.tmpdir(),'zettly-origin-test-'));
  try{

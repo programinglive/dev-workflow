@@ -214,10 +214,10 @@ function mergeBlock(description,state,block) {
 }
 /**
  * @zettly-code DWF-CALENDAR-002
- * @purpose Synchronize a workflow task to Zettly while keeping every new Todo on the calendar and preserving explicit due dates.
- * @bug-fix BUG-ZETTLY-SYNC-LOOKUP-001
- * @root-cause syncState looked up the workflow marker through GET /todos, which exceeded the response budget once the account reached 1767 Todos.
- * @fix Use findWorkflowTodo filtered pending/completed queries instead of downloading the whole Todo collection.
+ * @purpose Synchronize a workflow task to Zettly, keeping active Todos on the calendar and archiving cancelled Todos without marking them completed.
+ * @bug-fix BUG-ZETTLY-CANCEL-ARCHIVE-002
+ * @root-cause status=cancelled never set is_completed or archived, so dropped and replaced Todos stayed open in Priority Queue and blocked focus closure.
+ * @fix Archive uncompleted, unarchived Todos via POST /todos/{id}/archive with a bounded reason on status=cancelled, tolerating 404/405 for older servers.
  * @tests tests/zettly-workflow.test.js
  */
 async function syncState(workflowState,state,status,args,options) {
@@ -267,6 +267,12 @@ async function syncState(workflowState,state,status,args,options) {
     const needsDueDate=!isTerminal&&!existingDueDate;
     const body={description,...(shouldComplete?{is_completed:true}:{}),...(needsDueDate?{due_date:jakartaDate()}:{})};
     if(todo.description!==description||(shouldComplete&&!todo.is_completed)||needsDueDate)await client.request('PATCH',`/todos/${todo.id}`,body);
+    if(status==='cancelled'&&!todo.is_completed&&!todo.archived){
+      const rawReason=typeof args?.reason==='string'&&args.reason.trim()?String(sanitize(args.reason)).trim():'';
+      const archiveReason=(rawReason||'Cancelled by dev-workflow').slice(0,1000);
+      try{await client.request('POST',`/todos/${todo.id}/archive`,{reason:archiveReason});}
+      catch(error){if(error?.status!==404&&error?.status!==405)throw error;}
+    }
     state.zettly.dueDateChecked=true;
     if(!isTerminal&&state.focus?.id&&!state.zettly.priorityPromoted&&options.env?.NODE_TEST_CONTEXT===undefined&&!options.client){
       state.zettly.priorityPromoted=true;

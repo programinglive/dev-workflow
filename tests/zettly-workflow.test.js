@@ -265,3 +265,55 @@ test('refreshing a terminal queue preserves remote identity and uncertain journa
  await closeZettlyTask(state,'completed',{}, {env,client});
  assert.equal(client.tasks.size,1);assert.equal(journalPosts,1);assert.equal(state.state.zettlyOutbox[0].journalAttempted,true);
 });
+
+test('cancelling an open Todo archives it with a reason without marking it completed',async()=>{
+ const state=workflow(),client=api();assignWorkflowIdentity(state.state,null,{});
+ await syncZettlyTask(state,{env,client});
+ const original=client.request.bind(client);
+ client.request=async(method,route,body)=>{
+  if(method==='POST'&&route==='/todos/1/archive'){
+   client.calls.push({method,route,body});
+   const task=client.tasks.get(1);task.archived=true;task.archived_reason=body?.reason||'';
+   return {message:'Todo archived',todo:structuredClone(task)};
+  }
+  return original(method,route,body);
+ };
+ const result=await closeZettlyTask(state,'cancelled',{reason:'Replaced by a newer task'},{env,client});
+ assert.equal(result.ok,true);
+ const task=client.tasks.get(1);
+ assert.equal(task.is_completed,false,'cancelled Todos must not be marked completed');
+ assert.equal(task.archived,true,'cancelled Todos must be archived so they leave open queues');
+ const archiveCall=client.calls.find(call=>call.method==='POST'&&call.route==='/todos/1/archive');
+ assert.ok(archiveCall,'expected POST /todos/1/archive call');
+ assert.equal(archiveCall.body.reason,'Replaced by a newer task');
+});
+
+test('cancelling an already archived or completed Todo skips the archive call',async()=>{
+ for(const preset of [{archived:true,is_completed:false},{archived:false,is_completed:true}]){
+  const state=workflow(),client=api();assignWorkflowIdentity(state.state,null,{});
+  await syncZettlyTask(state,{env,client});
+  Object.assign(client.tasks.get(1),preset);
+  client.calls.length=0;
+  const result=await closeZettlyTask(state,'cancelled',{reason:'Already closed'},{env,client});
+  assert.equal(result.ok,true);
+  assert.equal(client.calls.some(call=>call.route==='/todos/1/archive'),false);
+ }
+});
+
+test('cancelling gracefully tolerates legacy servers that return 404 or 405 for archive',async()=>{
+ for(const status of [404,405]){
+  const state=workflow(),client=api();assignWorkflowIdentity(state.state,null,{});
+  await syncZettlyTask(state,{env,client});
+  const original=client.request.bind(client);
+  client.request=async(method,route,body)=>{
+   if(method==='POST'&&route==='/todos/1/archive'){
+    throw Object.assign(new Error(`Zettly HTTP ${status}`),{status});
+   }
+   return original(method,route,body);
+  };
+  const result=await closeZettlyTask(state,'cancelled',{reason:'Legacy server'},{env,client});
+  assert.equal(result.ok,true);
+  assert.equal(client.tasks.get(1).is_completed,false);
+  assert.match(client.tasks.get(1).description,/Status: cancelled/);
+ }
+});
