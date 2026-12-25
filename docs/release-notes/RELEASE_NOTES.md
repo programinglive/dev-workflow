@@ -15,6 +15,7 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 4.3.5 | 2026-12-25 | **cdp:** document desktop Chrome CDP DOM injection for fleet sessions (f10e4ab) |
 | 4.3.4 | 2026-12-20 | **managed:** avoid auth header example in README (34bf7c7) |
 | 4.3.3 | 2026-12-19 | **managed:** keep pending fleet restart list outside the working tree (cf72c4b) |
 | 4.3.2 | 2026-12-19 | **managed:** force-restart every fleet device after any DevWorkflow fix (d843d5c) |
@@ -124,6 +125,21 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 
 
+
+
+## 4.3.5
+
+Released on **2026-12-25**.
+
+- **cdp:** document desktop Chrome CDP DOM injection for fleet sessions (f10e4ab)
+- **zettly:** archive cancelled todos and cover documentation phase (0704ba2)
+- **managed:** avoid auth header example in README (34bf7c7)
+- **managed:** isolate pending restart path from platform roots (5a6f4ed)
+- **claims:** use structured identity only for session claims (35e3a2b)
+- **doctor:** allow slow cached bootstrap resolution to succeed (ba32af3)
+- **managed:** keep pending fleet restart list outside the working tree (cf72c4b)
+- **managed:** force-restart every fleet device after any DevWorkflow fix (d843d5c)
+- **zettly:** use filtered Todo lookup for sync on large accounts (afbbe8c)
 
 ## 4.3.4
 

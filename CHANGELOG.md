@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [4.3.5](https://github.com/programinglive/dev-workflow/compare/v4.3.4...v4.3.5) (2026-12-25)
+
+
+### 📝 Documentation
+
+* **cdp:** document desktop Chrome CDP DOM injection for fleet sessions ([f10e4ab](https://github.com/programinglive/dev-workflow/commit/f10e4abe143f1329fab31315ad1efb6fb3afa264))
+
+
+### 🐛 Bug Fixes
+
+* **zettly:** archive cancelled todos and cover documentation phase ([0704ba2](https://github.com/programinglive/dev-workflow/commit/0704ba20dc5bb62c13f3c2883d387a7571c267c9))
+
 ### [4.3.4](https://github.com/programinglive/dev-workflow/compare/v4.3.3...v4.3.4) (2026-12-20)
 
 
