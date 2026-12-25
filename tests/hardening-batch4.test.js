@@ -221,6 +221,63 @@ test("start_task cancels the replaced task's Zettly todo instead of orphaning it
     assert.ok(cancelPatch, "the replaced todo received its cancellation PATCH");
     const outcome = after.find((c) => c.method === "POST" && c.url === "/journal/entries");
     assert.ok(outcome, "the cancellation recorded an outcome journal entry");
+    const archive = after.find((c) => c.method === "POST" && c.url === `/todos/${todoId1}/archive`);
+    assert.ok(archive, "the replaced todo was archived so it leaves open queues");
+    assert.ok(String(archive.body?.reason || "").length >= 5, "archive sends a non-empty reason");
+  } finally {
+    if (prevSync === undefined) delete process.env.DEVWF_ZETTLY_SYNC;
+    else process.env.DEVWF_ZETTLY_SYNC = prevSync;
+  }
+});
+
+test("start_task also cancels and archives a replaced task in documentation phase", async () => {
+  const textOf = (response) =>
+    typeof response === "string" ? response : response?.content?.[0]?.text || JSON.stringify(response);
+
+  const repo = makeTempGitRepo();
+  const ws = new WorkflowState(path.join(repo, ".dev-workflow", "state.json"));
+  ws.requireKernelMutex = false;
+  await ws.load({ skipWrites: true });
+
+  const client = recordingZettlyClient();
+  const prevSync = process.env.DEVWF_ZETTLY_SYNC;
+  process.env.DEVWF_ZETTLY_SYNC = "1";
+  try {
+    const firstArgs = {
+      description: "First task paused in documentation",
+      type: "bugfix",
+      projectDir: repo,
+      definitionOfDone: ["Done"],
+      plan: ["Step 1"],
+      mermaidFlow: "flowchart TD\nA-->B",
+      governanceMode: "enforce",
+    };
+    const first = await handleStartTask(firstArgs, ws, null, { client });
+    assert.match(textOf(first), /Task Started/i, textOf(first).slice(0, 250));
+    ws.state.currentPhase = "documentation";
+    ws.state.zettly = {
+      ...(ws.state.zettly || {}),
+      todoId: 2147,
+      createAttempted: false,
+      pending: false,
+      lastError: "",
+      lastPayloadHash: "",
+    };
+
+    const mark = client.calls.length;
+    const second = await handleStartTask(
+      { ...firstArgs, description: "Next unrelated task" },
+      ws,
+      null,
+      { client },
+    );
+    assert.match(textOf(second), /Task Started/i, textOf(second).slice(0, 250));
+
+    const after = client.calls.slice(mark);
+    const cancelPatch = after.find((c) => c.method === "PATCH" && c.url === "/todos/2147");
+    assert.ok(cancelPatch, "documentation-phase todo received its cancellation PATCH");
+    const archive = after.find((c) => c.method === "POST" && c.url === "/todos/2147/archive");
+    assert.ok(archive, "documentation-phase todo was archived on replacement");
   } finally {
     if (prevSync === undefined) delete process.env.DEVWF_ZETTLY_SYNC;
     else process.env.DEVWF_ZETTLY_SYNC = prevSync;

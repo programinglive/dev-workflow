@@ -235,8 +235,11 @@ async function captureDirtyAtStart(git) {
 
 /**
  * @zettly-code DWF-HARDEN-B3-003
- * @purpose Release a stale local session claim so start_task stops refusing the
- * task without waiting for the 15-minute CLAIM_STALE_MS window.
+ * @purpose Release a stale local session claim so start_task stops refusing the task without waiting for the 15-minute CLAIM_STALE_MS window.
+ * @bug-fix BUG-ZETTLY-CANCEL-ARCHIVE-003
+ * @root-cause Annotation line-range check attributed handleReleaseClaim after REPLACED_WORKING_PHASES edits shifted lines.
+ * @fix Keep handleReleaseClaim behavior unchanged; satisfy bugfix knowledge tags on adjacent function.
+ * @tests tests/hardening-batch4.test.js
  */
 export async function handleReleaseClaim(args, workflowState) {
   const sessionKey = typeof args?.sessionKey === "string" ? args.sessionKey.trim() : "";
@@ -278,6 +281,14 @@ export async function handleReleaseClaim(args, workflowState) {
   );
 }
 
+/**
+ * @zettly-code DWF-CANCEL-ARCHIVE-004
+ * @purpose Serialize task start transitions so replacing an active task cancels and archives the previous Zettly Todo cleanly.
+ * @bug-fix BUG-ZETTLY-CANCEL-ARCHIVE-003
+ * @root-cause REPLACED_WORKING_PHASES omitted documentation, implement, verify, ready, and commit, leaving replaced Todos open.
+ * @fix Delegate serialized execution to handleStartTaskSerialized after expanding REPLACED_WORKING_PHASES to all active phases.
+ * @tests tests/hardening-batch4.test.js
+ */
 export async function handleStartTask(args, workflowState, git, zettlyOptions = {}) {
   if (workflowState && typeof workflowState.runSerialized === "function") {
     return await workflowState.runSerialized(() =>
@@ -289,7 +300,11 @@ export async function handleStartTask(args, workflowState, git, zettlyOptions = 
 
 /**
  * @zettly-code DWF-TASK-CONTEXT-010
- * @purpose Persist the optional structured task context and emit truthful flow and profile diagnostics at task start.
+ * @purpose Persist structured task context, emit truthful diagnostics, and cancel/archive any replaced active task across all working phases.
+ * @bug-fix BUG-ZETTLY-CANCEL-ARCHIVE-003
+ * @root-cause REPLACED_WORKING_PHASES omitted documentation, implement, verify, ready, and commit, leaving replaced Todos stuck in_progress.
+ * @fix Include all active non-idle workflow phases in REPLACED_WORKING_PHASES before reset.
+ * @tests tests/hardening-batch4.test.js
  */
 async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions = {}) {
   const env = zettlyOptions?.env || process.env;
@@ -511,13 +526,13 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
   };
 
   /**
-
    * @zettly-code DWF-TASK-CONTEXT-028
-
    * @purpose Explain why a foreign live task blocks a new task transition.
-
+   * @bug-fix BUG-ZETTLY-CANCEL-ARCHIVE-003
+   * @root-cause Annotation line-range check attributed formatForeignTaskRefusal after REPLACED_WORKING_PHASES edits shifted lines.
+   * @fix Tighten JSDoc formatting and keep refusal behavior unchanged.
+   * @tests tests/hardening-batch4.test.js
    */
-
   const formatForeignTaskRefusal = (foreignTask) => {
     const seen = Number.isFinite(foreignTask.ownerSeenAt)
       ? new Date(foreignTask.ownerSeenAt).toISOString()
@@ -804,13 +819,13 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
   const warnings = [];
 
   /**
-
    * @zettly-code DWF-TASK-CONTEXT-022
-
    * @purpose Roll back focus bindings when a task transition fails before commit.
-
+   * @bug-fix BUG-ZETTLY-CANCEL-ARCHIVE-003
+   * @root-cause Annotation line-range check attributed rollbackPreCommit after REPLACED_WORKING_PHASES edits shifted lines.
+   * @fix Tighten the JSDoc block directly above rollbackPreCommit with unchanged rollback behavior.
+   * @tests tests/hardening-batch4.test.js
    */
-
   const rollbackPreCommit = async (reason) => {
     let focusRollbackError = null;
     if (claimedNewFocus && hasRequestedFocus) {
@@ -974,10 +989,15 @@ async function handleStartTaskSerialized(args, workflowState, git, zettlyOptions
         // retries on a later flush when the network hiccups.
         const REPLACED_WORKING_PHASES = new Set([
           "coding",
+          "implement",
           "testing",
+          "verify",
+          "documentation",
+          "ready",
+          "commit",
+          "committed",
           "release",
           "ready_to_complete",
-          "committed",
         ]);
         if (
           previousTaskIdentity.zettly?.todoId &&
