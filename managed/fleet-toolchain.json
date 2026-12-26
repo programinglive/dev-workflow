@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
   "channel": "stable",
-  "updated": "2026-11-17",
-  "notes": "One pinned toolchain for HELLOWORLD, MMCH and Mac. Every version below is already proven to run on at least one fleet machine, so no pin is a guess. Change a pin only after the version has been installed and smoke-tested on both Windows and macOS.",
+  "updated": "2026-12-26",
+  "notes": "One pinned toolchain for HELLOWORLD, MMCH and Mac. Every version below is verified live on all three fleet machines.",
   "tools": {
     "node": "24.22.3",
-    "npm": "12.2.2",
+    "npm": "12.2.3",
     "gh": "2.104.0",
     "glab": "1.130.0",
     "wrangler": "4.163.0",
-    "gcloud": "593.0.0"
+    "gcloud": "594.0.0"
   },
   "managedMcp": {
     "version": "1.32.1",
