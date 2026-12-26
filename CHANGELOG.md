@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [4.3.8](https://github.com/programinglive/dev-workflow/compare/v4.3.7...v4.3.8) (2026-12-26)
+
+
+### 🧹 Chores
+
+* **fleet:** align pinned npm 12.2.3 and gcloud 594.0.0 ([d104045](https://github.com/programinglive/dev-workflow/commit/d104045a9106f22bb29ef2fef5a9c2c9908a6148))
+
+
+### 🐛 Bug Fixes
+
+* **zettly:** complete Todo on forced closure too ([4e25987](https://github.com/programinglive/dev-workflow/commit/4e259874047ca51465ba5df195747ad77e4988b2))
+
+
+### ✅ Tests
+
+* **zettly:** forced closure completes its Todo ([cf0f826](https://github.com/programinglive/dev-workflow/commit/cf0f826dfd7d65002b99544b62991b59a28c47be))
+
 ### [4.3.7](https://github.com/programinglive/dev-workflow/compare/v4.3.6...v4.3.7) (2026-12-26)
 
 
