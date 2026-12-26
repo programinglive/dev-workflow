@@ -71,14 +71,17 @@ test('handlers create and persist one Todo, synchronize progress, and complete o
  });
 });
 
-test('rejected starts have no remote side effects and forced closure retains an unfinished Todo',async()=>{
+test('rejected starts have no remote side effects and forced closure completes its Todo (owner 2026-12-26)',async()=>{
  await withWorkflowState(async state=>{
   const client=mockApi(),ctx=context(state,client);
   await handleToolCall({...ctx,request:createRequest('start_task',{...startArgs,definitionOfDone:[]})});
   assert.equal(client.tasks.size,0);
   await handleToolCall({...ctx,request:createRequest('start_task',startArgs)});
   await handleToolCall({...ctx,request:createRequest('force_complete_task',{reason:'Owner stopped work before verification'})});
-  assert.equal(client.tasks.get(1).is_completed,false);assert.match(client.tasks.get(1).description,/closed_with_exceptions/);assert.equal(client.journals.length,1);
+  // Force-complete is a deliberate human close: its Todo must settle as
+  // completed instead of stranding as overdue in the Priority Queue
+  // (DEVWF-TODO-STUCK-OPEN-001). The journal still records the exception.
+  assert.equal(client.tasks.get(1).is_completed,true);assert.match(client.tasks.get(1).description,/closed_with_exceptions/);assert.equal(client.journals.length,1);
  });
 });
 
