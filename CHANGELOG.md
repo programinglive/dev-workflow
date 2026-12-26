@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [4.3.6](https://github.com/programinglive/dev-workflow/compare/v4.3.5...v4.3.6) (2026-12-26)
+
+
+### 🐛 Bug Fixes
+
+* **focus:** complete_focus no longer gated by Zettly Todos ([6356569](https://github.com/programinglive/dev-workflow/commit/63565698101de0b76a080a3e91690791088e23b7))
+
 ### [4.3.5](https://github.com/programinglive/dev-workflow/compare/v4.3.4...v4.3.5) (2026-12-25)
 
 
