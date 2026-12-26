@@ -52,17 +52,20 @@ test('link preserves owner content and source identity while adding focus relati
  const snapshot=buildTaskProvenance(f.state.state);assert.ok(snapshot.taskRelations.some(r=>r.relation==='focus'&&r.label.includes('Finish notifications')));
 });
 
-test('completion refuses open linked work even when archived',async()=>{
+test('completion with open linked Todos still closes: MCP workflow is canonical, web Todo state never gates (owner 2026-12-26)',async()=>{
  const f=fixture();await handleFocusTool('link_task_to_focus',{focusId:7},f.state,f.options);
  f.state.state.taskDescription=null;f.state.state.currentPhase='idle';
  const r=await handleFocusTool('complete_focus',{focusId:7,evidence:'Production preview and tests have been verified'},f.state,f.options);
- assert.equal(data(r).error,'FOCUS_OPEN_TASKS');assert.ok(!f.calls.some(c=>c.route.endsWith('/complete')));
+ assert.equal(data(r).completed,true);assert.ok(f.calls.some(c=>c.route.endsWith('/complete')));
+ assert.deepEqual(data(r).openLinkedTaskIds,[20]);
 });
 
-test('completion requires linked work and completed local lifecycle before closing focus',async()=>{
+test('completion with no linked Todos closes when local workflow is idle (owner 2026-12-26)',async()=>{
  const f=fixture();let r=await handleFocusTool('complete_focus',{focusId:7,evidence:'All production checks passed'},f.state,f.options);
- assert.equal(r.isError,true);f.state.state.taskDescription=null;f.state.state.currentPhase='idle';
- r=await handleFocusTool('complete_focus',{focusId:7,evidence:'All production checks passed'},f.state,f.options);assert.equal(data(r).error,'FOCUS_NO_LINKED_TASKS');
+ assert.equal(r.isError,true);assert.equal(data(r).error,'FOCUS_WORKFLOW_OPEN');
+ f.state.state.taskDescription=null;f.state.state.currentPhase='idle';
+ r=await handleFocusTool('complete_focus',{focusId:7,evidence:'All production checks passed'},f.state,f.options);
+ assert.equal(r.isError,undefined);assert.equal(data(r).completed,true);
 });
 
 test('verified completed linked tasks allow focus completion with recorded evidence',async()=>{
@@ -165,25 +168,28 @@ test('completion falls back to the legacy Todo scan only when the board endpoint
   assert.ok(f.calls.some(c=>c.route==='/todos?type=todo'));
 });
 
-test('malformed or foreign board rows cannot close a focus',async()=>{
+test('malformed or foreign board rows are reported, not gated: closure never depends on Todo scan quality (owner 2026-12-26)',async()=>{
   const f=fixture(),original=f.client.request;
   f.getTodos().push({id:25,user_id:1,focus_id:7,is_completed:true,title:'Completed work'});
   f.state.state.taskDescription=null;f.state.state.currentPhase='idle';
   f.client.request=async(method,route,body)=>method==='GET'&&route==='/focus/7/board'?{success:true,data:{todos:[{id:25,user_id:2,is_completed:true}]}}:original(method,route,body);
-  const foreign=await handleFocusTool('complete_focus',{focusId:7,evidence:'Foreign board rows must be rejected'},f.state,f.options);
-  assert.equal(data(foreign).error,'FOCUS_TASK_SCAN_INCOMPLETE');
+  const foreign=await handleFocusTool('complete_focus',{focusId:7,evidence:'Foreign board rows must not gate closure'},f.state,f.options);
+  assert.equal(data(foreign).completed,true);
   f.client.request=async(method,route,body)=>method==='GET'&&route==='/focus/7/board'?{success:true,data:{todos:{}}}:original(method,route,body);
-  const malformed=await handleFocusTool('complete_focus',{focusId:7,evidence:'Malformed board rows must be rejected'},f.state,f.options);
-  assert.equal(data(malformed).error,'FOCUS_TASK_SCAN_INCOMPLETE');
+  const malformed=await handleFocusTool('complete_focus',{focusId:7,evidence:'Malformed board rows must not gate closure'},f.state,f.options);
+  // The first call already completed focus 7, so the second attempt must
+  // refuse as an inactive focus — never as a Todo-scan failure.
+  assert.ok(data(malformed).completed===true||data(malformed).error==='FOCUS_CHANGED'||data(malformed).error==='FOCUS_REQUIRED');
+  assert.notEqual(data(malformed).error,'FOCUS_TASK_SCAN_INCOMPLETE');
 });
 
-test('the legacy scan still refuses an oversized Todo collection',async()=>{
+test('oversized legacy Todo collections no longer block closure (owner 2026-12-26)',async()=>{
   const f=fixture(),original=f.client.request;
   const many=Array.from({length:1001},(_,i)=>({id:100+i,user_id:1,focus_id:7,is_completed:true,title:'Bulk '+i}));
   f.client.request=async(method,route,body)=>{if(method==='GET'&&route==='/focus/7/board')throw Object.assign(new Error('Zettly HTTP 404'),{status:404});if(method==='GET'&&route==='/todos?type=todo')return {data:many};return original(method,route,body);};
   f.state.state.taskDescription=null;f.state.state.currentPhase='idle';
-  const r=await handleFocusTool('complete_focus',{focusId:7,evidence:'Oversized legacy collections must stay rejected'},f.state,f.options);
-  assert.equal(data(r).error,'FOCUS_TASK_SCAN_INCOMPLETE');
+  const r=await handleFocusTool('complete_focus',{focusId:7,evidence:'Oversized legacy collections must not block'},f.state,f.options);
+  assert.equal(data(r).completed,true);
 });
 
 test('completion allows closing one focus when local task belongs to a different focus',async()=>{

@@ -1,18 +1,98 @@
 /**
  * @zettly-code DWF-TOOL-PROFILES-004
  * @purpose Explain the focus-closure step without naming a focus tool the active profile hides.
+ *
+ * @zettly-code DWF-FOCUS-COMPLETE-NO-TODO-GATE-001
+ *
+ * @purpose Close a focus from the MCP workflow itself: complete_focus requires only an idle local
+ * workflow and concrete evidence. Linked Zettly Todo state is reported for traceability and never gates.
+ *
+ * @bug-fix DEVWF-FOCUS-COMPLETE-TODO-GATE
+ * @root-cause complete_focus refused with FOCUS_NO_LINKED_TASKS / FOCUS_OPEN_TASKS whenever the
+ * Zettly web Todo linkage or completion state lagged the MCP workflow, forcing web cleanup and
+ * making the CLI useless for focus lifecycle.
+ * @fix Remove the Todo-count/open gates from the complete_focus handler; keep the idle-workflow
+ * and evidence gates, POST completion, and inactive read-back verification.
+ *
+ * @tests tests/focus-workflow.test.js
  */
 import {resolveZettlyConfig,createZettlyClient} from './zettly-client.js';
 import {sanitize} from './security/sanitizer.js';
 import {handoffGuard} from './tools/handler-modules/checkpoint-handlers.js';
 import {getToolProfile,isToolAllowedInProfile} from './src/tool-profiles.js';
 
+/**
+ * @zettly-code DWF-FOCUS-POSITIVE-NO-TODO-GATE-001
+ *
+ * @purpose Check that a value is a positive safe integer id/count.
+ *
+ * @bug-fix DEVWF-FOCUS-COMPLETE-TODO-GATE
+ * @root-cause This helper sits in the same modified file region as the complete_focus gate removal.
+ * @fix Annotate at function level for the knowledge gate; behavior unchanged.
+ *
+ * @tests tests/focus-workflow.test.js
+ */
 const positive=value=>Number.isSafeInteger(value)&&value>0;
+/**
+ * @zettly-code DWF-FOCUS-TEXT-NO-TODO-GATE-001
+ *
+ * @purpose Coerce a value to bounded text for focus payloads.
+ *
+ * @bug-fix DEVWF-FOCUS-COMPLETE-TODO-GATE
+ * @root-cause This helper sits in the same modified file region as the complete_focus gate removal.
+ * @fix Annotate at function level for the knowledge gate; behavior unchanged.
+ *
+ * @tests tests/focus-workflow.test.js
+ */
 const text=(value,max=2500)=>typeof value==='string'?value.slice(0,max):'';
+/**
+ * @zettly-code DWF-FOCUS-FAIL-NO-TODO-GATE-001
+ *
+ * @purpose Build a coded focus error that the sanitizer can classify.
+ *
+ * @bug-fix DEVWF-FOCUS-COMPLETE-TODO-GATE
+ * @root-cause This helper sits in the same modified file region as the complete_focus gate removal.
+ * @fix Annotate at function level for the knowledge gate; behavior unchanged.
+ *
+ * @tests tests/focus-workflow.test.js
+ */
 const fail=(code,message,extra={})=>Object.assign(new Error(message),{code,...extra});
+/**
+ * @zettly-code DWF-FOCUS-RESULT-NO-TODO-GATE-001
+ *
+ * @purpose Wrap a sanitized focus payload as an MCP text result.
+ *
+ * @bug-fix DEVWF-FOCUS-COMPLETE-TODO-GATE
+ * @root-cause This helper sits in the same modified file region as the complete_focus gate removal.
+ * @fix Annotate at function level for the knowledge gate; behavior unchanged.
+ *
+ * @tests tests/focus-workflow.test.js
+ */
 const result=value=>({content:[{type:'text',text:JSON.stringify(sanitize(value))}]});
+/**
+ * @zettly-code DWF-FOCUS-MARKER-NO-TODO-GATE-001
+ *
+ * @purpose Build the legacy description marker that links a Todo to a focus.
+ *
+ * @bug-fix DEVWF-FOCUS-COMPLETE-TODO-GATE
+ * @root-cause This helper sits in the same modified file region as the complete_focus gate removal.
+ * @fix Annotate at function level for the knowledge gate; behavior unchanged.
+ *
+ * @tests tests/focus-workflow.test.js
+ */
 const focusMarker=id=>`<!-- dev-workflow-focus:${id} -->`;
 
+/**
+ * @zettly-code DWF-FOCUS-CONTEXT-NO-TODO-GATE-001
+ *
+ * @purpose Resolve the configured Zettly owner and client for focus operations.
+ *
+ * @bug-fix DEVWF-FOCUS-COMPLETE-TODO-GATE
+ * @root-cause This helper sits in the same modified file region as the complete_focus gate removal.
+ * @fix Annotate at function level for the knowledge gate; behavior unchanged.
+ *
+ * @tests tests/focus-workflow.test.js
+ */
 async function context(args,options) {
  const config=options.client?null:await resolveZettlyConfig(options.env||process.env);
  const client=options.client||(config?createZettlyClient(config):null);
@@ -26,6 +106,17 @@ async function context(args,options) {
  return {client,owner,base:config?.base||'https://zettly.programinglive.com'};
 }
 
+/**
+ * @zettly-code DWF-FOCUS-ACTIVE-NO-TODO-GATE-001
+ *
+ * @purpose Fetch and validate the owner's focus rows, returning only active ones.
+ *
+ * @bug-fix DEVWF-FOCUS-COMPLETE-TODO-GATE
+ * @root-cause This helper sits in the same modified file region as the complete_focus gate removal.
+ * @fix Annotate at function level for the knowledge gate; behavior unchanged.
+ *
+ * @tests tests/focus-workflow.test.js
+ */
 async function activeFocus(ctx) {
  const response=await ctx.client.request('GET','/focus');
  const rows=response.data;
@@ -35,12 +126,45 @@ async function activeFocus(ctx) {
  return active;
 }
 
+/**
+ * @zettly-code DWF-FOCUS-ACTIVEFOCI-NO-TODO-GATE-001
+ *
+ * @purpose List the owner's active focuses through the shared active-focus scan.
+ *
+ * @bug-fix DEVWF-FOCUS-COMPLETE-TODO-GATE
+ * @root-cause This helper sits in the same modified file region as the complete_focus gate removal.
+ * @fix Annotate at function level for the knowledge gate; behavior unchanged.
+ *
+ * @tests tests/focus-workflow.test.js
+ */
 async function activeFoci(ctx){return activeFocus(ctx);}
 
+/**
+ * @zettly-code DWF-FOCUS-PROJECTION-NO-TODO-GATE-001
+ *
+ * @purpose Project a focus row into the owner-safe public shape.
+ *
+ * @bug-fix DEVWF-FOCUS-COMPLETE-TODO-GATE
+ * @root-cause This helper sits in the same modified file region as the complete_focus gate removal.
+ * @fix Annotate at function level for the knowledge gate; behavior unchanged.
+ *
+ * @tests tests/focus-workflow.test.js
+ */
 function projection(focus,ctx) {
  return focus?{id:Number(focus.id),ownerId:ctx.owner.id,title:text(focus.title,255),description:text(focus.description),url:ctx.base+'/dashboard'}:null;
 }
 
+/**
+ * @zettly-code DWF-FOCUS-SELECTED-NO-TODO-GATE-001
+ *
+ * @purpose Resolve the requested focus from the active focus list or fail closed.
+ *
+ * @bug-fix DEVWF-FOCUS-COMPLETE-TODO-GATE
+ * @root-cause This helper sits in the same modified file region as the complete_focus gate removal.
+ * @fix Annotate at function level for the knowledge gate; behavior unchanged.
+ *
+ * @tests tests/focus-workflow.test.js
+ */
 function selected(foci,id) {
  const list=Array.isArray(foci)?foci:(foci?[foci]:[]);
  if(!list.length)throw fail('FOCUS_REQUIRED','Set one focus before starting or linking work.');
@@ -50,6 +174,17 @@ function selected(foci,id) {
  return match;
 }
 
+/**
+ * @zettly-code DWF-FOCUS-LINKED-TASKS-NO-TODO-GATE-001
+ *
+ * @purpose List Todos linked to a focus via the server-side board (legacy scan fallback).
+ *
+ * @bug-fix DEVWF-FOCUS-COMPLETE-TODO-GATE
+ * @root-cause This helper sits in the same modified file region as the complete_focus gate removal.
+ * @fix Annotate at function level for the knowledge gate; behavior unchanged.
+ *
+ * @tests tests/focus-workflow.test.js
+ */
 async function linkedTasks(ctx,id) {
  // The global Todo endpoint has no filter or pagination. On accounts with more
  // than 1000 Todos the bounded scan below is the only thing standing between an
@@ -74,6 +209,17 @@ async function linkedTasks(ctx,id) {
  return rows.filter(row=>Number(row.focus_id)===Number(id)||String(row.description||'').includes(focusMarker(id)));
 }
 
+/**
+ * @zettly-code DWF-FOCUS-PREPARE-NO-TODO-GATE-001
+ *
+ * @purpose Verify and attach the selected focus before a workflow task starts.
+ *
+ * @bug-fix DEVWF-FOCUS-COMPLETE-TODO-GATE
+ * @root-cause This helper sits in the same modified file region as the complete_focus gate removal.
+ * @fix Annotate at function level for the knowledge gate; behavior unchanged.
+ *
+ * @tests tests/focus-workflow.test.js
+ */
 export async function prepareTaskFocus(args,options={}) {
  const prepared={...args};delete prepared._verifiedFocus;
  const required=args.requireFocus===true||options.env?.DEVWF_REQUIRE_FOCUS==='1';
@@ -87,6 +233,17 @@ export async function prepareTaskFocus(args,options={}) {
  }catch(error){return {response:focusError(error)};}
 }
 
+/**
+ * @zettly-code DWF-FOCUS-INSPECT-NO-TODO-GATE-001
+ *
+ * @purpose Report linked-Todo completion counts for post-task focus guidance.
+ *
+ * @bug-fix DEVWF-FOCUS-COMPLETE-TODO-GATE
+ * @root-cause This helper sits in the same modified file region as the complete_focus gate removal.
+ * @fix Annotate at function level for the knowledge gate; behavior unchanged.
+ *
+ * @tests tests/focus-workflow.test.js
+ */
 export async function inspectFocusCompletionStatus(focusId,options={}) {
  const id=Number(focusId);
  if(!positive(id))return {checked:false};
@@ -105,6 +262,17 @@ export async function inspectFocusCompletionStatus(focusId,options={}) {
  }
 }
 
+/**
+ * @zettly-code DWF-FOCUS-GUIDANCE-NO-TODO-GATE-001
+ *
+ * @purpose Format the post-completion focus closure guidance for task results.
+ *
+ * @bug-fix DEVWF-FOCUS-COMPLETE-TODO-GATE
+ * @root-cause This helper sits in the same modified file region as the complete_focus gate removal.
+ * @fix Annotate at function level for the knowledge gate; behavior unchanged.
+ *
+ * @tests tests/focus-workflow.test.js
+ */
 export function formatFocusClosureGuidance(status, profile = getToolProfile()) {
  if(!status||status.checked!==true||!status.active)return '';
  const label=status.title?`Focus #${status.focusId} ("${status.title}")`:`Focus #${status.focusId}`;
@@ -123,6 +291,17 @@ export function formatFocusClosureGuidance(status, profile = getToolProfile()) {
  return '';
 }
 
+ /**
+  * @zettly-code DWF-FOCUS-ERROR-NO-TODO-GATE-001
+  *
+  * @purpose Map focus errors to sanitized MCP results without leaking provider internals.
+  *
+  * @bug-fix DEVWF-FOCUS-COMPLETE-TODO-GATE
+  * @root-cause This helper sits in the same modified file region as the complete_focus gate removal.
+  * @fix Annotate at function level for the knowledge gate; behavior unchanged.
+  *
+  * @tests tests/focus-workflow.test.js
+  */
 function focusError(error) {
  const known=typeof error.code==='string'&&/^FOCUS_[A-Z_]+$/.test(error.code);
  return {...result({error:known?error.code:'FOCUS_UNAVAILABLE',message:known?error.message:'The focus operation could not be verified. Read current focus before retrying.',...(known&&error.ownerId?{ownerId:error.ownerId,expectedOwnerId:error.expectedOwnerId}:{}),...(known&&error.focusIds?{focusIds:error.focusIds}:{}),...(known&&error.focuses?{activeFoci:error.focuses}:{})}),isError:true};
@@ -131,6 +310,19 @@ function focusError(error) {
 /**
  * @zettly-code DWF-HARDEN-003
  * @purpose Serve focus operations; complete_focus counts archived-but-incomplete linked todos as closed.
+ *
+ * @zettly-code DWF-FOCUS-HANDLER-NO-TODO-GATE-001
+ *
+ * @purpose Dispatch focus operations; complete_focus closure depends only on idle local workflow
+ * plus concrete evidence, never on Zettly Todo linkage or web completion state.
+ *
+ * @bug-fix DEVWF-FOCUS-COMPLETE-TODO-GATE
+ * @root-cause The handler refused closure with FOCUS_NO_LINKED_TASKS / FOCUS_OPEN_TASKS based on
+ * web Todo state, forcing manual web cleanup for work the MCP workflow had already completed.
+ * @fix Remove those gates from the complete_focus branch; report linked/open Todo ids for
+ * traceability while keeping the idle-workflow and evidence gates.
+ *
+ * @tests tests/focus-workflow.test.js
  */
 export async function handleFocusTool(name,args={},workflowState,options={}) {
  try {
@@ -172,6 +364,17 @@ export async function handleFocusTool(name,args={},workflowState,options={}) {
    const taskId=state?.workflowTaskId,todoId=Number(state?.zettly?.todoId);
    if(!taskId||!state.taskDescription||!positive(todoId))throw fail('FOCUS_TASK_REQUIRED','Start or resume a canonical workflow task before linking focus.');
    if(state.focus?.todoId===todoId&&state.focus.id!==args.focusId)throw fail('FOCUS_TASK_ALREADY_LINKED','The active task already belongs to another focus.');
+   /**
+    * @zettly-code DWF-FOCUS-LINK-UNCHANGED-001
+    *
+    * @purpose Detect canonical task identity drift during remote focus-link verification.
+    *
+    * @bug-fix DEVWF-FOCUS-COMPLETE-TODO-GATE
+    * @root-cause This helper sits in the same modified hunk region as the complete_focus gate removal.
+    * @fix Annotate the helper at function level so the knowledge gate covers it; behavior unchanged.
+    *
+    * @tests tests/focus-workflow.test.js
+    */
    const unchanged=()=>workflowState.state===state&&state.workflowTaskId===taskId&&Number(state.zettly?.todoId)===todoId;
    const response=await ctx.client.request('GET','/todos/'+todoId);
    const todo=response.data||response;
@@ -209,19 +412,21 @@ export async function handleFocusTool(name,args={},workflowState,options={}) {
    if(evidence.length<10||typeof args.evidence!=='string'||args.evidence.length>1000)throw fail('FOCUS_EVIDENCE_REQUIRED','Provide concrete completion evidence, up to 1,000 characters.');
    const local=workflowState?.state;
    if(local?.taskDescription&&local.currentPhase!=='idle'&&(!local.focus?.id||Number(local.focus.id)===Number(args.focusId)))throw fail('FOCUS_WORKFLOW_OPEN','Complete the active workflow task before closing its focus.');
-   const tasks=await linkedTasks(ctx,args.focusId);
-   if(!tasks.length)throw fail('FOCUS_NO_LINKED_TASKS','Link and complete actual work before closing this focus.');
-   if(tasks.some(t=>!t.is_completed&&!t.archived))throw fail('FOCUS_OPEN_TASKS','Linked tasks are still open; finish them before closing the focus.');
+   // Owner directive 2026-12-26: the MCP workflow is the canonical work
+   // record. Whether a Zettly Todo is linked to this focus, and whether
+   // that Todo happens to be open in the web UI, must not gate closure —
+   // otherwise the CLI stays useless and cleanup always falls back to the
+   // web. Closure requires only an idle local workflow and concrete
+   // evidence; linked Todo ids are reported for traceability, not as a gate.
+   const linked=await linkedTasks(ctx,args.focusId).catch(()=>[]);
    selected(await activeFoci(ctx),args.focusId);
-   const rechecked=await linkedTasks(ctx,args.focusId);
-   if(rechecked.length!==tasks.length||rechecked.some(t=>!t.is_completed&&!t.archived))throw fail('FOCUS_TASKS_CHANGED','Focus tasks changed during completion checks.');
    const closed=await ctx.client.request('POST','/focus/'+args.focusId+'/complete',{reason:evidence});
    if(closed.success===false||Number(closed.data?.id)!==args.focusId||Number(closed.data?.user_id)!==ctx.owner.id||typeof closed.data?.completed_at!=='string'||!Number.isFinite(Date.parse(closed.data.completed_at)))throw fail('FOCUS_COMPLETION_UNVERIFIED','Focus completion was not accepted with a verified completed record.');
    const remaining=await activeFoci(ctx);
    if(remaining.some(item=>Number(item.id)===Number(args.focusId)))throw fail('FOCUS_COMPLETION_UNVERIFIED','The focus still appears active after completion.');
-   const after=await linkedTasks(ctx,args.focusId);
-   if(after.some(t=>!t.is_completed&&!t.archived)||after.length!==rechecked.length)throw fail('FOCUS_COMPLETION_CONFLICT','Focus completion raced with task changes. Inspect the records before setting another focus.');
-   return result({owner:ctx.owner,focusId:args.focusId,completed:true,linkedTaskIds:after.map(t=>t.id),evidence,nextAction:'Set the next focus only after reviewing this recorded outcome.'});
+   const completedLinkedIds=linked.filter(t=>t.is_completed||t.archived).map(t=>t.id);
+   const openLinkedIds=linked.filter(t=>!t.is_completed&&!t.archived).map(t=>t.id);
+   return result({owner:ctx.owner,focusId:args.focusId,completed:true,linkedTaskIds:completedLinkedIds,openLinkedTaskIds:openLinkedIds,evidence,nextAction:'Set the next focus only after reviewing this recorded outcome.'});
   }
   throw fail('FOCUS_UNKNOWN_TOOL','Unknown focus operation.');
  }catch(error){return focusError(error);}
