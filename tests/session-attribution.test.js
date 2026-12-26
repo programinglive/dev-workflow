@@ -159,3 +159,28 @@ test("the non-session allowlist is explicit and small", () => {
   assert.equal(isSessionScopedTool("get_current_focus"), false);
   assert.equal(isSessionScopedTool("unknown_tool"), true, "unknown tools are fail-closed");
 });
+
+test("useSession loads a legacy JSON state read-only without throwing capability_not_held when kernel mutex is required", async () => {
+  await withProject(async () => {
+    delete process.env.DEV_WORKFLOW_DB_PATH;
+    const sessionId = "ses_legacy_no_cap";
+    const legacyStatePath = resolveStateFile({ sessionId });
+    await import("node:fs/promises").then(async ({ mkdir }) => {
+      await mkdir(path.dirname(legacyStatePath), { recursive: true });
+    });
+    await writeFile(
+      legacyStatePath,
+      JSON.stringify({
+        currentPhase: "idle",
+        taskDescription: "Legacy task snapshot",
+        projectDir: "",
+        history: [],
+      }),
+    );
+
+    const state = new WorkflowState(undefined, { requireKernelMutex: true });
+    await state.useSession(sessionId, { skipWrites: true });
+    assert.equal(state.state.taskDescription, "Legacy task snapshot");
+    assert.equal(state.stateVersion, null, "read-only adoption must not write to SQLite without a capability");
+  });
+});
