@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [4.3.7](https://github.com/programinglive/dev-workflow/compare/v4.3.6...v4.3.7) (2026-12-26)
+
+
+### 🐛 Bug Fixes
+
+* **state:** forward skipWrites from useSession on MCP dispatch ([62d3d0a](https://github.com/programinglive/dev-workflow/commit/62d3d0a983572817c731b7e6538dfc3085dca699))
+
 ### [4.3.6](https://github.com/programinglive/dev-workflow/compare/v4.3.5...v4.3.6) (2026-12-26)
 
 
