@@ -214,10 +214,26 @@ function mergeBlock(description,state,block) {
 }
 /**
  * @zettly-code DWF-CALENDAR-002
- * @purpose Synchronize a workflow task to Zettly, keeping active Todos on the calendar and archiving cancelled Todos without marking them completed.
+ * @purpose Synchronize a workflow task to Zettly, keeping active Todos on the calendar and closing terminal Todos.
  * @bug-fix BUG-ZETTLY-CANCEL-ARCHIVE-002
  * @root-cause status=cancelled never set is_completed or archived, so dropped and replaced Todos stayed open in Priority Queue and blocked focus closure.
  * @fix Archive uncompleted, unarchived Todos via POST /todos/{id}/archive with a bounded reason on status=cancelled, tolerating 404/405 for older servers.
+ * @tests tests/zettly-workflow.test.js
+ *
+ * @zettly-code DWF-TODO-COMPLETE-ON-CLOSE-001
+ *
+ * @purpose Every terminal workflow close settles its linked Todo: completed and closed_with_exceptions
+ * mark is_completed (force-complete with a reason is a deliberate human close, not unfinished work
+ * to resurrect), cancelled archives for traceability.
+ *
+ * @bug-fix DEVWF-TODO-STUCK-OPEN-001
+ * @root-cause shouldComplete only fired for status=completed, or closed_with_exceptions when every
+ * DoD item was already done/waived. Force-completed tasks (closed_with_exceptions with open DoD)
+ * and interrupted tasks therefore left their Todo is_completed=false forever — 19 such Todos sat
+ * in the Priority Queue as overdue even though the work was live (owner screenshot 2026-12-26).
+ * @fix Mark is_completed for both completed and closed_with_exceptions; cancelled stays archive-only
+ * so an abandoned task never reads as finished work.
+ *
  * @tests tests/zettly-workflow.test.js
  */
 async function syncState(workflowState,state,status,args,options) {
@@ -261,8 +277,7 @@ async function syncState(workflowState,state,status,args,options) {
     if(!todo||Number(todo.id)!==Number(state.zettly.todoId))throw new Error('Todo mismatch');
     const description=mergeBlock(todo.description,state,block);
     const isTerminal=TERMINAL.includes(status);
-    const allDodProven=Array.isArray(state.definitionOfDone)&&state.definitionOfDone.length>0&&state.definitionOfDone.every(item=>item.status==='done'||item.status==='waived');
-    const shouldComplete=status==='completed'||(status==='closed_with_exceptions'&&allDodProven);
+    const shouldComplete=status==='completed'||status==='closed_with_exceptions';
     const existingDueDate=String(todo.due_date||'').slice(0,10);
     const needsDueDate=!isTerminal&&!existingDueDate;
     const body={description,...(shouldComplete?{is_completed:true}:{}),...(needsDueDate?{due_date:jakartaDate()}:{})};

@@ -195,11 +195,18 @@ test('terminal failures survive reset through a durable retry outbox',async()=>{
  assert.equal(state.state.zettlyOutbox.length,0);assert.equal(client.tasks.get(1).is_completed,true);assert.equal(client.journals.length,1);
 });
 
-test('cancelled and forced tasks do not falsely complete unfinished Todos',async()=>{
+test('cancelled tasks archive without completing; forced closures complete their Todo (owner 2026-12-26)',async()=>{
  for(const status of ['cancelled','closed_with_exceptions']){
   const state=workflow(),client=api();assignWorkflowIdentity(state.state,null,{});
   await syncZettlyTask(state,{env,client});await closeZettlyTask(state,status,{reason:'Stopped before verification'},{env,client});
-  assert.equal(client.tasks.get(1).is_completed,false);assert.match(client.tasks.get(1).description,new RegExp(status));
+  if(status==='cancelled'){
+   assert.equal(client.tasks.get(1).is_completed,false);assert.match(client.tasks.get(1).description,new RegExp(status));
+  }else{
+   // Force-complete is a deliberate human close with a recorded reason. Its
+   // Todo must settle as completed — leaving is_completed=false strands it
+   // in the Priority Queue as overdue forever (DEVWF-TODO-STUCK-OPEN-001).
+   assert.equal(client.tasks.get(1).is_completed,true);assert.match(client.tasks.get(1).description,/closed_with_exceptions/);
+  }
  }
 });
 
