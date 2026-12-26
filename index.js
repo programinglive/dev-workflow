@@ -103,10 +103,13 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       // A non-session tool keeps the current file only to read project context;
       // it never switches sessions and never mutates task state.
       if (workflowState) {
+        let switched = false;
         if (gate.sessionId) {
-          await workflowState.useSession(gate.sessionId);
+          switched = await workflowState.useSession(gate.sessionId, { skipWrites: true });
         }
-        await workflowState.load({ skipWrites: true });
+        if (!switched) {
+          await workflowState.load({ skipWrites: true });
+        }
         // Project repo follows the active session rather than a single global value.
         // Without this, a session working in another repo would still run git in WORKFLOW_PROJECT_DIR.
         setActiveProjectDir(workflowState.state.projectDir || "");

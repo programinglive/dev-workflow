@@ -4169,7 +4169,17 @@ export class WorkflowState {
    * ditentukan per panggilan - bukan sekali saat proses start. Mengembalikan
    * true bila berkas benar-benar berpindah.
    */
-  async useSession(sessionId) {
+  /**
+   * @zettly-code ZC-DW-USE-SESSION-SKIP-WRITES-001
+   * @purpose Switch active session state file and load state, forwarding skipWrites so read-only MCP dispatchers never attempt legacy JSON adoption without a held worktree capability.
+   * @bug-fix LOAD-ADOPT-LEGACY-CAPABILITY-NOT-HELD
+   * @root-cause index.js called workflowState.useSession(gate.sessionId) without skipWrites before its read-only load({ skipWrites: true }), causing useSession's internal load() to attempt legacy JSON adoption without a capability and throw ProjectOwnershipLostError (capability_not_held) on first tool call.
+   * @fix Accept { skipWrites = false } in useSession() and forward it to this.load({ skipWrites }), keeping direct load() fail-closed when writes are allowed and no capability is held.
+   * @related workflow-state.js, index.js
+   * @tests tests/session-attribution.test.js, tests/option-b-adversarial.test.js
+   */
+  async useSession(sessionId, options = {}) {
+    const skipWrites = options?.skipWrites === true;
     return await this.runSerialized(async () => {
       // Identitas sesi HARUS disimpan: kunci baris SQLite memakainya. Sebelumnya
       // `sessionId` hanya dipakai untuk memilih nama berkas, sehingga kunci state
@@ -4269,7 +4279,7 @@ export class WorkflowState {
           this.boundKernelCapability = preBound;
         }
       }
-      await this.load();
+      await this.load({ skipWrites });
       if (this.state?.projectDir) {
         const sKey = this._sessionKey()?.key || this.sessionId || "";
         let cap = getHeldWorktreeCapability(this.state.projectDir);
