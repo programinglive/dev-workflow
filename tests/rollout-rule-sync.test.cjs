@@ -89,6 +89,11 @@ test('Obscura browser guide exists documenting pin, pilot results, limits and ro
   assert.match(guide, /checksum/i);
   assert.match(guide, /Smoke 5/);
   assert.match(guide, /rollback/i);
+  // Claude closing-review tightening (2026-12-27): truncation and recall caveats must be explicit.
+  assert.match(guide, /reaching the budget limit must be treated as truncated/);
+  assert.match(guide, /numbers, prices, versions, and "not on the page" claims/);
+  assert.match(guide, /Rollback tested/);
+  assert.match(guide, /Security advisory/);
 });
 
 test('desktop Chrome CDP runbook and helpers exist and forbid shared-profile clones', () => {
