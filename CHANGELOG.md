@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [4.4.1](https://github.com/programinglive/dev-workflow/compare/v4.4.0...v4.4.1) (2026-12-27)
+
+
+### 📝 Documentation
+
+* **workflow:** tighten Obscura truncation and recall caveats ([097775c](https://github.com/programinglive/dev-workflow/commit/097775cdfcb13f2cff8e1f77f5e4240687f42e4f))
+
 ## [4.4.0](https://github.com/programinglive/dev-workflow/compare/v4.3.8...v4.4.0) (2026-12-27)
 
 

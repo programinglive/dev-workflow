@@ -15,6 +15,7 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 4.4.1 | 2026-12-27 | **workflow:** tighten Obscura truncation and recall caveats (097775c) |
 | 4.4.0 | 2026-12-27 | **workflow:** register Obscura as conditional research browser (2adc153) |
 | 4.3.8 | 2026-12-26 | **fleet:** align pinned npm 12.2.3 and gcloud 594.0.0 (d104045) |
 | 4.3.7 | 2026-12-26 | **state:** forward skipWrites from useSession on MCP dispatch (62d3d0a) |
@@ -134,6 +135,13 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 
 
+
+
+## 4.4.1
+
+Released on **2026-12-27**.
+
+- **workflow:** tighten Obscura truncation and recall caveats (097775c)
 
 ## 4.4.0
 
