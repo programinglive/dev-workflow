@@ -14,8 +14,12 @@
 - E2E, visual/mobile verification, and release evidence remain on
   Playwright/Chromium. Logged-in tasks remain on the owner Chrome.
   Capture Studio remains the tutorial/video tool.
-- **Re-review date: 2027-03-27.** Re-run the pilot smoke set before that date
-  or when upstream ships a new pinned candidate.
+- **Re-review date: 2027-03-27**, with these triggers:
+  - Any version upgrade: re-run Smoke 1, 2, 5 and 6 before changing the pin.
+  - Any upstream minor release: evaluate it as a candidate; never auto-upgrade.
+  - Security advisory: review immediately and disable Obscura if impacted.
+  - At the re-review date: check real usage and fallback rate. If it is
+    rarely used or frequently failing, remove it.
 
 ## Pinned install on bw-tools
 
@@ -112,6 +116,10 @@ Forbidden:
 - Using `--dump text` as the sole source. Raise `max_chars` for
   snapshot/markdown on long pages (defaults truncate near 4000 chars) and
   verify important text via `browser_evaluate` against the live DOM.
+  Output reaching the budget limit must be treated as truncated — including
+  at 50000 — and re-read with a larger budget or targeted evaluate queries.
+- Trusting extraction recall as complete. Recall is not perfect (debian.org
+  snapshot recall was 0.969), so numbers, prices, versions, and "not on the page" claims MUST be checked via evaluate or Chromium before use.
 - Entering credentials or cookies into Obscura.
 - Enabling stealth without explicit permission from the target site.
 - Using `--allow-private-network` outside an explicit local dev-server test.
@@ -167,14 +175,23 @@ is also the fallback when Obscura is unavailable.
    `sha256sum -c` before extracting. Never auto-update in place.
 2. Extract into a new `~/obscura-pilot/<version>/` directory next to the old
    one and repoint the `/usr/local/bin/obscura` symlinks.
-3. Re-run the quick smoke set: version + example fetch, MCP slim handshake
-   and navigate/snapshot over the registered SSH command, localhost-rejection
-   probe, MCP fill/click loop on the fixture, timeout cleanliness (Smoke 6),
-   and a 20-URL content spot check.
+3. Re-run Smoke 1, 2, 5 and 6 in full before changing the pin: 20-URL
+   content comparison, MCP slim handshake plus navigate/snapshot/evaluate
+   over the registered SSH command, localhost-rejection probe, MCP
+   fill/click loop on the fixture, timeout cleanliness, and time/RAM
+   measurement against the same thresholds as the pilot (the 2x threshold
+   stays as recorded; do not lower it to make a release look passing).
 4. Update the pinned version, checksum, and re-review date in this guide and
    in the release notes. Keep the previous version directory for rollback.
 
 ## Rollback
+
+**Rollback tested 2026-12-27:** the `/usr/local/bin/obscura[-worker]`
+symlinks were removed on `bw-tools`, `obscura` was confirmed absent from
+PATH, a Chromium/curl fetch of example.com still succeeded, and the
+symlinks were restored with `obscura --version` printing `obscura 0.2.9`.
+The dead-SSH fallback was also proven: an unreachable MCP host fails in
+~256 ms and the Playwright path still resolves the same page.
 
 1. **Client config (fastest):** remove or disable the `obscura` entry in the
    device OpenCode config. Agents then fall back to Playwright/Chromium by
