@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [4.4.0](https://github.com/programinglive/dev-workflow/compare/v4.3.8...v4.4.0) (2026-12-27)
+
+
+### ✨ Features
+
+* **workflow:** register Obscura as conditional research browser ([2adc153](https://github.com/programinglive/dev-workflow/commit/2adc153b748306f2fc9ca8f8461b7aceca98141e))
+
 ### [4.3.8](https://github.com/programinglive/dev-workflow/compare/v4.3.7...v4.3.8) (2026-12-26)
 
 

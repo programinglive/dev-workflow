@@ -15,6 +15,7 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 4.4.0 | 2026-12-27 | **workflow:** register Obscura as conditional research browser (2adc153) |
 | 4.3.8 | 2026-12-26 | **fleet:** align pinned npm 12.2.3 and gcloud 594.0.0 (d104045) |
 | 4.3.7 | 2026-12-26 | **state:** forward skipWrites from useSession on MCP dispatch (62d3d0a) |
 | 4.3.6 | 2026-12-26 | **focus:** complete_focus no longer gated by Zettly Todos (6356569) |
@@ -132,6 +133,27 @@ Authoritative history of user-visible changes for the Development Workflow MCP S
 
 
 
+
+
+## 4.4.0
+
+Released on **2026-12-27**.
+
+- **workflow:** register Obscura as conditional research browser (2adc153)
+- **fleet:** align pinned npm 12.2.3 and gcloud 594.0.0 (d104045)
+- **zettly:** complete Todo on forced closure too (4e25987)
+- **zettly:** forced closure completes its Todo (cf0f826)
+- **state:** forward skipWrites from useSession on MCP dispatch (62d3d0a)
+- **focus:** complete_focus no longer gated by Zettly Todos (6356569)
+- **cdp:** document desktop Chrome CDP DOM injection for fleet sessions (f10e4ab)
+- **zettly:** archive cancelled todos and cover documentation phase (0704ba2)
+- **managed:** avoid auth header example in README (34bf7c7)
+- **managed:** isolate pending restart path from platform roots (5a6f4ed)
+- **claims:** use structured identity only for session claims (35e3a2b)
+- **doctor:** allow slow cached bootstrap resolution to succeed (ba32af3)
+- **managed:** keep pending fleet restart list outside the working tree (cf72c4b)
+- **managed:** force-restart every fleet device after any DevWorkflow fix (d843d5c)
+- **zettly:** use filtered Todo lookup for sync on large accounts (afbbe8c)
 
 ## 4.3.8
 
