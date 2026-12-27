@@ -48,6 +48,7 @@ test("MCP_ECOSYSTEM_INDEX covers all core MCP servers in the ecosystem", () => {
     "notify",
     "zettly",
     "playwright",
+    "obscura",
     "cloudflare",
     "gcp",
     "netlify",
@@ -79,6 +80,25 @@ test("recommendMcpTools ranks playwright for browser verification tasks", () => 
   assert.ok(result.recommendations.length >= 1);
   const topIds = result.recommendations.map((r) => r.id);
   assert.ok(topIds.includes("playwright"), `Expected playwright in [${topIds.join(", ")}]`);
+});
+
+test("recommendMcpTools ranks obscura for public-page scrape and research tasks only", () => {
+  const scrape = recommendMcpTools({
+    query: "scrape halaman publik and extract markdown for research", // language-allow: Indonesian natural-language recommendation query under test
+  });
+  const scrapeIds = scrape.recommendations.map((r) => r.id);
+  assert.ok(scrapeIds.includes("obscura"), `Expected obscura in [${scrapeIds.join(", ")}]`);
+
+  const negativeQueries = [
+    "E2E browser test suite",
+    "mobile screenshot visual verification",
+    "login page form test",
+  ];
+  for (const query of negativeQueries) {
+    const result = recommendMcpTools({ query });
+    const ids = result.recommendations.map((r) => r.id);
+    assert.equal(ids.includes("obscura"), false, `Obscura must not be recommended for '${query}', got [${ids.join(", ")}]`);
+  }
 });
 
 test("recommendMcpTools ranks pocketbase and infra-knowledge for database + VM deployment tasks", () => {
