@@ -72,6 +72,25 @@ test('managed rollout and guidance mandate the desktop Chrome CDP runbook with f
   assert.match(guidanceSource, /full-copy clone/);
 });
 
+test('managed rollout and guidance mandate the Obscura browser selection rule', () => {
+  const rolloutSource = fs.readFileSync(path.join(__dirname, '..', 'managed', 'rollout.cjs'), 'utf8');
+  assert.match(rolloutSource, /Obscura/);
+  assert.match(rolloutSource, /docs\/guides\/obscura-browser\.md/);
+
+  const guidanceSource = fs.readFileSync(path.join(__dirname, '..', 'workflow-guidance.js'), 'utf8');
+  assert.match(guidanceSource, /OBSCURA_BROWSER_RULE/);
+  assert.match(guidanceSource, /Obscura/);
+  assert.match(guidanceSource, /--dump text/);
+});
+
+test('Obscura browser guide exists documenting pin, pilot results, limits and rollback', () => {
+  const guide = fs.readFileSync(path.join(__dirname, '..', 'docs', 'guides', 'obscura-browser.md'), 'utf8');
+  assert.match(guide, /v0\.2\.9/);
+  assert.match(guide, /checksum/i);
+  assert.match(guide, /Smoke 5/);
+  assert.match(guide, /rollback/i);
+});
+
 test('desktop Chrome CDP runbook and helpers exist and forbid shared-profile clones', () => {
   const guide = fs.readFileSync(path.join(__dirname, '..', 'docs', 'guides', 'desktop-chrome-cdp.md'), 'utf8');
   assert.match(guide, /full-copy/i);

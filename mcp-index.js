@@ -257,6 +257,56 @@ export const MCP_ECOSYSTEM_INDEX = Object.freeze([
     },
   },
   {
+    id: "obscura",
+    serverName: "obscura",
+    endpoint: "Local MCP via ssh stdio to bw-tools (obscura mcp --slim, pinned v0.2.9)",
+    category: "Research & Scraping (public pages only)",
+    summary:
+      "Headless Rust/V8 browser for AI-agent research and scraping of public, login-free pages: navigate, snapshot, markdown extraction and DOM evaluation. Not an E2E or visual-verification gate; Chromium/Playwright remains the release gate and the owner Chrome handles logged-in tasks.",
+    tools: [
+      {
+        name: "browser_navigate",
+        description: "Open a public URL in the Obscura research browser.",
+        keywords: ["open public page", "scrape url"],
+      },
+      {
+        name: "browser_snapshot",
+        description: "Return readable page text plus element references for a public page (raise max_chars for long pages).",
+        keywords: ["snapshot public page", "extract page text"],
+      },
+      {
+        name: "browser_markdown",
+        description: "Convert a public page to markdown for research extraction (raise max_chars for long pages).",
+        keywords: ["markdown", "extract markdown", "halaman publik"], // language-allow: Indonesian natural-language trigger keyword for recommendation matching
+      },
+      {
+        name: "browser_evaluate",
+        description: "Evaluate JavaScript in the page to verify extracted text and links against the live DOM.",
+        keywords: ["evaluate javascript scrape", "extract dom text", "verify extracted text"],
+      },
+      {
+        name: "browser_wait_for",
+        description: "Wait for a selector or text on a public page while scraping.",
+        keywords: ["wait for selector scrape"],
+      },
+    ],
+    triggers: {
+      keywords: [
+        "obscura",
+        "scrape",
+        "scraping",
+        "web scraping",
+        "halaman publik", // language-allow: Indonesian natural-language trigger keyword for recommendation matching
+        "public page",
+        "riset",
+        "research",
+        "extract markdown",
+        "markdown extraction",
+      ],
+      pathPatterns: [],
+    },
+  },
+  {
     id: "zettly",
     serverName: "dev-workflow (sync_zettly_task) / zettly",
     endpoint: "Automatic via dev-workflow -> Zettly API",
